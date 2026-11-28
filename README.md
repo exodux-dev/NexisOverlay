@@ -40,7 +40,7 @@
 
 <br />
 
-<p align="center"><img src="docs/screenshots/augments.png" alt="Augments for your champion" width="100%" /><br /><b>Augments for your champion</b><br /><sub>Per-champion rankings for ARAM: Mayhem and Arena, combos and reroll advice.</sub></p>
+<p align="center"><img src="docs/screenshots/augments-live.png" alt="Augments for your champion, during a real game" width="100%" /><br /><b>Augments for your champion</b><br /><sub>The cards on offer, graded for your champion, in a real ARAM: Mayhem game (Xayah).</sub></p>
 
 <p align="center"><img src="docs/screenshots/runes.png" alt="Runes" width="100%" /><br /><b>Runes</b><br /><sub>Every rune page with win rate, pick rate and games, laid out like League's rune screen.</sub></p>
 
