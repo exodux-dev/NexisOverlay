@@ -763,6 +763,14 @@ test("level-up arrow over League's ability bar when a point is waiting", async (
   await emit(hud, "live-game", game);
   await expect(hud.locator(".nl-lvl-arrow")).toHaveCount(1);
   if (process.env.SHOT) await hud.screenshot({ path: process.env.SHOT });
+  // The window can be small when the arrow first appears (the layer is still being sized): it must
+  // follow the final size and sit on the ability bar, not float where the small window put it.
+  for (const [w, h] of [[400, 240], [1600, 900]]) {
+    await hud.setViewportSize({ width: w, height: h });
+    const b = (await hud.locator(".nl-lvl-arrow").boundingBox())!;
+    expect(b.y + b.height / 2).toBeGreaterThan(h * 0.9);
+    expect(Math.abs(b.x + b.width / 2 - w * 0.463)).toBeLessThan(h * 0.06);
+  }
   // Point spent: no arrow.
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 2 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
   await emit(hud, "live-game", game);

@@ -75,6 +75,20 @@ export function abilitySlot(h: Pick<HudSettings, "barX" | "barY" | "barGap">, ke
   return { x: h.barX * width + (i - 1.5) * gap, y: h.barY * height, size: gap * 0.85 };
 }
 
+/**
+ * The same slot as CSS lengths in viewport units, so it always follows the layer window's real
+ * size (a pixel size measured once can be stale if the window was still small when measured).
+ */
+export function abilitySlotCss(h: Pick<HudSettings, "barX" | "barY" | "barGap">, key: "Q" | "W" | "E" | "R"): { left: string; top: string; size: string } {
+  const i = ["Q", "W", "E", "R"].indexOf(key);
+  const r = (n: number) => +n.toFixed(4);
+  return {
+    left: `calc(${r(h.barX * 100)}vw + ${r((i - 1.5) * h.barGap * 100)}vh)`,
+    top: `${r(h.barY * 100)}vh`,
+    size: `${r(h.barGap * 85)}vh`,
+  };
+}
+
 export const HUD_WIDGETS: HudWidget[] = ["shop", "path", "skill", "threats", "augments", "power", "farm", "stats"];
 
 export const HUD_DEFAULTS: HudSettings = {

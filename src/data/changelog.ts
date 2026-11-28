@@ -11,6 +11,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "2026-11-27.2",
     title: "A tiny stats HUD",
     items: [
+      "Fixed: the level-up arrow could float in the wrong spot (top-left of the screen) instead of sitting on your ability bar.",
       "New Minimal look: a small table with your CS/min, gold/min, kill participation, KDA and level next to the game average (green when you're ahead, red when behind), plus your next buy and the skill to level.",
       "Pick it in Settings → In-game overlay → Look → Minimal, or turn on Stats with any look.",
     ],

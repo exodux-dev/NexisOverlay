@@ -13,7 +13,7 @@ import { actions, devHooks, getState, registerDemo, useApp, useDerived } from ".
 import { rerollAdvice, type AugmentScore } from "../engine/augments";
 import type { OcrMatch } from "../engine/ocrMatch";
 import { MiniHud, useHudModel } from "./MiniHud";
-import { abilitySlot, hudOf } from "./hudSettings";
+import { abilitySlotCss, hudOf } from "./hudSettings";
 import * as bridge from "../bridge";
 import { collectMask } from "./captureMask";
 import "./layer.css";
@@ -254,19 +254,13 @@ function LevelUpArrow() {
   const live = useApp((s) => s.live);
   const model = useHudModel();
   const key = model.skill?.levelUp;
-  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
-  useEffect(() => {
-    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight });
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
-  }, []);
   if (!hud.levelArrows || !live || live.loading || !key) return null;
-  return <AbilityArrow slot={abilitySlot(hud, key, size.w, size.h)} label={key} />;
+  return <AbilityArrow slot={abilitySlotCss(hud, key)} label={key} />;
 }
 
-function AbilityArrow({ slot, label, sample = false }: { slot: { x: number; y: number; size: number }; label: string; sample?: boolean }) {
+function AbilityArrow({ slot, label, sample = false }: { slot: { left: string; top: string; size: string }; label: string; sample?: boolean }) {
   return (
-    <div className={`nl-lvl-arrow ${sample ? "nl-lvl-sample" : ""}`} style={{ left: slot.x, top: slot.y, width: slot.size, height: slot.size }} aria-hidden="true">
+    <div className={`nl-lvl-arrow ${sample ? "nl-lvl-sample" : ""}`} style={{ left: slot.left, top: slot.top, width: slot.size, height: slot.size }} aria-hidden="true">
       <span className="nl-lvl-ring" />
       <svg className="nl-lvl-chevron" viewBox="0 0 24 16">
         <path d="M2 2l10 11L22 2" />
@@ -316,7 +310,7 @@ function CalibrationPreview() {
         <span>{tx("Nexis scan region \u2014 augment names must be inside")}</span>
       </div>
       {(["Q", "W", "E", "R"] as const).map((k) => (
-        <AbilityArrow key={k} slot={abilitySlot(hud, k, window.innerWidth, window.innerHeight)} label={k} sample />
+        <AbilityArrow key={k} slot={abilitySlotCss(hud, k)} label={k} sample />
       ))}
       {!realCards &&
         SAMPLE_CARDS.map((x, i) => (

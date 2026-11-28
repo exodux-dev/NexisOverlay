@@ -236,3 +236,17 @@ describe("ability bar default", () => {
     expect(normalizeHud({ barX: 0.48, barY: 0.94, barGap: 0.05 })).toMatchObject({ barX: 0.48, barY: 0.94, barGap: 0.05 });
   });
 });
+
+describe("level-up arrow position in viewport units", () => {
+  it("matches the pixel slot at any window size", async () => {
+    const { abilitySlot, abilitySlotCss, HUD_DEFAULTS: H } = await import("./hudSettings");
+    const css = abilitySlotCss(H, "E");
+    for (const [w, h] of [[1920, 1080], [2560, 1440], [363, 220]]) {
+      const px = abilitySlot(H, "E", w, h);
+      const ev = (s: string) => Function("vw", "vh", `return ${s.replace(/calc\(|\)/g, "").replace(/([\d.]+)vw/g, "$1*vw").replace(/([\d.]+)vh/g, "$1*vh")}`)(w / 100, h / 100);
+      expect(ev(css.left)).toBeCloseTo(px.x, 1);
+      expect(ev(css.top)).toBeCloseTo(px.y, 1);
+      expect(ev(css.size)).toBeCloseTo(px.size, 1);
+    }
+  });
+});
