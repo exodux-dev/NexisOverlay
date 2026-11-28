@@ -11,7 +11,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "2026-11-27.2",
     title: "A much smaller HUD",
     items: [
-      "The in-game HUD is much smaller by default: just your next buy and what you're saving for, plus the skill to level only when you have a point. No header, no titles, no augment chips. The old panel is the Full look.",
+      "The in-game HUD is now a tiny stats table by default: your CS/min, gold/min, kill participation, KDA and level next to the game average, plus your next buy and the skill to level. Standard is a slim item panel; the old panel is the Full look.",
       "Fixed: Save image on the post-game summary now saves a picture of the summary itself (all of it, not just what's on screen) to Pictures\\Nexis and shows it in Explorer. Copy image copies the same picture.",
       "Updates in one click: when a new version is out Nexis asks (Update now / Later / Skip this version), downloads it and restarts into it. Or turn on Settings → About → Install updates automatically.",
       "Fixed: the level-up arrow could float in the wrong spot (top-left of the screen) instead of sitting on your ability bar.",

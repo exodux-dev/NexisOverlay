@@ -14,7 +14,7 @@ import { COMBOS_URL, parseCombos, type AugmentCombo } from "../engine/sources/co
 import { appendIntel, buildChanges, diffSnapshots, type IntelEvent } from "../engine/intel";
 import { scoreboardPower, type TeamPower } from "../engine/power";
 import { toast } from "../ui/Toasts";
-import { HUD_DEFAULTS, HUD_FULL_WIDGETS, hudPreset, normalizeHud, type HudSettings } from "../views/hudSettings";
+import { HUD_DEFAULTS, HUD_FULL_WIDGETS, activeHudPreset, hudPreset, normalizeHud, type HudSettings } from "../views/hudSettings";
 import { parseTierList, tierListPatch, tierListUrl, type ChampionTierRow, type TierPosition } from "../engine/sources/tierlists";
 import { recordTierSnapshot } from "./tierHistory";
 import { recommendBuild, type BuildPlan } from "../engine/build";
@@ -280,6 +280,11 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
     const OLD_STANDARD = { showNextItem: true, showSkillOrder: true, showBuildPath: false, showThreats: false, showAugments: true, showPower: false, showHint: false, showTips: false, compact: false, collapsed: false };
     const h = s.hud as unknown as Record<string, unknown>;
     if (Object.entries(OLD_STANDARD).every(([k, v]) => h[k] === v)) s.hud = normalizeHud({ ...s.hud, ...hudPreset("standard") });
+  }
+  // The tiny stats table (Minimal) became the default look: a HUD on Standard moves to it once.
+  if (migrate && !(r as { hudV4?: boolean }).hudV4) {
+    (s as Settings & { hudV4?: boolean }).hudV4 = true;
+    if (activeHudPreset(s.hud) === "standard") s.hud = normalizeHud({ ...s.hud, ...hudPreset("minimal") });
   }
   // The navy + gold "League" look stopped being the default: move it to the new default once
   // (it stays available as "Classic" in Appearance, and a later pick of it is kept).

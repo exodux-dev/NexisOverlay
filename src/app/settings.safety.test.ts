@@ -177,9 +177,9 @@ describe("Rift role keys (mid / middle)", () => {
 });
 
 describe("HUD v2: leaner default", () => {
-  it("switches an untouched HUD to Standard once, keeps a customized one", () => {
+  it("an untouched HUD ends on the tiny stats table (via Standard), a customized one is kept", () => {
     const untouched = normalizeSettings({ hud: { x: 0.9, y: 0.1 } } as never, true);
-    expect(untouched.hud).toMatchObject({ showBuildPath: false, showThreats: false, showHint: false, showNextItem: true, x: 0.9 });
+    expect(untouched.hud).toMatchObject({ showStats: true, showBuildPath: false, showThreats: false, showHint: false, compact: true, x: 0.9 });
     const custom = normalizeSettings({ hud: { showThreats: false, showBuildPath: true } } as never, true);
     expect(custom.hud.showBuildPath).toBe(true);
     // Only once.

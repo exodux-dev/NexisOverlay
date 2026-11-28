@@ -61,7 +61,7 @@ test("champ select switches to Build with pick helper and team comp", async ({ s
 
 test("live game shows the HUD mini panel and team power", async ({ start, context }) => {
   const game = liveGame();
-  const page = await start({ settings: { hud: { showPower: true, showFarm: true, showStats: true } } });
+  const page = await start({ settings: { hud: { showPower: true, showFarm: true, showStats: true, showNextItem: true, compact: false, slim: false } } });
   await emit(page, "live-game", game);
   await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
   await tab(page, "enemies").click();
@@ -316,7 +316,11 @@ test("HUD Minimal / Standard / Full preset", async ({ start }) => {
   await tab(page, "settings").click();
   await page.locator('[data-section="overlay"]').click();
   const preset = page.getByRole("radiogroup", { name: "HUD preset" });
+  // Minimal (the tiny stats table) is the default.
+  await expect(preset.getByRole("radio", { name: "Minimal" })).toHaveAttribute("aria-checked", "true");
+  await preset.getByRole("radio", { name: "Standard" }).click();
   await expect(preset.getByRole("radio", { name: "Standard" })).toHaveAttribute("aria-checked", "true");
+  expect(await storeValue<Record<string, boolean>>(page, "(s) => s.settings.hud")).toMatchObject({ slim: true, showNextItem: true, showStats: false, compact: false });
   await preset.getByRole("radio", { name: "Minimal" }).click();
   await expect(preset.getByRole("radio", { name: "Minimal" })).toHaveAttribute("aria-checked", "true");
   expect(await storeValue<Record<string, boolean>>(page, "(s) => s.settings.hud")).toMatchObject({ compact: true, showStats: true, showBuildPath: false, showThreats: false, showNextItem: false, showSkillOrder: false });
@@ -666,7 +670,7 @@ test("About: check for updates reports a result", async ({ start }) => {
 });
 
 test("in-game HUD follows the language", async ({ start, context }) => {
-  await start({ settings: { language: "es" } });
+  await start({ settings: { language: "es", hud: { showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
@@ -739,7 +743,7 @@ test("HUD fades during play and wakes when there's a reason to look", async ({ s
 });
 
 test("HUD highlights the ability to level up next", async ({ start, context }) => {
-  await start();
+  await start({ settings: { hud: { showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
@@ -759,7 +763,7 @@ test("HUD highlights the ability to level up next", async ({ start, context }) =
 });
 
 test("HUD Full look shows Q W E R with the next one highlighted", async ({ start, context }) => {
-  await start({ settings: { hud: { slim: false } } });
+  await start({ settings: { hud: { slim: false, showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");

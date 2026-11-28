@@ -99,14 +99,14 @@ export const HUD_DEFAULTS: HudSettings = {
   y: null,
   scale: 1,
   opacity: 0.92,
-  showNextItem: true,
+  showNextItem: false,
   showThreats: false,
-  showSkillOrder: true,
+  showSkillOrder: false,
   showBuildPath: false,
   showAugments: false,
   showPower: false,
   showFarm: false,
-  showStats: false,
+  showStats: true,
   showHint: false,
   pickReminder: true,
   deathShop: true,
@@ -118,7 +118,7 @@ export const HUD_DEFAULTS: HudSettings = {
   idleDim: true,
   idleOpacity: 0.2,
   order: [...HUD_WIDGETS],
-  compact: false,
+  compact: true,
   slim: true,
   collapsed: false,
   hoverMode: "off",
@@ -159,7 +159,7 @@ export const HUD_FULL_WIDGETS = { showNextItem: true, showSkillOrder: true, show
 
 /**
  * Widget / look settings a preset sets (position, size, opacity and hover mode are kept).
- * Minimal: the small stats table. Standard (default): a slim panel with the next buy, what you're
+ * Minimal (default): the small stats table. Standard: a slim panel with the next buy, what you're
  * saving for and the skill to level when a point is waiting. Full: every widget, tips and titles.
  */
 export function hudPreset(p: HudPreset): Partial<HudSettings> {

@@ -632,7 +632,7 @@ function HudLayoutCard() {
           <div className="field-row">
             <div className="field-text">
               <span className="field-label">{tr("Look")}</span>
-              <span className="field-hint">{tr("Minimal: a tiny stats table (you vs the game average, next buy, skill to level). Standard: a slim panel with your next buy, what you are saving for and the skill to level. Full: every widget, titles and tips.")}</span>
+              <span className="field-hint">{tr("Minimal (default): a tiny stats table (you vs the game average, next buy, skill to level). Standard: a slim panel with your next buy, what you are saving for and the skill to level. Full: every widget, titles and tips.")}</span>
             </div>
             <Segmented<HudPreset | "custom">
               size="sm"

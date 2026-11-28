@@ -175,7 +175,7 @@ describe("HUD presets", () => {
     expect(full.showTips).toBe(true);
     expect(full.scale).toBe(1.2);
     expect(activeHudPreset(custom)).toBeUndefined();
-    expect(activeHudPreset(HUD_DEFAULTS)).toBe("standard");
+    expect(activeHudPreset(HUD_DEFAULTS)).toBe("minimal");
   });
 });
 
