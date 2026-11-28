@@ -23,10 +23,39 @@ export interface UpdateOffer {
   kind: "release" | "build";
   /** Commit titles since your build (newest first), when known. */
   changes: string[];
+  /** A newer release than this app: its version and the exe the in-app updater can install. */
+  version?: string;
+  exeUrl?: string;
+  /** The new exe is downloaded and swaps in when Nexis restarts. */
+  staged?: boolean;
 }
 
-export function pickUpdate(o: { buildSha: string; buildDate: string; run?: RunLite; release?: ReleaseLite; changes?: string[] }): UpdateOffer | undefined {
+/** "v1.10.0" > "1.9.2"? (major.minor.patch, anything else ignored) */
+export function isNewerVersion(candidate: string | undefined, current: string | undefined): boolean {
+  const parse = (v?: string) => (v ?? "").replace(/^v/, "").split(".").map((x) => parseInt(x, 10) || 0);
+  const a = parse(candidate), b = parse(current);
+  if (!candidate || !current) return false;
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return false;
+}
+
+export function pickUpdate(o: { buildSha: string; buildDate: string; run?: RunLite; release?: ReleaseLite; changes?: string[]; appVersion?: string }): UpdateOffer | undefined {
   const { run, release } = o;
+  // A release with a higher version than this app: installable in place (bare exe asset).
+  const exe = release?.assets?.find((a) => /\.exe$/i.test(a.name));
+  if (release && exe && isNewerVersion(release.tag_name, o.appVersion)) {
+    const zip = release.assets?.find((a) => /\.zip$/i.test(a.name));
+    return {
+      sha: run?.head_sha ?? "",
+      date: release.published_at ?? "",
+      message: `Nexis ${release.tag_name}`,
+      url: zip?.browser_download_url ?? release.html_url,
+      kind: "release",
+      changes: (o.changes ?? []).map((c) => c.split("\n")[0]).filter(Boolean).slice(0, 15),
+      version: (release.tag_name ?? "").replace(/^v/, ""),
+      exeUrl: exe.browser_download_url,
+    };
+  }
   if (o.buildSha === "dev" || !run || run.head_sha === o.buildSha || !(run.created_at > o.buildDate)) return undefined;
   const asset = release?.assets?.find((a) => /portable.*\.zip$|\.zip$/i.test(a.name));
   const releaseNewer = !!release?.published_at && release.published_at > o.buildDate && !!asset;

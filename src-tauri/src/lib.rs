@@ -17,6 +17,7 @@ mod lcu;
 mod league_import;
 mod live;
 mod store;
+mod update;
 mod window;
 
 use serde_json::{json, Value};
@@ -40,7 +41,7 @@ pub struct AppState {
     settings: Mutex<Value>,
     pub in_game: AtomicBool,
     hud_enabled: AtomicBool,
-    http: reqwest::Client,
+    pub http: reqwest::Client,
     portable: bool,
     /// Last time each hotkey action fired (toggle, scan, hud, hud edit) — dedupes the two detection paths.
     last_fired: Mutex<[Option<std::time::Instant>; 4]>,
@@ -768,6 +769,7 @@ pub fn run() {
                 .build(),
         )
         .setup(move |app| {
+            update::cleanup_old();
             let handle = app.handle().clone();
             let settings = store::load_settings(&handle);
             let hud_enabled = settings.get("hudEnabled").and_then(Value::as_bool).unwrap_or(true);
@@ -905,10 +907,19 @@ pub fn run() {
             league_import::lcu_apply_runes,
             league_import::lcu_apply_item_set,
             discord::discord_set_activity,
-            discord::discord_disconnect
+            discord::discord_disconnect,
+            update::stage_update,
+            update::update_staged,
+            update::restart_to_update
         ])
-        .run(context)
-        .expect("error while running Nexis Overlay");
+        .build(context)
+        .expect("error while running Nexis Overlay")
+        .run(|_app, event| {
+            // A downloaded update replaces the exe as Nexis quits (see update.rs).
+            if let tauri::RunEvent::Exit = event {
+                update::apply_staged();
+            }
+        });
 }
 
 #[cfg(test)]

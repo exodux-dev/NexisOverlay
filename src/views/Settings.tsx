@@ -1313,6 +1313,11 @@ function UpdateCheck() {
   );
 }
 
+function AutoUpdateToggle() {
+  const on = useApp((x) => x.settings.autoUpdate);
+  return <Toggle checked={on} onChange={(v) => void actions.updateSettings({ autoUpdate: v })} label={tr("Install updates automatically")} sub={tr("Downloads new releases in the background and installs them when you restart or quit Nexis. Never during a game.")} />;
+}
+
 function AboutSection() {
   const s = useApp((st) => st.settings);
   const patch = useApp((st) => st.data?.version);
@@ -1345,6 +1350,7 @@ function AboutSection() {
           </div>
         </div>
         <UpdateCheck />
+        <AutoUpdateToggle />
       </Card>
       <Card className="about-kofi-card span-2">
         <div className="kofi-row">

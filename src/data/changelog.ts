@@ -11,6 +11,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "2026-11-27.2",
     title: "A tiny stats HUD",
     items: [
+      "Updates install themselves: Nexis downloads a new release in the background and swaps it in when you restart or quit (Settings → About → Install updates automatically). The Update button turns into “Restart to update”.",
       "Fixed: the level-up arrow could float in the wrong spot (top-left of the screen) instead of sitting on your ability bar.",
       "Augment pick detection catches your pick in ARAM: Mayhem, where the chosen card flies away fast: Nexis scans 4× a second while cards are on screen and takes the card it last saw alone as the screen closes.",
       "New Minimal look: a small table with your CS/min, gold/min, kill participation, KDA and level next to the game average (green when you're ahead, red when behind), plus your next buy and the skill to level.",

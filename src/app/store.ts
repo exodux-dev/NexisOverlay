@@ -48,7 +48,11 @@ export type { GameModeKind } from "../engine/mode";
 export { modeFromGameMode } from "../engine/mode";
 export const MODE_LABEL: Record<GameModeKind, string> = { mayhem: "ARAM: Mayhem", aram: "ARAM", sr: "Summoner's Rift", arena: "Arena" };
 
-export const BUILD = { sha: typeof __BUILD_SHA__ === "string" ? __BUILD_SHA__ : "dev", date: typeof __BUILD_DATE__ === "string" ? __BUILD_DATE__ : "" };
+export const BUILD = {
+  sha: typeof __BUILD_SHA__ === "string" ? __BUILD_SHA__ : "dev",
+  date: typeof __BUILD_DATE__ === "string" ? __BUILD_DATE__ : "",
+  version: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "",
+};
 export const REPO_URL = "https://github.com/exodux-dev/NexisOverlay";
 
 export interface TierListState {
@@ -171,6 +175,8 @@ export interface Settings {
   srRole: string;
   /** Hide player names / Riot IDs everywhere (safe to show on stream). */
   streamerMode: boolean;
+  /** Download new releases in the background and swap them in when Nexis restarts. */
+  autoUpdate: boolean;
   /** Cards the user collapsed (Card collapseId), e.g. "build.boots". */
   collapsedCards: string[];
   /** Mark your augment pick automatically when only the chosen card is left on screen. */
@@ -231,6 +237,7 @@ export const DEFAULT_SETTINGS: Settings = {
   badgePlacement: "above",
   detectPicks: true,
   streamerMode: false,
+  autoUpdate: true,
   collapsedCards: [],
   srRole: "",
   alwaysOnTop: false,
@@ -914,6 +921,10 @@ export const actions = {
   checkForUpdates() {
     return checkForUpdate(true);
   },
+  /** Swap in the downloaded update and start the new version. */
+  restartToUpdate() {
+    return bridge.restartToUpdate();
+  },
   /** Pick your Summoner's Rift role ("" = auto). In a live game this sets your lane too. */
   setSrRole(role: string) {
     const lane = ({ top: "TOP", jungle: "JUNGLE", mid: "MIDDLE", adc: "BOTTOM", support: "UTILITY" } as Record<string, Lane>)[role];
@@ -1529,14 +1540,29 @@ async function checkForUpdate(force = false): Promise<"latest" | "available" | "
         .catch(() => undefined);
       changes = (cmp?.commits ?? []).map((c) => c.commit?.message ?? "").reverse();
     }
-    const offer = pickUpdate({ buildSha: BUILD.sha, buildDate: BUILD.date, run, release, changes });
+    const offer = pickUpdate({ buildSha: BUILD.sha, buildDate: BUILD.date, run, release, changes, appVersion: BUILD.version });
     set({ update: offer ?? null });
+    if (offer?.exeUrl && state.settings.autoUpdate) void stageUpdate(offer);
     return offer ? "available" : "latest";
   } catch {
     return "error"; // offline or GitHub unreachable: no notice
   }
 }
 
+/** Download a newer release's exe next to this one; it swaps in when Nexis restarts. */
+let staging = false;
+async function stageUpdate(offer: UpdateOffer) {
+  if (staging || !offer.exeUrl) return;
+  staging = true;
+  try {
+    if (!(await bridge.updateStaged())) await bridge.stageUpdate(offer.exeUrl);
+    if (state.update?.exeUrl === offer.exeUrl) set({ update: { ...offer, staged: true } });
+  } catch (e) {
+    console.warn("Update download failed", e);
+  } finally {
+    staging = false;
+  }
+}
 async function loadStats() {
   const url = state.settings.statsUrl.trim();
   if (!url) {

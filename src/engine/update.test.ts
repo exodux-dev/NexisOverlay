@@ -19,3 +19,21 @@ describe("update check", () => {
     expect(pickUpdate({ buildSha: "old", buildDate: "2026-11-24T10:00:00Z" })).toBeUndefined();
   });
 });
+
+describe("in-place updates from releases", () => {
+  it("compares versions", async () => {
+    const { isNewerVersion } = await import("./update");
+    expect(isNewerVersion("v1.2.0", "1.1.0")).toBe(true);
+    expect(isNewerVersion("v1.10.0", "1.9.9")).toBe(true);
+    expect(isNewerVersion("v1.1.0", "1.1.0")).toBe(false);
+    expect(isNewerVersion("v1.0.9", "1.1.0")).toBe(false);
+    expect(isNewerVersion(undefined, "1.1.0")).toBe(false);
+  });
+  it("offers the release exe when the release is newer than this app", async () => {
+    const { pickUpdate } = await import("./update");
+    const release = { html_url: "https://github.com/x/releases/tag/v1.2.0", published_at: "2026-12-01T00:00:00Z", tag_name: "v1.2.0", assets: [{ name: "NexisOverlay-portable.zip", browser_download_url: "https://github.com/x/z.zip" }, { name: "NexisOverlay.exe", browser_download_url: "https://github.com/x/n.exe" }] };
+    const offer = pickUpdate({ buildSha: "abc", buildDate: "2026-11-30T00:00:00Z", release, appVersion: "1.1.0" });
+    expect(offer).toMatchObject({ kind: "release", version: "1.2.0", exeUrl: "https://github.com/x/n.exe" });
+    expect(pickUpdate({ buildSha: "abc", buildDate: "2026-11-30T00:00:00Z", release, appVersion: "1.2.0" })?.exeUrl).toBeUndefined();
+  });
+});

@@ -1262,3 +1262,12 @@
 .card-collapsed {
   opacity: 0.85;
 }
+
+.update-pill.update-ready {
+  color: #0b0e16;
+  background: linear-gradient(90deg, #5eead4, #a99bff);
+  border-color: transparent;
+}
+.update-pill.update-ready .update-dot {
+  background: #0b0e16;
+}
