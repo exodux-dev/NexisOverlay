@@ -378,11 +378,12 @@ export function sampleHudModel(data: StaticData | null | undefined): HudModel {
 /** True when `hud` + `model` would draw at least one widget. */
 export function hudHasContent(hud: HudSettings, model: HudModel): boolean {
   return hud.order.some(
-    (w) => hud[WIDGET_FLAG[w]] && widgetHasContent(w, model),
+    (w) => hud[WIDGET_FLAG[w]] && widgetHasContent(w, model, hud.slim && !hud.compact),
   );
 }
 
-function widgetHasContent(w: HudWidget, m: HudModel): boolean {
+function widgetHasContent(w: HudWidget, m: HudModel, slim = false): boolean {
+  if (slim && w === "skill" && !m.skill?.levelUp && !m.stack && !m.aphelios) return false;
   switch (w) {
     case "shop":
       return !!(m.shop || m.next);
@@ -927,6 +928,7 @@ export function HudCard({
   const cls = [
     "nl-hud",
     c && "nl-compact",
+    hud.slim && !c && "nl-slim",
     hud.collapsed && "nl-collapsed",
     inline && "nl-hud-inline",
     editing && "nl-hud-editing",
@@ -945,17 +947,19 @@ export function HudCard({
       </div>
     );
 
+  const slim = hud.slim && !c;
   const sections = hud.order
-    .filter((w) => hud[WIDGET_FLAG[w]] && widgetHasContent(w, model))
+    .filter((w) => hud[WIDGET_FLAG[w]] && widgetHasContent(w, model, slim))
     .map((w) => [w, renderWidget(w, model, c)] as const)
     .filter(([, el]) => el);
 
   return (
     <TipsContext.Provider value={hud.showTips}>
+      <SlimContext.Provider value={slim}>
       <div ref={panelRef} className={cls} style={style} {...handlers}>
         {toolbar}
         {banner}
-        {!c && <Head model={model} />}
+        {!c && !slim && <Head model={model} />}
         {sections.map(([key, el]) => (
           <section
             key={key}
@@ -965,7 +969,7 @@ export function HudCard({
             {el}
           </section>
         ))}
-        {hud.showHint && hotkey && !c && (
+        {hud.showHint && hotkey && !c && !slim && (
           <div className="nl-hint">
             <span className="nl-kbd">{hotkey}</span>
             <span>{t("full view")}</span>
@@ -973,6 +977,7 @@ export function HudCard({
         )}
         {resizeHandle}
       </div>
+      </SlimContext.Provider>
     </TipsContext.Provider>
   );
 }
@@ -1006,6 +1011,8 @@ function renderWidget(w: HudWidget, m: HudModel, c: boolean): ReactNode {
 
 /** "Show tips" (Settings): shop tips, why an item is suggested, the phase label. */
 const TipsContext = createContext(false);
+/** Slim look: no header / titles, skills only when a point is waiting. */
+const SlimContext = createContext(false);
 
 function Head({ model }: { model: HudModel }) {
   const showTips = useContext(TipsContext);
@@ -1072,6 +1079,7 @@ function Pill({ model }: { model: HudModel }) {
 
 function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
   const showTips = useContext(TipsContext);
+  const slim = useContext(SlimContext);
   const shop = m.shop;
   if (shop) {
     const save = shop.saveFor;
@@ -1130,11 +1138,11 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
             <div className="nl-buy-body">
               <div className="nl-buy-top">
                 <span className="nl-save-label">
-                  <span className="nl-label">{t("SAVE FOR")}</span>{" "}
+                  {!slim && <><span className="nl-label">{t("SAVE FOR")}</span>{" "}</>}
                   <span className="nl-buy-name">{save.name}</span>
                 </span>
-                <span className="nl-cost">
-                  {save.need.toLocaleString("en-US")} more
+                <span className="nl-cost" title={slim ? `${save.need.toLocaleString("en-US")} gold to go` : undefined}>
+                  {slim ? `−${save.need.toLocaleString("en-US")}` : `${save.need.toLocaleString("en-US")} more`}
                 </span>
               </div>
               {progress !== undefined && (
@@ -1281,6 +1289,19 @@ function SkillWidget({
 }) {
   const hot = s.levelUp;
   const soft = hot ? undefined : (s.upcoming?.key ?? s.start[0]);
+  const slim = useContext(SlimContext);
+  if (slim && !c) {
+    if (!hot) return null;
+    return (
+      <div className="nl-skill nl-skill-row nl-skill-slim nl-skill-hot">
+        <span className="nl-label nl-label-ok">{t("LEVEL UP")}</span>
+        <span className="nl-ab nl-ab-hot">
+          <span className="nl-ab-key">{hot}</span>
+        </span>
+        {s.pending > 1 && <span className="nl-pending">+{s.pending - 1}</span>}
+      </div>
+    );
+  }
   return (
     <div className={`nl-skill nl-skill-row ${hot ? "nl-skill-hot" : ""}`}>
       {!c && (

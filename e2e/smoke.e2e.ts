@@ -747,8 +747,26 @@ test("HUD highlights the ability to level up next", async ({ start, context }) =
   // Level 11 with 10 points spent: one point waiting.
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 1 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
   await emit(hud, "live-game", game);
+  // Slim (default): just the key to level.
   const skill = hud.locator(".nl-skill");
   await expect(skill).toContainText("LEVEL UP");
+  await expect(skill.locator(".nl-ab-hot")).toHaveCount(1);
+  await expect(skill.locator(".nl-ab")).toHaveCount(1);
+  // Point spent: the skill line goes away in the slim look.
+  game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 2 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
+  await emit(hud, "live-game", game);
+  await expect(hud.locator(".nl-skill")).toHaveCount(0);
+});
+
+test("HUD Full look shows Q W E R with the next one highlighted", async ({ start, context }) => {
+  await start({ settings: { hud: { slim: false } } });
+  const hud = await context.newPage();
+  await hud.goto("/?view=hud");
+  await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
+  const game = liveGame() as ReturnType<typeof liveGame> & { activePlayer: Record<string, unknown> };
+  game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 1 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
+  await emit(hud, "live-game", game);
+  const skill = hud.locator(".nl-skill");
   await expect(skill.locator(".nl-ab-hot")).toHaveCount(1);
   await expect(skill.locator(".nl-ab")).toHaveCount(4);
 });

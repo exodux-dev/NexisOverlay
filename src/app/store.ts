@@ -273,6 +273,14 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
     const untouched = Object.entries(HUD_FULL_WIDGETS).every(([k, v]) => (h[k as keyof HudSettings] ?? v) === v);
     if (untouched) s.hud = normalizeHud({ ...s.hud, ...hudPreset("standard") });
   }
+  // Standard got slimmer (no header, no titles, augments off): a HUD still on the old Standard
+  // moves to the new one once; a customized HUD is left alone.
+  if (migrate && !(r as { hudV3?: boolean }).hudV3) {
+    (s as Settings & { hudV3?: boolean }).hudV3 = true;
+    const OLD_STANDARD = { showNextItem: true, showSkillOrder: true, showBuildPath: false, showThreats: false, showAugments: true, showPower: false, showHint: false, showTips: false, compact: false, collapsed: false };
+    const h = s.hud as unknown as Record<string, unknown>;
+    if (Object.entries(OLD_STANDARD).every(([k, v]) => h[k] === v)) s.hud = normalizeHud({ ...s.hud, ...hudPreset("standard") });
+  }
   // The navy + gold "League" look stopped being the default: move it to the new default once
   // (it stays available as "Classic" in Appearance, and a later pick of it is kept).
   if (migrate && !(r as { themeV2?: boolean }).themeV2) {

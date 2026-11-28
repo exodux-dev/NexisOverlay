@@ -1301,3 +1301,56 @@ body.nl-editing .tip {
 .nl-stats-key {
   font-size: 0.9em;
 }
+
+/* ------------------------------------------------------------- slim: the lean default */
+.nl-slim {
+  width: 15.5em;
+  padding: 0.5em 0.65em 0.55em;
+}
+.nl-slim .nl-sec + .nl-sec {
+  margin-top: 0.4em;
+  padding-top: 0.4em;
+}
+.nl-slim .nl-shop > .nl-row-head {
+  display: none;
+}
+.nl-slim .nl-icon {
+  width: 1.85em;
+  height: 1.85em;
+}
+.nl-slim .nl-buy,
+.nl-slim .nl-save {
+  gap: 0.5em;
+}
+.nl-slim .nl-buy + .nl-buy,
+.nl-slim .nl-buy + .nl-save {
+  margin-top: 0.35em;
+}
+.nl-slim .nl-buy-name {
+  font-size: 0.9em;
+}
+.nl-slim .nl-save .nl-buy-name {
+  font-size: 0.82em;
+}
+.nl-slim .nl-save-label .nl-label {
+  font-size: 0.58em;
+}
+.nl-slim .nl-cost {
+  font-size: 0.82em;
+}
+.nl-slim .nl-bar {
+  height: 0.22em;
+  margin-top: 0.2em;
+}
+.nl-slim .nl-skill-slim {
+  gap: 0.5em;
+}
+.nl-slim .nl-skill-slim .nl-ab {
+  min-width: 1.9em;
+  height: 1.6em;
+}
+.nl-slim .nl-dead {
+  margin: -0.05em 0 0.4em;
+  padding: 0.18em 0.5em;
+  font-size: 0.82em;
+}

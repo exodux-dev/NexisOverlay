@@ -55,6 +55,8 @@ export interface HudSettings {
   order: HudWidget[];
   /** Icons only, no labels. */
   compact: boolean;
+  /** Lean panel: no header row, no section titles, small icons, skills only when a point is waiting. */
+  slim: boolean;
   /** Collapsed to a tiny pill (next buy only). */
   collapsed: boolean;
   /** When the mouse is over the panel in game: keep it, fade it, or hide it. */
@@ -101,7 +103,7 @@ export const HUD_DEFAULTS: HudSettings = {
   showThreats: false,
   showSkillOrder: true,
   showBuildPath: false,
-  showAugments: true,
+  showAugments: false,
   showPower: false,
   showFarm: false,
   showStats: false,
@@ -117,6 +119,7 @@ export const HUD_DEFAULTS: HudSettings = {
   idleOpacity: 0.2,
   order: [...HUD_WIDGETS],
   compact: false,
+  slim: true,
   collapsed: false,
   hoverMode: "off",
   hoverOpacity: 0.25,
@@ -156,15 +159,15 @@ export const HUD_FULL_WIDGETS = { showNextItem: true, showSkillOrder: true, show
 
 /**
  * Widget / look settings a preset sets (position, size, opacity and hover mode are kept).
- * Minimal: next buy + skills as icons. Standard (default): next buy, skills, augments — only what's
- * worth a glance. Full: every widget, tips and the hint line.
+ * Minimal: the small stats table. Standard (default): a slim panel with the next buy, what you're
+ * saving for and the skill to level when a point is waiting. Full: every widget, tips and titles.
  */
 export function hudPreset(p: HudPreset): Partial<HudSettings> {
   if (p === "minimal")
-    return { showNextItem: false, showSkillOrder: false, showBuildPath: false, showThreats: false, showAugments: false, showPower: false, showFarm: false, showStats: true, showHint: false, showTips: false, compact: true, collapsed: false };
+    return { showNextItem: false, showSkillOrder: false, showBuildPath: false, showThreats: false, showAugments: false, showPower: false, showFarm: false, showStats: true, showHint: false, showTips: false, compact: true, slim: true, collapsed: false };
   if (p === "standard")
-    return { showNextItem: true, showSkillOrder: true, showBuildPath: false, showThreats: false, showAugments: true, showPower: false, showFarm: false, showStats: false, showHint: false, showTips: false, compact: false, collapsed: false };
-  return { ...HUD_FULL_WIDGETS, showFarm: true, showStats: false, showTips: true, compact: false, collapsed: false };
+    return { showNextItem: true, showSkillOrder: true, showBuildPath: false, showThreats: false, showAugments: false, showPower: false, showFarm: false, showStats: false, showHint: false, showTips: false, compact: false, slim: true, collapsed: false };
+  return { ...HUD_FULL_WIDGETS, showFarm: true, showStats: false, showTips: true, compact: false, slim: false, collapsed: false };
 }
 
 /** The preset the current settings match exactly, if any. */
@@ -248,6 +251,7 @@ export function normalizeHud(raw: unknown): HudSettings {
     idleOpacity: clampNum(r.idleOpacity, HUD_IDLE_OPACITY.min, HUD_IDLE_OPACITY.max, HUD_DEFAULTS.idleOpacity),
     order: normalizeOrder(r.order),
     compact: bool("compact"),
+    slim: bool("slim"),
     collapsed: bool("collapsed"),
     hoverMode: r.hoverMode === "fade" || r.hoverMode === "hide" ? r.hoverMode : "off",
     hoverOpacity: clampNum(r.hoverOpacity, HUD_HOVER_OPACITY.min, HUD_HOVER_OPACITY.max, HUD_DEFAULTS.hoverOpacity),

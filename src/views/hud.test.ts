@@ -14,7 +14,7 @@ describe("hud settings migration", () => {
     expect(h.y).toBeNull();
     expect(h.scale).toBe(1.2);
     expect(h.showNextItem).toBe(false);
-    expect(h.showAugments).toBe(true);
+    expect(h.showAugments).toBe(false); // slim default
     expect(h.showHint).toBe(false); // lean default
     expect(h.showPower).toBe(false); // opt-in widget
     expect(h.order).toEqual(HUD_WIDGETS);
@@ -248,5 +248,22 @@ describe("level-up arrow position in viewport units", () => {
       expect(ev(css.top)).toBeCloseTo(px.y, 1);
       expect(ev(css.size)).toBeCloseTo(px.size, 1);
     }
+  });
+});
+
+describe("slim Standard", () => {
+  it("is the default and Full turns it off", async () => {
+    const { HUD_DEFAULTS: H, hudPreset } = await import("./hudSettings");
+    expect(H.slim).toBe(true);
+    expect(hudPreset("standard")).toMatchObject({ slim: true, showAugments: false });
+    expect(hudPreset("full").slim).toBe(false);
+  });
+  it("moves a HUD on the old Standard to the new one once", async () => {
+    const { normalizeSettings } = await import("../app/store");
+    const old = { hud: { showNextItem: true, showSkillOrder: true, showBuildPath: false, showThreats: false, showAugments: true, showPower: false, showHint: false, showTips: false, compact: false, collapsed: false, x: 0.9, y: 0.1 }, hudV2: true };
+    const s = normalizeSettings(old, true);
+    expect(s.hud).toMatchObject({ slim: true, showAugments: false, x: 0.9 });
+    const custom = normalizeSettings({ ...old, hud: { ...old.hud, showThreats: true } }, true);
+    expect(custom.hud.showAugments).toBe(true);
   });
 });
