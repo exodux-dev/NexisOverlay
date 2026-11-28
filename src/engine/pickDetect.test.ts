@@ -17,6 +17,13 @@ describe("augment pick detection from scans", () => {
   it("picks the one card left on screen for three scans", () => {
     expect(run([OFFER, OFFER, ["Clown College"], ["Clown College"], ["Clown College"]]).picks).toEqual(["Clown College"]);
   });
+  it("a card seen alone right before the screen closes is the pick (fast Mayhem animation)", () => {
+    expect(run([OFFER, OFFER, ["Clown College"], [], []]).picks).toEqual(["Clown College"]);
+    expect(run([OFFER, ["Eureka", "Clown College"], ["Clown College"], [], []]).picks).toEqual(["Clown College"]);
+  });
+  it("a hover tooltip that hides other cards, followed by the full offer again, isn't a pick", () => {
+    expect(run([OFFER, ["Eureka"], OFFER, [], [], [], [], []]).picks).toEqual([]);
+  });
   it("needs three scans in a row (a brief single read, e.g. a hover tooltip, isn't a pick)", () => {
     expect(run([OFFER, ["Eureka"], OFFER, ["Clown College"]]).picks).toEqual([]);
     expect(run([OFFER, ["Eureka"], ["Eureka"], OFFER]).picks).toEqual([]);

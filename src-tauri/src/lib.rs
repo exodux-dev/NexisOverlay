@@ -63,6 +63,8 @@ pub struct AppState {
     /// excluding our windows from capture, which made recorders (GeForce Instant Replay /
     /// desktop capture) treat the screen as protected content and switch themselves off.
     capture_mask: Mutex<Vec<capture::Region>>,
+    /// Augment cards are on screen right now (the app saw an offer): scan faster to catch the pick.
+    offer_active: AtomicBool,
 }
 
 impl AppState {
@@ -371,8 +373,10 @@ async fn auto_detect_loop(app: AppHandle) {
     let mut last_error_sent = false;
     loop {
         // ~0.6 s: badges appear within about half a second of the offer (one cropped capture +
-        // OCR is ~50 ms, and this only runs in augment modes with the game in front).
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        // OCR is ~50 ms, and this only runs in augment modes with the game in front). While cards
+        // are on screen, every 0.25 s, so the moment your picked card is alone is caught.
+        let fast = app.state::<AppState>().offer_active.load(Ordering::Relaxed);
+        tokio::time::sleep(std::time::Duration::from_millis(if fast { 250 } else { 600 })).await;
         let state = app.state::<AppState>();
         // Only while an augment offer is plausible: in game, in a mode with augments (Mayhem /
         // Arena), auto-detect on, not editing the HUD layout, and the game (or our overlay) in front.
@@ -555,6 +559,12 @@ async fn fetch_text(app: AppHandle, url: String, cache: String, max_age_hours: f
 #[tauri::command]
 fn set_augment_mode(app: AppHandle, enabled: bool) {
     app.state::<AppState>().augment_mode.store(enabled, Ordering::Relaxed);
+}
+
+/// The app saw augment cards on screen (or they went away): scan faster meanwhile.
+#[tauri::command]
+fn set_offer_active(app: AppHandle, active: bool) {
+    app.state::<AppState>().offer_active.store(active, Ordering::Relaxed);
 }
 
 /// Sites the UI links to (credits, repo, update page). Anything else is refused, so the webview
@@ -780,6 +790,7 @@ pub fn run() {
                 augment_mode: AtomicBool::new(true),
                 lcu_creds: Mutex::new(None),
                 capture_mask: Mutex::new(Vec::new()),
+                offer_active: AtomicBool::new(false),
             });
 
             // The main window is created here (not from tauri.conf) so "See-through window" can pick
@@ -868,6 +879,7 @@ pub fn run() {
             fetch_text,
             app_info,
             set_augment_mode,
+            set_offer_active,
             open_url,
             scan_augments,
             set_capture_mask,

@@ -98,6 +98,11 @@ export async function setAugmentMode(enabled: boolean): Promise<void> {
   if (isTauri) await tauriInvoke("set_augment_mode", { enabled });
 }
 
+/** Augment cards on screen (or gone): the backend scans faster meanwhile to catch your pick. */
+export async function setOfferActive(active: boolean): Promise<void> {
+  if (isTauri) await tauriInvoke("set_offer_active", { active }).catch(() => {});
+}
+
 /** Open an https link in the default browser (desktop) or a new tab (browser). */
 export async function openUrl(url: string): Promise<void> {
   if (isTauri) return tauriInvoke("open_url", { url });

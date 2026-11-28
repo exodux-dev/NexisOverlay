@@ -1315,6 +1315,8 @@ export function offerConfirmed(count: number, sig: string, pending: string): boo
   return count >= 3 || sig === pending;
 }
 
+let offerActive = false;
+
 function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: { lines: OcrLine[]; millis: number } }) {
   if (payload.auto) {
     // Background detection: update the in-game badges quietly.
@@ -1322,6 +1324,12 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     // Pick detection from the scans alone (the card left on screen after you choose).
     const step = stepPick(pickTracker, matches.map((m) => m.augment.name));
     pickTracker = step.tracker;
+    // Fast scans while an offer is open (cards on screen or the pick still being decided).
+    const active = pickTracker.offer.length > 0;
+    if (active !== offerActive) {
+      offerActive = active;
+      if (currentView === "main") void bridge.setOfferActive(active);
+    }
     if (step.picked && currentView === "main" && state.settings.detectPicks && !state.myAugments.includes(step.picked)) actions.takeAugment(step.picked);
     if (matches.length >= 2) {
       missedScans = 0;
