@@ -16,6 +16,7 @@ import { Onboarding } from "./ui/Onboarding";
 import { WhatsNew } from "./ui/WhatsNew";
 import { TitleTips } from "./ui/TitleTips";
 import { Toasts } from "./ui/Toasts";
+import { UpdatePrompt } from "./ui/UpdatePrompt";
 import { Logo, TopBar } from "./ui/TopBar";
 import { ResizeGrips, useEscToHide } from "./ui/WindowControls";
 import { AugmentsView } from "./views/Augments";
@@ -208,6 +209,7 @@ export default function App() {
         />
       )}
       <Toasts />
+      {ready && <UpdatePrompt />}
       {ready && <CommandPalette />}
       <ResizeGrips />
     </div>

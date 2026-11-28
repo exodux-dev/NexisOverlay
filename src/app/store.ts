@@ -175,8 +175,10 @@ export interface Settings {
   srRole: string;
   /** Hide player names / Riot IDs everywhere (safe to show on stream). */
   streamerMode: boolean;
-  /** Download new releases in the background and swap them in when Nexis restarts. */
+  /** Download new releases in the background and swap them in when Nexis restarts (else ask). */
   autoUpdate: boolean;
+  /** A release version the user chose to skip ("" = none). */
+  skipUpdate: string;
   /** Cards the user collapsed (Card collapseId), e.g. "build.boots". */
   collapsedCards: string[];
   /** Mark your augment pick automatically when only the chosen card is left on screen. */
@@ -237,7 +239,8 @@ export const DEFAULT_SETTINGS: Settings = {
   badgePlacement: "above",
   detectPicks: true,
   streamerMode: false,
-  autoUpdate: true,
+  autoUpdate: false,
+  skipUpdate: "",
   collapsedCards: [],
   srRole: "",
   alwaysOnTop: false,
@@ -925,6 +928,20 @@ export const actions = {
   restartToUpdate() {
     return bridge.restartToUpdate();
   },
+  /** "Update now": download the new exe (if needed), then restart into it. */
+  async installUpdate(): Promise<boolean> {
+    const u = state.update;
+    if (!u?.exeUrl) return false;
+    await stageUpdate(u);
+    if (!state.update?.staged) return false;
+    await bridge.restartToUpdate();
+    return true;
+  },
+  /** Never offer this release again (a newer one is offered as usual). */
+  skipUpdate(version: string) {
+    set({ update: null });
+    return actions.updateSettings({ skipUpdate: version });
+  },
   /** Pick your Summoner's Rift role ("" = auto). In a live game this sets your lane too. */
   setSrRole(role: string) {
     const lane = ({ top: "TOP", jungle: "JUNGLE", mid: "MIDDLE", adc: "BOTTOM", support: "UTILITY" } as Record<string, Lane>)[role];
@@ -1541,8 +1558,9 @@ async function checkForUpdate(force = false): Promise<"latest" | "available" | "
       changes = (cmp?.commits ?? []).map((c) => c.commit?.message ?? "").reverse();
     }
     const offer = pickUpdate({ buildSha: BUILD.sha, buildDate: BUILD.date, run, release, changes, appVersion: BUILD.version });
-    set({ update: offer ?? null });
-    if (offer?.exeUrl && state.settings.autoUpdate) void stageUpdate(offer);
+    const skipped = !!offer?.version && offer.version === state.settings.skipUpdate;
+    set({ update: skipped ? null : (offer ?? null) });
+    if (!skipped && offer?.exeUrl && state.settings.autoUpdate) void stageUpdate(offer);
     return offer ? "available" : "latest";
   } catch {
     return "error"; // offline or GitHub unreachable: no notice

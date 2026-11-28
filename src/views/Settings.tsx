@@ -1315,7 +1315,7 @@ function UpdateCheck() {
 
 function AutoUpdateToggle() {
   const on = useApp((x) => x.settings.autoUpdate);
-  return <Toggle checked={on} onChange={(v) => void actions.updateSettings({ autoUpdate: v })} label={tr("Install updates automatically")} sub={tr("Downloads new releases in the background and installs them when you restart or quit Nexis. Never during a game.")} />;
+  return <Toggle checked={on} onChange={(v) => void actions.updateSettings({ autoUpdate: v })} label={tr("Install updates automatically")} sub={tr("Off: Nexis asks before updating (Update now / Later / Skip). On: it downloads new releases quietly and installs them when you restart or quit.")} />;
 }
 
 function AboutSection() {
