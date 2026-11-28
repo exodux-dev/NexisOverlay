@@ -4,6 +4,8 @@
 
 import { t as tx } from "../i18n";
 import { recapPng } from "../ui/recapImage";
+import { toBlob } from "html-to-image";
+import * as bridge from "../bridge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MODE_LABEL, modeFromGameMode, useApp, webKey } from "../app/store";
@@ -42,23 +44,64 @@ function signed(n: number, digits = 0): string {
   return n > 0 ? `+${v}` : v;
 }
 
-async function shareRecap(record: MatchRecord, data: StaticData | null | undefined, how: "save" | "copy") {
+/**
+ * Picture of the post-game panel exactly as shown (the whole thing, not just what's scrolled into
+ * view), without the close button and the footer buttons.
+ */
+async function panelPng(card: HTMLElement): Promise<Blob> {
+  const body = card.querySelector<HTMLElement>(".pg-body");
+  const saved = { card: card.style.cssText, body: body?.style.cssText ?? "" };
+  card.style.maxHeight = "none";
+  card.style.height = "auto";
+  if (body) {
+    body.style.maxHeight = "none";
+    body.style.overflow = "visible";
+  }
   try {
-    const png = await recapPng(record, data);
+    const blob = await toBlob(card, {
+      pixelRatio: 2,
+      backgroundColor: getComputedStyle(document.body).backgroundColor || "#0b0e16",
+      filter: (n) => !(n instanceof HTMLElement && (n.classList.contains("pg-foot") || n.classList.contains("pg-close"))),
+      imagePlaceholder: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+    });
+    if (!blob) throw new Error("no image");
+    return blob;
+  } finally {
+    card.style.cssText = saved.card;
+    if (body) body.style.cssText = saved.body;
+  }
+}
+
+async function shareRecap(card: HTMLElement | null, record: MatchRecord, data: StaticData | null | undefined, how: "save" | "copy") {
+  try {
+    let png: Blob;
+    try {
+      if (!card) throw new Error("no panel");
+      png = await panelPng(card);
+    } catch {
+      png = await recapPng(record, data); // fallback: the summary card picture
+    }
     if (how === "copy") {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      toast("Recap image copied", "good", { id: "recap", detail: "Paste it into Discord (Ctrl+V)." });
+      toast("Image copied", "good", { id: "recap", detail: "Paste it into Discord (Ctrl+V)." });
+      return;
+    }
+    const name = `nexis-${record.champion.toLowerCase()}-${record.date.slice(0, 10)}-${record.date.slice(11, 16).replace(":", "")}.png`;
+    const saved = await bridge.saveImage(name, png).catch(() => undefined);
+    if (saved) {
+      toast("Image saved", "good", { id: "recap", detail: saved });
+      void bridge.revealImage(saved).catch(() => {});
       return;
     }
     const url = URL.createObjectURL(png);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `nexis-${record.champion.toLowerCase()}-${record.date.slice(0, 10)}.png`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast("Recap image saved", "good", { id: "recap", detail: "It's in your Downloads folder." });
+    toast("Image saved", "good", { id: "recap", detail: "It's in your Downloads folder." });
   } catch {
     toast("Couldn't create the image", "bad", { id: "recap", detail: how === "copy" ? "The clipboard is unavailable here; try Save image." : "Try Copy image instead." });
   }
@@ -73,6 +116,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   const lastPosition = useApp((s) => s.lastPosition);
   const [splashOk, setSplashOk] = useState(true);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const win = record.result === "Win";
   const mode = modeFromGameMode(record.gameMode);
@@ -190,7 +234,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
 
   const body = (
     <div className="pg-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`pg-card ${win ? "pg-win" : "pg-loss"}`} role="dialog" aria-modal="true" aria-labelledby="pg-title">
+      <div ref={cardRef} className={`pg-card ${win ? "pg-win" : "pg-loss"}`} role="dialog" aria-modal="true" aria-labelledby="pg-title">
         <header className="pg-banner">
           {splashOk && champ && <img className="pg-splash" src={`${SPLASH}/${champ.id}_0.jpg`} alt="" draggable={false} onError={() => setSplashOk(false)} />}
           <span className="pg-banner-shade" />
@@ -383,10 +427,10 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
         <footer className="pg-foot">
           <span className="pg-muted">{tx("Saved to your match history on this PC.")}</span>
           <span className="pg-foot-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, data, "save")} title="Save a picture of this summary (PNG) to post on Discord">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(cardRef.current, record, data, "save")} title="Save a picture of this summary (PNG) to post on Discord">
               Save image
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, data, "copy")} title="Copy a picture of this summary to paste into Discord">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(cardRef.current, record, data, "copy")} title="Copy a picture of this summary to paste into Discord">
               Copy image
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>

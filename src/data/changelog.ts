@@ -11,6 +11,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "2026-11-27.2",
     title: "A tiny stats HUD",
     items: [
+      "Fixed: Save image on the post-game summary now saves a picture of the summary itself (all of it, not just what's on screen) to Pictures\\Nexis and shows it in Explorer. Copy image copies the same picture.",
       "Updates in one click: when a new version is out Nexis asks (Update now / Later / Skip this version), downloads it and restarts into it. Or turn on Settings → About → Install updates automatically.",
       "Fixed: the level-up arrow could float in the wrong spot (top-left of the screen) instead of sitting on your ability bar.",
       "Augment pick detection catches your pick in ARAM: Mayhem, where the chosen card flies away fast: Nexis scans 4× a second while cards are on screen and takes the card it last saw alone as the screen closes.",

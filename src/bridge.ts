@@ -98,6 +98,19 @@ export async function setAugmentMode(enabled: boolean): Promise<void> {
   if (isTauri) await tauriInvoke("set_augment_mode", { enabled });
 }
 
+/** Save a PNG to Pictures\\Nexis (desktop); returns the saved path, or undefined in a browser. */
+export async function saveImage(name: string, png: Blob): Promise<string | undefined> {
+  if (!isTauri) return undefined;
+  const buf = new Uint8Array(await png.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return tauriInvoke<string>("save_image", { name, pngBase64: btoa(bin) });
+}
+/** Show a saved picture in Explorer. */
+export async function revealImage(path: string): Promise<void> {
+  if (isTauri) await tauriInvoke("reveal_image", { path });
+}
+
 /** In-place update: download a newer release's exe next to this one (swapped in on restart). */
 export async function stageUpdate(url: string): Promise<void> {
   if (isTauri) await tauriInvoke("stage_update", { url });

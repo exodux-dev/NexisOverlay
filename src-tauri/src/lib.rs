@@ -668,6 +668,48 @@ fn diagnostics(app: AppHandle) -> Value {
     v
 }
 
+/// Folder for saved pictures (post-game recaps): Pictures\Nexis, else <data>/pictures.
+fn pictures_dir(app: &AppHandle) -> std::path::PathBuf {
+    std::env::var_os("USERPROFILE")
+        .map(|home| std::path::PathBuf::from(home).join("Pictures").join("Nexis"))
+        .unwrap_or_else(|| store::data_dir(app).join("pictures"))
+}
+
+/// Keep a file name to [a-z0-9-_] + ".png".
+fn png_name(name: &str) -> String {
+    let stem: String = name.trim_end_matches(".png").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(80).collect();
+    format!("{}.png", if stem.is_empty() { "nexis" } else { &stem })
+}
+
+/// Save a PNG (base64) into the pictures folder; returns the full path. PNGs only.
+#[tauri::command]
+fn save_image(app: AppHandle, name: String, png_base64: String) -> Result<String, String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(png_base64.as_bytes()).map_err(|e| e.to_string())?;
+    if !bytes.starts_with(&[0x89, b'P', b'N', b'G']) || bytes.len() > 40_000_000 {
+        return Err("not a PNG image".into());
+    }
+    let dir = pictures_dir(&app);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(png_name(&name));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+/// Show a saved picture in Explorer (only files in the pictures folder).
+#[tauri::command]
+fn reveal_image(app: AppHandle, path: String) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    if p.parent() != Some(pictures_dir(&app).as_path()) || p.extension().and_then(|e| e.to_str()) != Some("png") {
+        return Err("not a saved Nexis picture".into());
+    }
+    #[cfg(windows)]
+    let r = std::process::Command::new("explorer").arg(format!("/select,{}", p.display())).spawn();
+    #[cfg(not(windows))]
+    let r = std::process::Command::new("xdg-open").arg(p.parent().unwrap_or(&p)).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Open Nexis's own data folder in the file manager (only ever that folder).
 #[tauri::command]
 fn open_data_dir(app: AppHandle) -> Result<(), String> {
@@ -899,6 +941,8 @@ pub fn run() {
             league_window_mode,
             diagnostics,
             open_data_dir,
+            save_image,
+            reveal_image,
             autostart::get_autostart,
             autostart::set_autostart,
             set_hud_preview,
@@ -924,6 +968,13 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn png_names_are_safe() {
+        assert_eq!(super::png_name("nexis-xayah-2026-11-28.png"), "nexis-xayah-2026-11-28.png");
+        assert_eq!(super::png_name("..\\..\\evil.exe"), "evilexe.png");
+        assert_eq!(super::png_name(""), "nexis.png");
+    }
+
     #[test]
     fn only_known_https_links_open() {
         assert!(super::link_allowed("https://github.com/exodux-dev/NexisOverlay"));

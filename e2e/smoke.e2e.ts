@@ -132,7 +132,7 @@ test("game end shows the post-game summary with timeline", async ({ start }) => 
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save image" }).click();
   const png = await download;
-  expect(png.suggestedFilename()).toMatch(/^nexis-[a-z]+-\d{4}-\d\d-\d\d\.png$/);
+  expect(png.suggestedFilename()).toMatch(/^nexis-[a-z]+-\d{4}-\d\d-\d\d-[a-z0-9]+\.png$/);
   const bytes = await (await import("node:fs")).promises.readFile((await png.path())!);
   expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
   if (process.env.SHOT) await (await import("node:fs")).promises.writeFile(process.env.SHOT, bytes);
