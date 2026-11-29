@@ -52,8 +52,20 @@ function wrTone(rate: number): "good" | "bad" | "even" {
 
 function modeLabel(gameMode: string): string {
   const m = modeFromGameMode(gameMode);
-  return m ? MODE_LABEL[m] : gameMode ? gameMode.charAt(0) + gameMode.slice(1).toLowerCase() : "Unknown mode";
+  return m ? tx(MODE_LABEL[m]) : gameMode ? gameMode.charAt(0) + gameMode.slice(1).toLowerCase() : tx("Unknown mode");
 }
+
+/** "Victory" / "Defeat". */
+const resultWord = (win: boolean) => (win ? tx("Victory") : tx("Defeat"));
+
+/** KDA ratio text ("3.25", or "Perfect" translated). */
+function kdaText(k: number, d: number, a: number): string {
+  const r = kda(k, d, a);
+  return r === "Perfect" ? tx("Perfect") : r;
+}
+
+/** "5W 3L" (V/D in Spanish and Portuguese). */
+const wl = (w: number, l: number) => tf("{w}W {l}L", { w, l });
 
 /**
  * Save text as a file: in the desktop app into data\\exports in Nexis' own folder (and show it in
@@ -62,15 +74,15 @@ function modeLabel(gameMode: string): string {
 function downloadText(text: string, file: string, mime: string, what: string) {
   const copy = () =>
     navigator.clipboard.writeText(text).then(
-      () => toast(`${what} copied to clipboard`, "good", { detail: `Saving is unavailable here: paste it into a ${file.split(".").pop()} file.` }),
-      () => toast("Couldn't export history", "bad", { detail: "Saving and the clipboard are both unavailable here." }),
+      () => toast(tf("{what} copied to clipboard", { what }), "good", { detail: tf("Saving is unavailable here: paste it into a {ext} file.", { ext: file.split(".").pop() ?? "" }) }),
+      () => toast(tx("Couldn't export history"), "bad", { detail: tx("Saving and the clipboard are both unavailable here.") }),
     );
   if (bridge.isTauri) {
     void bridge
       .saveExport(file, new Blob([text], { type: mime }))
       .then((saved) => {
         if (!saved) throw new Error("not saved");
-        toast(`Exported ${what}`, "good", { detail: saved });
+        toast(tf("Exported {what}", { what }), "good", { detail: saved });
         void bridge.revealExport(saved).catch(() => {});
       })
       .catch(() => void copy());
@@ -86,14 +98,15 @@ function downloadText(text: string, file: string, mime: string, what: string) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast(`Exported ${what}`, "good", { detail: `Saved as ${file} in your Downloads folder.` });
+    toast(tf("Exported {what}", { what }), "good", { detail: tf("Saved as {file} in your Downloads folder.", { file }) });
   } catch {
     void copy();
   }
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const gamesWord = (n: number) => `${n} game${n === 1 ? "" : "s"}`;
+/** "1 game" / "5 games", translated. */
+const gamesWord = (n: number) => (n === 1 ? tx("1 game") : tf("{n} games", { n }));
 
 function exportHistory(history: MatchRecord[]) {
   downloadText(JSON.stringify(history, null, 2), `nexis-history-${today()}.json`, "application/json", gamesWord(history.length));
@@ -101,13 +114,13 @@ function exportHistory(history: MatchRecord[]) {
 
 function exportCsv(history: MatchRecord[]) {
   // BOM so Excel opens the UTF-8 file with the right characters.
-  downloadText("\uFEFF" + historyCsv(history, getState().data), `nexis-history-${today()}.csv`, "text/csv", `${gamesWord(history.length)} as CSV`);
+  downloadText("\uFEFF" + historyCsv(history, getState().data), `nexis-history-${today()}.csv`, "text/csv", tf("{games} as CSV", { games: gamesWord(history.length) }));
 }
 
 function copyForSheet(history: MatchRecord[]) {
   void navigator.clipboard.writeText(historyTsv(history, getState().data)).then(
-    () => toast(`${gamesWord(history.length)} copied`, "good", { detail: "Paste into Excel or Google Sheets: each value lands in its own cell." }),
-    () => toast("Couldn't copy", "bad", { detail: "The clipboard is unavailable here — use Export CSV instead." }),
+    () => toast(tf("{games} copied", { games: gamesWord(history.length) }), "good", { detail: tx("Paste into Excel or Google Sheets: each value lands in its own cell.") }),
+    () => toast(tx("Couldn't copy"), "bad", { detail: tx("The clipboard is unavailable here — use Export CSV instead.") }),
   );
 }
 
@@ -116,7 +129,7 @@ async function importFile(file: File) {
   try {
     parsed = parseHistoryImport(JSON.parse(await file.text()));
   } catch (e) {
-    toast("Import failed", "bad", { detail: e instanceof SyntaxError ? `${file.name} isn't valid JSON.` : String(e instanceof Error ? e.message : e) });
+    toast(tx("Import failed"), "bad", { detail: e instanceof SyntaxError ? tf("{file} isn't valid JSON.", { file: file.name }) : String(e instanceof Error ? e.message : e) });
     return;
   }
   const { records, invalid } = parsed;
@@ -124,14 +137,17 @@ async function importFile(file: File) {
   const fresh = records.filter((r) => !existing.has(r.id));
   const dupes = records.length - fresh.length;
   if (!fresh.length) {
-    const why = records.length ? `All ${records.length} games are already in your history.` : "No valid games found in this file.";
-    toast("Nothing new to import", invalid && !records.length ? "bad" : "info", { detail: invalid ? `${why} ${invalid} entr${invalid === 1 ? "y was" : "ies were"} unreadable.` : why });
+    const why = records.length ? tf("All {n} games are already in your history.", { n: records.length }) : tx("No valid games found in this file.");
+    const unreadable = invalid === 1 ? tx("1 entry was unreadable.") : tf("{n} entries were unreadable.", { n: invalid });
+    toast(tx("Nothing new to import"), invalid && !records.length ? "bad" : "info", { detail: invalid ? `${why} ${unreadable}` : why });
     return;
   }
   await actions.importHistory(fresh);
-  const extra = [dupes ? `${dupes} already present` : "", invalid ? `${invalid} unreadable skipped` : ""].filter(Boolean).join(" · ");
-  toast(`Imported ${fresh.length} game${fresh.length === 1 ? "" : "s"}`, "good", { detail: extra || `From ${file.name}.` });
+  const extra = [dupes ? tf("{n} already present", { n: dupes }) : "", invalid ? tf("{n} unreadable skipped", { n: invalid }) : ""].filter(Boolean).join(" · ");
+  toast(fresh.length === 1 ? tx("Imported 1 game") : tf("Imported {n} games", { n: fresh.length }), "good", { detail: extra || tf("From {file}.", { file: file.name }) });
 }
+
+const importedPast = (n: number) => (n === 1 ? tx("Imported 1 past game") : tf("Imported {n} past games", { n }));
 
 // ------------------------------------------------------------------ small pieces
 
@@ -222,7 +238,7 @@ function ClearDialog({ onClose }: { onClose: () => void }) {
             onClick={() => {
               void actions.clearHistory().then(() => {
                 onClose();
-                toast("Match history cleared", "good", { detail: `${n} recorded game${n === 1 ? "" : "s"} deleted from this PC.` });
+                toast(tx("Match history cleared"), "good", { detail: n === 1 ? tx("1 recorded game deleted from this PC.") : tf("{n} recorded games deleted from this PC.", { n }) });
               });
             }}
           >
@@ -261,12 +277,12 @@ function HistoryMenu() {
     };
   }, [open]);
   const importPast = async () => {
-    const id = toast("Importing past games from the League client…", "info", { duration: 60_000 });
+    const id = toast(tx("Importing past games from the League client…"), "info", { duration: 60_000 });
     try {
       const n = await actions.importClientHistory();
-      toast(n ? `Imported ${n} past game${n === 1 ? "" : "s"}` : "No new games to import", "good", { id, detail: n ? "From the League client's match history. Augments and the enemy team aren't included for these." : "Your recent games are already in History." });
+      toast(n ? importedPast(n) : tx("No new games to import"), "good", { id, detail: n ? tx("From the League client's match history. Augments and the enemy team aren't included for these.") : tx("Your recent games are already in History.") });
     } catch (e) {
-      toast("Couldn't import past games", "bad", { id, detail: String((e as Error)?.message ?? e) });
+      toast(tx("Couldn't import past games"), "bad", { id, detail: String((e as Error)?.message ?? e) });
     }
   };
   const run = (f: () => void) => () => {
@@ -330,8 +346,8 @@ function ImportPastButton() {
         setBusy(true);
         void actions
           .importClientHistory()
-          .then((n) => toast(n ? `Imported ${n} past game${n === 1 ? "" : "s"}` : "No games found", n ? "good" : "info", { detail: n ? "From the League client's match history." : "Open the League client, then try again." }))
-          .catch((e) => toast("Couldn't import past games", "bad", { detail: String((e as Error)?.message ?? e) }))
+          .then((n) => toast(n ? importedPast(n) : tx("No games found"), n ? "good" : "info", { detail: n ? tx("From the League client's match history.") : tx("Open the League client, then try again.") }))
+          .catch((e) => toast(tx("Couldn't import past games"), "bad", { detail: String((e as Error)?.message ?? e) }))
           .finally(() => setBusy(false));
       }}
       title={tx("Your recent games from the League client's match history (the client must be open)")}
@@ -380,7 +396,7 @@ function Sparkline({ values }: { values: number[] }) {
   const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 3 - ((v - lo) / span) * (h - 6)] as const);
   const up = values[values.length - 1] >= values[0];
   return (
-    <svg className={`hi-spark ${up ? "hi-spark-up" : "hi-spark-down"}`} width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Last ${values.length} games: ${values.map((v) => v.toFixed(1)).join(", ")}`}>
+    <svg className={`hi-spark ${up ? "hi-spark-up" : "hi-spark-down"}`} width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={tf("Last {n} games: {values}", { n: values.length, values: values.map((v) => v.toFixed(1)).join(", ") })}>
       <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="2.6" />
     </svg>
@@ -414,13 +430,13 @@ function SummaryCard({ games, data }: { games: MatchRecord[]; data: StaticData }
           <span className="stat-label">{tx("Win rate")}</span>
           <span className={`hi-big hi-${wrTone(wr)}`}>{winRate(wr)}</span>
           <span className="hi-sub tnum">
-            {wins}W {n - wins}L · {n} game{n === 1 ? "" : "s"}
+            {wl(wins, n - wins)} · {gamesWord(n)}
           </span>
         </div>
       </div>
       <div className="hi-sum-cell">
         <span className="stat-label">{tx("Avg KDA")}</span>
-        <span className="hi-mid-num">{kda(k, d, a)}</span>
+        <span className="hi-mid-num">{kdaText(k, d, a)}</span>
         <span className="hi-sub tnum">
           {(k / n).toFixed(1)} / <span className="hi-death">{(d / n).toFixed(1)}</span> / {(a / n).toFixed(1)}
         </span>
@@ -429,35 +445,34 @@ function SummaryCard({ games, data }: { games: MatchRecord[]; data: StaticData }
         <span className="stat-label">{tx("Streak")}</span>
         {streak && (
           <span className={`hi-mid-num ${streak.result === "Win" ? "hi-good" : "hi-bad"}`}>
-            {streak.count}
-            {streak.result === "Win" ? "W" : "L"}
+            {streak.result === "Win" ? tf("{n}W", { n: streak.count }) : tf("{n}L", { n: streak.count })}
           </span>
         )}
         <span className="hi-sub">
-          {streak?.result === "Win" ? "Win streak" : "Loss streak"} · best {best}W
+          {streak?.result === "Win" ? tx("Win streak") : tx("Loss streak")} · {tf("best {n}W", { n: best })}
         </span>
       </div>
       {farm && (
-        <div className="hi-sum-cell hi-sum-cs" title={`Average over ${farm.games} game${farm.games === 1 ? "" : "s"} with a recorded timeline`}>
+        <div className="hi-sum-cell hi-sum-cs" title={farm.games === 1 ? tx("Average over 1 game with a recorded timeline") : tf("Average over {n} games with a recorded timeline", { n: farm.games })}>
           <span className="stat-label">{tx("CS / min")}</span>
           <span className="hi-mid-num tnum">{farm.perMin.toFixed(1)}</span>
           <Sparkline values={games.map(gameCsPerMin).filter((v): v is number => v !== undefined).slice(-12)} />
-          <span className="hi-sub tnum">{at10.length ? `${Math.round(at10.reduce((a, b) => a + b, 0) / at10.length)} ${tx("at 10 min")}` : `${farm.games} ${farm.games === 1 ? "game" : "games"}`}</span>
+          <span className="hi-sub tnum">{at10.length ? `${Math.round(at10.reduce((a, b) => a + b, 0) / at10.length)} ${tx("at 10 min")}` : gamesWord(farm.games)}</span>
         </div>
       )}
       <div className="hi-sum-form">
         <span className="hi-form-head">
-          <span className="stat-label">Last {form.length}</span>
+          <span className="stat-label">{tf("Last {n}", { n: form.length })}</span>
           <span className="hi-sub tnum">
-            {formWins}W {form.length - formWins}L · avg {clock(avgDur)}
+            {wl(formWins, form.length - formWins)} · {tf("avg {time}", { time: clock(avgDur) })}
           </span>
         </span>
-        <span className="hi-form" role="img" aria-label={`Last ${form.length} games: ${formWins} wins, ${form.length - formWins} losses`}>
+        <span className="hi-form" role="img" aria-label={tf("Last {n} games: {w} wins, {l} losses", { n: form.length, w: formWins, l: form.length - formWins })}>
           {form.map((m) => (
             <span
               key={m.id}
               className={`hi-form-cell ${m.result === "Win" ? "w" : "l"}`}
-              title={`${m.result === "Win" ? "Victory" : "Defeat"} · ${champName(data, m.champion)} · ${m.kills}/${m.deaths}/${m.assists} · ${relativeDate(m.date)}`}
+              title={`${resultWord(m.result === "Win")} · ${champName(data, m.champion)} · ${m.kills}/${m.deaths}/${m.assists} · ${relativeDate(m.date)}`}
             />
           ))}
           {Array.from({ length: 20 - form.length }, (_, i) => (
@@ -520,13 +535,13 @@ function TrendChart({ games, data }: { games: MatchRecord[]; data: StaticData })
       className="hi-trend"
       extra={
         <span className="hi-sub tnum">
-          Rolling {window_}-game average
+          {tf("Rolling {n}-game average", { n: window_ })}
         </span>
       }
     >
       <div className="hi-trend-box" ref={box}>
         {width > 0 && values.length > 1 ? (
-          <svg width={W} height={H} className="hi-chart" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`Rolling win rate, currently ${winRate(last)}`}>
+          <svg width={W} height={H} className="hi-chart" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={tf("Rolling win rate, currently {wr}", { wr: winRate(last) })}>
             <defs>
               <linearGradient id="hi-area" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" className="hi-area-top" />
@@ -559,12 +574,12 @@ function TrendChart({ games, data }: { games: MatchRecord[]; data: StaticData })
         )}
         {h && hover !== null && (
           <div className="hi-chart-tip" style={{ left: Math.min(Math.max(x(hover), 90), W - 90) }}>
-            <span className={h.result === "Win" ? "hi-good" : "hi-bad"}>{h.result === "Win" ? "Victory" : "Defeat"}</span>
+            <span className={h.result === "Win" ? "hi-good" : "hi-bad"}>{resultWord(h.result === "Win")}</span>
             <span>
               {champName(data, h.champion)} · {h.kills}/{h.deaths}/{h.assists}
             </span>
             <span className="dim">
-              Rolling WR <strong className="tnum">{winRate(values[hover])}</strong> · {relativeDate(h.date)}
+              {tx("Rolling WR")} <strong className="tnum">{winRate(values[hover])}</strong> · {relativeDate(h.date)}
             </span>
           </div>
         )}
@@ -627,17 +642,17 @@ function ChampionTable({ games, data, focus, onFocus }: { games: MatchRecord[]; 
   const hasCs = rows.some((r) => r.cs !== undefined);
 
   return (
-    <Card title="Champions" icon="user" pad={false} className="hi-champs" extra={<span className="hi-sub">{rows.length} played · click to focus</span>}>
+    <Card title="Champions" icon="user" pad={false} className="hi-champs" extra={<span className="hi-sub">{tf("{n} played · click to focus", { n: rows.length })}</span>}>
       <div className="hi-table-wrap">
         <table className="hi-table">
           <thead>
             <tr>
-              <th className="hi-th-champ">Champion</th>
+              <th className="hi-th-champ">{tx("Champion")}</th>
               <SortTh k="games" sort={sort} setSort={setSort} className="num">
-                Games
+                {tx("Games")}
               </SortTh>
               <SortTh k="wr" sort={sort} setSort={setSort}>
-                Win rate
+                {tx("Win rate")}
               </SortTh>
               <SortTh k="kda" sort={sort} setSort={setSort} className="num">
                 KDA
@@ -647,8 +662,8 @@ function ChampionTable({ games, data, focus, onFocus }: { games: MatchRecord[]; 
                   CS/min
                 </SortTh>
               )}
-              <th className="hi-col-aug">Top augment</th>
-              <th className="hi-col-items">Core items</th>
+              <th className="hi-col-aug">{tx("Top augment")}</th>
+              <th className="hi-col-items">{tx("Core items")}</th>
             </tr>
           </thead>
           <tbody>
@@ -687,7 +702,7 @@ function ChampionTable({ games, data, focus, onFocus }: { games: MatchRecord[]; 
                   </td>
                   <td className="num">
                     <span className="hi-kda-cell">
-                      <span className="tnum">{kda(c.kills, c.deaths, c.assists)}</span>
+                      <span className="tnum">{kdaText(c.kills, c.deaths, c.assists)}</span>
                       <span className="hi-sub tnum">
                         {(c.kills / c.games).toFixed(1)}/{(c.deaths / c.games).toFixed(1)}/{(c.assists / c.games).toFixed(1)}
                       </span>
@@ -708,7 +723,7 @@ function ChampionTable({ games, data, focus, onFocus }: { games: MatchRecord[]; 
       </div>
       {sorted.length > CHAMP_ROWS && (
         <button type="button" className="hi-more-btn" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${sorted.length} champions`}
+          {all ? tx("Show fewer") : tf("Show all {n} champions", { n: sorted.length })}
         </button>
       )}
     </Card>
@@ -728,15 +743,15 @@ function BestAugments({ games, scope }: { games: MatchRecord[]; scope: string })
     [games],
   );
   return (
-    <Card title="Your best augments" icon="augments" className="hi-best" extra={<span className="hi-scope">{scope}</span>}>
+    <Card title="Your best augments" icon="augments" className="hi-best" extra={<span className="hi-scope">{scope === "All champions" ? tx(scope) : scope}</span>}>
       {rows.length === 0 ? (
-        <p className="hi-sub no-margin">Augments show up here once you've taken one in at least 2 games{scope === "All champions" ? "" : ` on ${scope}`}.</p>
+        <p className="hi-sub no-margin">{scope === "All champions" ? tx("Augments show up here once you've taken one in at least 2 games.") : tf("Augments show up here once you've taken one in at least 2 games on {champion}.", { champion: scope })}</p>
       ) : (
         <ul className="hi-best-list">
           {rows.map((s) => (
             <li key={s.name}>
               <AugChip name={s.name} />
-              <span className="hi-sub tnum">{s.games}g</span>
+              <span className="hi-sub tnum">{tf("{n}g", { n: s.games })}</span>
               <WrBar rate={s.rate} />
               <span className={`tnum hi-wr-num hi-${wrTone(s.rate)}`}>{winRate(s.rate)}</span>
             </li>
@@ -758,7 +773,7 @@ function BestItems({ games, data, scope }: { games: MatchRecord[]; data: StaticD
     [games, data],
   );
   return (
-    <Card title="Your best items" icon="build" className="hi-best" extra={<span className="hi-scope">{scope}</span>}>
+    <Card title="Your best items" icon="build" className="hi-best" extra={<span className="hi-scope">{scope === "All champions" ? tx(scope) : scope}</span>}>
       {rows.length === 0 ? (
         <p className="hi-sub no-margin">{tx("Finish an item in at least 2 games to see how it performs for you.")}</p>
       ) : (
@@ -769,7 +784,7 @@ function BestItems({ games, data, scope }: { games: MatchRecord[]; data: StaticD
                 <ItemIcon item={s.it} size={26} />
                 <span className="hi-item-name">{s.it.name}</span>
               </span>
-              <span className="hi-sub tnum">{s.games}g</span>
+              <span className="hi-sub tnum">{tf("{n}g", { n: s.games })}</span>
               <WrBar rate={s.rate} />
               <span className={`tnum hi-wr-num hi-${wrTone(s.rate)}`}>{winRate(s.rate)}</span>
             </li>
@@ -791,7 +806,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
     <li className={`hi-match ${win ? "hi-match-win" : "hi-match-loss"} ${open ? "open" : ""}`}>
       <button type="button" className="hi-match-row" onClick={onToggle} aria-expanded={open}>
         <span className="hi-m-result">
-          <strong>{win ? "Victory" : "Defeat"}</strong>
+          <strong>{resultWord(win)}</strong>
           <span className="hi-sub">{relativeDate(m.date)}</span>
         </span>
         <span className="hi-m-champ">
@@ -800,7 +815,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
             <span className="hi-champ-name">{ch?.name ?? m.champion}</span>
             <span className="hi-sub">
               {modeLabel(m.gameMode)} · {clock(m.durationSec)}
-              {m.source === "client" && <span className="hi-src" title="Imported from the League client's match history">Imported</span>}
+              {m.source === "client" && <span className="hi-src" title={tx("Imported from the League client's match history")}>{tx("Imported")}</span>}
             </span>
           </span>
         </span>
@@ -809,7 +824,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
             {m.kills} / <span className="hi-death">{m.deaths}</span> / {m.assists}
           </span>
           <span className="hi-sub">
-            {ratio === "Perfect" ? "Perfect" : `${ratio} KDA`}
+            {ratio === "Perfect" ? tx("Perfect KDA") : `${ratio} KDA`}
             {csMin !== undefined && ` · ${csMin.toFixed(1)} CS/m`}
           </span>
         </span>
@@ -839,8 +854,8 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
                 const it = data.items.get(id);
                 return (
                   <span key={`${id}-${i}`} className="hi-md-item">
-                    <ItemIcon item={it} name={`Item ${id}`} size={32} />
-                    <span className="hi-md-item-name">{it?.name ?? `Item ${id}`}</span>
+                    <ItemIcon item={it} name={tf("Item {id}", { id })} size={32} />
+                    <span className="hi-md-item-name">{it?.name ?? tf("Item {id}", { id })}</span>
                   </span>
                 );
               })}
@@ -875,7 +890,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
             <span className="hi-sub">{new Date(m.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
             <button type="button" className="btn btn-sm btn-ghost" onClick={onSummary}>
               <Icon name="spark" size={14} />
-              Game summary
+              {tx("Game summary")}
             </button>
           </div>
         </div>
@@ -926,10 +941,10 @@ export function HistoryView() {
     const c = new Map<string, number>();
     for (const m of base) c.set(m.champion, (c.get(m.champion) ?? 0) + 1);
     return [
-      { value: "all", label: "All champions", hint: `${base.length} game${base.length === 1 ? "" : "s"}` },
+      { value: "all", label: "All champions", hint: gamesWord(base.length) },
       ...[...c.entries()]
         .sort((a, b) => b[1] - a[1] || champName(data, a[0]).localeCompare(champName(data, b[0])))
-        .map(([id, k]) => ({ value: id, label: champName(data, id), hint: `${k} game${k === 1 ? "" : "s"}` })),
+        .map(([id, k]) => ({ value: id, label: champName(data, id), hint: gamesWord(k) })),
     ];
   }, [base, data]);
   const recent = useMemo(() => [...games].reverse(), [games]);
@@ -997,7 +1012,7 @@ export function HistoryView() {
               label="Game mode"
               value={mode}
               onChange={setMode}
-              options={[{ value: "all", label: "All modes" }, ...modes.map((k) => ({ value: k, label: MODE_SHORT[k], hint: `${MODE_LABEL[k]} · ${modeCounts[k]} games` }))]}
+              options={[{ value: "all", label: "All modes" }, ...modes.map((k) => ({ value: k, label: MODE_SHORT[k], hint: `${tx(MODE_LABEL[k])} · ${gamesWord(modeCounts[k] ?? 0)}` }))]}
             />
           )}
           <Segmented<ResultFilter>
@@ -1078,8 +1093,8 @@ export function HistoryView() {
             className="hi-matches-card"
             extra={
               <span className="hi-sub">
-                {games.length} game{games.length === 1 ? "" : "s"}
-                {filtersActive ? " · filtered" : ""}
+                {gamesWord(games.length)}
+                {filtersActive ? ` · ${tx("filtered")}` : ""}
               </span>
             }
           >
@@ -1090,7 +1105,7 @@ export function HistoryView() {
             </ul>
             {recent.length > limit && (
               <button type="button" className="hi-more-btn" onClick={() => setLimit(limit + MATCH_PAGE)}>
-                Show more · {recent.length - limit} older game{recent.length - limit === 1 ? "" : "s"}
+                {recent.length - limit === 1 ? tx("Show more · 1 older game") : tf("Show more · {n} older games", { n: recent.length - limit })}
               </button>
             )}
           </Card>

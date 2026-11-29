@@ -2,7 +2,7 @@
 //
 //   <PostGameSummary record={rec} onClose={…} onOpenHistory={…} />
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { wrappedPng } from "../ui/wrappedImage";
 import * as bridge from "../bridge";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -52,13 +52,13 @@ async function shareRecap(record: MatchRecord, history: MatchRecord[], data: Sta
     const png = await wrappedPng(record, history, data);
     if (how === "copy") {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      toast("Image copied", "good", { id: "recap", detail: "Paste it into Discord (Ctrl+V)." });
+      toast(tx("Image copied"), "good", { id: "recap", detail: tx("Paste it into Discord (Ctrl+V).") });
       return;
     }
     const name = `nexis-${record.champion.toLowerCase()}-${record.date.slice(0, 10)}-${record.date.slice(11, 16).replace(":", "")}.png`;
     const saved = await bridge.saveExport(name, png).catch(() => undefined);
     if (saved) {
-      toast("Image saved", "good", { id: "recap", detail: saved });
+      toast(tx("Image saved"), "good", { id: "recap", detail: saved });
       void bridge.revealExport(saved).catch(() => {});
       return;
     }
@@ -70,9 +70,9 @@ async function shareRecap(record: MatchRecord, history: MatchRecord[], data: Sta
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast("Image saved", "good", { id: "recap", detail: "It's in your Downloads folder." });
+    toast(tx("Image saved"), "good", { id: "recap", detail: tx("It's in your Downloads folder.") });
   } catch {
-    toast("Couldn't create the image", "bad", { id: "recap", detail: how === "copy" ? "The clipboard is unavailable here; try Save image." : "Try Copy image instead." });
+    toast(tx("Couldn't create the image"), "bad", { id: "recap", detail: how === "copy" ? tx("The clipboard is unavailable here; try Save image.") : tx("Try Copy image instead.") });
   }
 }
 
@@ -206,17 +206,17 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
         <header className="pg-banner">
           {splashOk && champ && <img className="pg-splash" src={`${SPLASH}/${champ.id}_0.jpg`} alt="" draggable={false} onError={() => setSplashOk(false)} />}
           <span className="pg-banner-shade" />
-          <button ref={closeBtn} type="button" className="pg-close" onClick={onClose} aria-label="Close summary">
+          <button ref={closeBtn} type="button" className="pg-close" onClick={onClose} aria-label={tx("Close summary")}>
             <Icon name="close" size={16} />
           </button>
           <div className="pg-banner-body">
             <GameIcon src={champ?.icon} name={name} size={64} className="pg-portrait" />
             <div className="pg-headline">
               <span className="pg-eyebrow">
-                {mode ? MODE_LABEL[mode] : "Game"} · {clock(record.durationSec)}
+                {mode ? tx(MODE_LABEL[mode]) : tx("Game")} · {clock(record.durationSec)}
               </span>
               <h2 id="pg-title" className="pg-result">
-                {win ? "Victory" : "Defeat"}
+                {win ? tx("Victory") : tx("Defeat")}
               </h2>
               <span className="pg-champ">{name}</span>
             </div>
@@ -229,9 +229,9 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                 {record.assists}
               </span>
               <span className="pg-kda-ratio tnum">
-                {record.deaths === 0 ? "Perfect KDA" : `${ratio.toFixed(2)} KDA`}
+                {record.deaths === 0 ? tx("Perfect KDA") : `${ratio.toFixed(2)} KDA`}
                 {ratioDelta !== undefined && Math.abs(ratioDelta) >= 0.05 && (
-                  <span className={ratioDelta > 0 ? "pg-up" : "pg-down"}> {signed(ratioDelta, 1)} vs your avg</span>
+                  <span className={ratioDelta > 0 ? "pg-up" : "pg-down"}> {tf("{n} vs your avg", { n: signed(ratioDelta, 1) })}</span>
                 )}
               </span>
             </div>
@@ -244,7 +244,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
               <h3>{tx("Build check")}</h3>
               {core.length > 0 && (
                 <span className={`pg-score ${coreBuilt === core.length ? "pg-score-full" : coreBuilt === 0 ? "pg-score-none" : ""}`}>
-                  {coreBuilt}/{core.length} core items
+                  {tf("{built}/{total} core items", { built: coreBuilt, total: core.length })}
                 </span>
               )}
             </div>
@@ -258,15 +258,15 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                     const it = id !== undefined ? data?.items.get(id) : undefined;
                     if (id === undefined) return <span key={i} className="pg-slot-empty" />;
                     const rec = recommendedNames.has(norm(it?.name));
-                    return <ItemIcon key={i} item={it} name={`Item ${id}`} size={34} className={rec ? "pg-item-rec" : ""} note={rec ? "In Nexis' recommended build for this game" : undefined} />;
+                    return <ItemIcon key={i} item={it} name={tf("Item {id}", { id })} size={34} className={rec ? "pg-item-rec" : ""} note={rec ? tx("In Nexis' recommended build for this game") : undefined} />;
                   })}
                 </span>
               </div>
               <div className="pg-build-row">
                 <span className="pg-row-label">
-                  Recommended
+                  {tx("Recommended")}
                   {plan && (
-                    <Tip content={<span className="tt-plain">Core build from {plan.sourceLabel}, against this enemy team.</span>}>
+                    <Tip content={<span className="tt-plain">{tf("Core build from {source}, against this enemy team.", { source: plan.sourceLabel })}</span>}>
                       <span className="pg-info" tabIndex={0}>
                         <Icon name="info" size={12} />
                       </span>
@@ -274,12 +274,12 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                   )}
                 </span>
                 <span className="pg-items">
-                  {core.length === 0 && <span className="pg-muted pg-items-none">No recommendation available for {name}.</span>}
+                  {core.length === 0 && <span className="pg-muted pg-items-none">{tf("No recommendation available for {champion}.", { champion: name })}</span>}
                   {core.map((r) => {
                     const ok = isBuilt(r);
                     return (
-                      <ItemIcon key={r.item.id} item={r.item} rec={r} size={34} className={`pg-core ${ok ? "pg-core-ok" : "pg-core-miss"}`} note={ok ? undefined : "Not in your final build"}>
-                        <span className="pg-core-badge" aria-label={ok ? "Built" : "Not built"}>
+                      <ItemIcon key={r.item.id} item={r.item} rec={r} size={34} className={`pg-core ${ok ? "pg-core-ok" : "pg-core-miss"}`} note={ok ? undefined : tx("Not in your final build")}>
+                        <span className="pg-core-badge" aria-label={ok ? tx("Built") : tx("Not built")}>
                           <Icon name={ok ? "check" : "close"} size={10} />
                         </span>
                       </ItemIcon>
@@ -290,22 +290,22 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                   {core.length === 0 ? (
                     null
                   ) : coreBuilt === core.length ? (
-                    "You finished the full recommended core."
+                    tx("You finished the full recommended core.")
                   ) : coreBuilt === 0 ? (
-                    `None of the recommended core — ${core.map((r) => r.item.name).join(", ")} — made it into your final build.`
+                    tf("None of the recommended core — {items} — made it into your final build.", { items: core.map((r) => r.item.name).join(", ") })
                   ) : (
                     <>
-                      <span className="pg-note-miss">Missing:</span> {core.filter((r) => !isBuilt(r)).map((r) => r.item.name).join(", ")}.
+                      <span className="pg-note-miss">{tx("Missing:")}</span> {core.filter((r) => !isBuilt(r)).map((r) => r.item.name).join(", ")}.
                     </>
                   )}
-                  {counterBuilt.length > 0 && ` Good call on ${counterBuilt.map((r) => r.item.name).join(", ")} against this comp.`}
+                  {counterBuilt.length > 0 && ` ${tf("Good call on {items} against this comp.", { items: counterBuilt.map((r) => r.item.name).join(", ") })}`}
                 </p>
               </div>
             </div>
           </section>
 
           {usual.length > 0 && (
-            <section className="pg-sec" aria-label="Compared with your usual">
+            <section className="pg-sec" aria-label={tx("Compared with your usual")}>
               <div className="pg-sec-head">
                 <h3>{tx("Compared with your usual")}</h3>
                 <span className="pg-muted">{tx("Your earlier games on this champion")}</span>
@@ -321,7 +321,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                     <span className="pg-usual-avg tnum">
                       {tx("usually")} {r.avg}
                     </span>
-                    <span className="pg-usual-diff tnum">{r.diff}</span>
+                    <span className="pg-usual-diff tnum">{r.diff.replace(/ (sooner|later|fewer|more)$/, (_, w: string) => ` ${tx(w)}`)}</span>
                   </li>
                 ))}
               </ul>
@@ -329,7 +329,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
           )}
 
           {record.timeline && record.timeline.samples.length > 0 && (
-            <section className="pg-sec" aria-label="Game timeline">
+            <section className="pg-sec" aria-label={tx("Game timeline")}>
               <div className="pg-sec-head">
                 <h3>{tx("Game timeline")}</h3>
                 <span className="pg-muted">{tx("From your scoreboard during the game")}</span>
@@ -341,7 +341,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
           <section className="pg-sec">
             <div className="pg-sec-head">
               <h3>{tx("Augments")}</h3>
-              {graded.length > 0 && <span className="pg-muted">Graded for {name}</span>}
+              {graded.length > 0 && <span className="pg-muted">{tf("Graded for {champion}", { champion: name })}</span>}
             </div>
             {graded.length === 0 ? (
               <p className="pg-muted pg-tight">{tx("No augments were recorded for this game.")}</p>
@@ -358,7 +358,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                             {a}
                           </span>
                         </AugmentTip>
-                        <span className="pg-aug-why">{score?.reasons[0] ?? (aug ? aug.rarity : "Unknown augment")}</span>
+                        <span className="pg-aug-why">{score?.reasons[0] ?? (aug ? tx(aug.rarity) : tx("Unknown augment"))}</span>
                       </span>
                       {score?.winRate && <span className="pg-aug-wr tnum">{winRate(score.winRate.rate)}</span>}
                     </li>
@@ -370,28 +370,28 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
 
           <section className="pg-sec pg-sec-stats">
             <div className="pg-sec-head">
-              <h3>Your {name}</h3>
-              <span className="pg-muted">Game #{champStats.rank} on this champion</span>
+              <h3>{tf("Your {champion}", { champion: name })}</h3>
+              <span className="pg-muted">{tf("Game #{n} on this champion", { n: champStats.rank })}</span>
             </div>
             <div className="pg-stats">
               <div className="pg-stat">
                 <span className="pg-stat-label">{tx("Games")}</span>
                 <span className="pg-stat-val tnum">{champStats.games}</span>
                 <span className="pg-muted tnum">
-                  {champStats.wins}W {champStats.games - champStats.wins}L
+                  {tf("{w}W {l}L", { w: champStats.wins, l: champStats.games - champStats.wins })}
                 </span>
               </div>
               <div className="pg-stat">
                 <span className="pg-stat-label">{tx("Win rate")}</span>
                 <span className={`pg-stat-val tnum ${champStats.wr >= 0.5 ? "pg-up" : "pg-down"}`}>{winRate(champStats.wr)}</span>
                 <span className="pg-muted tnum">
-                  {wrDelta === undefined ? "First game recorded" : Math.abs(wrDelta) < 0.5 ? "Unchanged" : `${signed(wrDelta, 1)} pts this game`}
+                  {wrDelta === undefined ? tx("First game recorded") : Math.abs(wrDelta) < 0.5 ? tx("Unchanged") : tf("{n} pts this game", { n: signed(wrDelta, 1) })}
                 </span>
               </div>
               <div className="pg-stat">
                 <span className="pg-stat-label">{tx("Avg KDA")}</span>
                 <span className="pg-stat-val tnum">{champStats.kda}</span>
-                <span className="pg-muted">across all games</span>
+                <span className="pg-muted">{tx("across all games")}</span>
               </div>
             </div>
           </section>
@@ -403,18 +403,18 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
             <span>{tx("Saved to your match history on this PC.")}</span>
           </span>
           <span className="pg-foot-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "save")} title="Save a Wrapped-style picture of this game (PNG) to share">
-              Save image
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "save")} title={tx("Save a Wrapped-style picture of this game (PNG) to share")}>
+              {tx("Save image")}
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "copy")} title="Copy a Wrapped-style picture of this game to paste into Discord">
-              Copy image
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "copy")} title={tx("Copy a Wrapped-style picture of this game to paste into Discord")}>
+              {tx("Copy image")}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>
               <Icon name="history" size={14} />
-              Open history
+              {tx("Open history")}
             </button>
             <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-              Done
+              {tx("Done")}
             </button>
           </span>
         </footer>

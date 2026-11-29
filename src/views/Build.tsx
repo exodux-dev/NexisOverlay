@@ -540,7 +540,7 @@ function SkillStrip({ d }: { d: Derived }) {
         ))}
       </span>
       <span className="skill-start">
-        <span className="dim small">{tx("Start")}</span>
+        <span className="dim small">{tx("Start||skill order")}</span>
         {sp.start.slice(0, 3).map((k: string, i: number) => key(k, "skill-key-sm", i))}
       </span>
       <button type="button" className="skill-link" onClick={() => actions.setTab("guide")}>

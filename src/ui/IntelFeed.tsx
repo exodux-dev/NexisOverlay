@@ -3,6 +3,7 @@
 import type { IntelEvent, IntelKind } from "../engine/intel";
 import { visibleIntel } from "../engine/intel";
 import type { StaticData } from "../engine/types";
+import { t as tx } from "../i18n";
 import { clock } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon, type IconName } from "./icons";
@@ -65,7 +66,7 @@ export function IntelFeed({ events, data, max = 30, empty }: { events: IntelEven
     return (
       <div className="ifeed-empty">
         <Icon name="history" size={16} />
-        <span>{empty ?? "Item completions, level 6/11/16 and fights will show up here as the scoreboard changes."}</span>
+        <span>{empty ?? tx("Item completions, level 6/11/16 and fights will show up here as the scoreboard changes.")}</span>
       </div>
     );
   }
@@ -79,7 +80,7 @@ export function IntelFeed({ events, data, max = 30, empty }: { events: IntelEven
           <Glyph e={e} data={data} />
           <div className="ifeed-text">
             <span className="ifeed-title">
-              {e.kind === "build" && <span className="ifeed-tag">{KIND_LABEL.build}</span>}
+              {e.kind === "build" && <span className="ifeed-tag">{tx(KIND_LABEL.build)}</span>}
               {e.kind === "build" ? e.title.replace(/^Build update:\s*/, "") : e.title}
             </span>
             {e.detail && <span className="ifeed-detail">{e.detail}</span>}

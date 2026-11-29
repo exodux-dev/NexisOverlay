@@ -9,18 +9,24 @@ export interface GamePlanPoint {
   kind: "win" | "spike" | "watch";
   title: string;
   text: string;
+  /** `text` as an English template with {placeholders} plus its values, for translation. */
+  tpl: string;
+  vars?: Record<string, string>;
 }
 
-const WATCH: Record<ThreatKey, (who: string) => string> = {
-  burst: (who) => `${who} can burst you down: keep your escape or defensive spell for them.`,
-  cc: (who) => `Lots of crowd control (${who}): stay behind your frontline; tenacity helps.`,
-  heal: (who) => `Heavy healing (${who}): get anti-heal early and focus short, decisive fights.`,
-  shield: (who) => `Big shields (${who}): burst through them or wait for them to drop.`,
-  tankiness: (who) => `Very tanky (${who}): penetration and %-health damage pay off.`,
-  crit: (who) => `Crit damage (${who}): armor and not getting caught alone keep you alive.`,
-  attackSpeed: (who) => `Fast attackers (${who}): attack-speed slows and armor blunt them.`,
-  poke: (who) => `Lots of poke (${who}): don't sit in range; sustain and engage beat it.`,
+// {who} = the champions behind the threat.
+const WATCH: Record<ThreatKey, string> = {
+  burst: "{who} can burst you down: keep your escape or defensive spell for them.",
+  cc: "Lots of crowd control ({who}): stay behind your frontline; tenacity helps.",
+  heal: "Heavy healing ({who}): get anti-heal early and focus short, decisive fights.",
+  shield: "Big shields ({who}): burst through them or wait for them to drop.",
+  tankiness: "Very tanky ({who}): penetration and %-health damage pay off.",
+  crit: "Crit damage ({who}): armor and not getting caught alone keep you alive.",
+  attackSpeed: "Fast attackers ({who}): attack-speed slows and armor blunt them.",
+  poke: "Lots of poke ({who}): don't sit in range; sustain and engage beat it.",
 };
+
+const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
 
 export function gamePlan(o: {
   champion?: Champion;
@@ -42,10 +48,18 @@ export function gamePlan(o: {
     else if (a.scores.engage - e.scores.engage >= 0.2) text = "You have more engage: look for picks and start fights on your terms.";
     else if (a.scores.frontline - e.scores.frontline >= 0.2) text = "You have the stronger frontline: fight head-on and let your tanks soak the damage.";
     else text = "Evenly matched comps: the team that groups and fights together will win; avoid getting caught alone.";
-    out.push({ kind: "win", title: "Win condition", text });
+    out.push({ kind: "win", title: "Win condition", text, tpl: text });
   }
-  if (o.firstItem) out.push({ kind: "spike", title: "First power spike", text: `${o.firstItem.name} (${o.firstItem.cost.toLocaleString("en-US")}g): fights get much easier once it's done.` });
+  if (o.firstItem) {
+    const tpl = "{item} ({cost}g): fights get much easier once it's done.";
+    const vars = { item: o.firstItem.name, cost: o.firstItem.cost.toLocaleString("en-US") };
+    out.push({ kind: "spike", title: "First power spike", text: fill(tpl, vars), tpl, vars });
+  }
   const top = [...o.threat.meters].sort((x, y) => y.value - x.value)[0];
-  if (top && top.value >= 0.35) out.push({ kind: "watch", title: "Watch out for", text: WATCH[top.key]([...new Set(top.sources.map((x) => x.replace(/\s*\(.*\)\s*$/, "")))].slice(0, 2).join(", ") || "their team") });
+  if (top && top.value >= 0.35) {
+    const who = [...new Set(top.sources.map((x) => x.replace(/\s*\(.*\)\s*$/, "")))].slice(0, 2).join(", ") || "their team";
+    const tpl = WATCH[top.key];
+    out.push({ kind: "watch", title: "Watch out for", text: fill(tpl, { who }), tpl, vars: { who } });
+  }
   return out;
 }

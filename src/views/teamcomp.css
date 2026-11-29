@@ -452,7 +452,7 @@
 .tc-vs-row,
 .tc-vs-dmg {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 118px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }

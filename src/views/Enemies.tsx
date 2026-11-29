@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { t as tx } from "../i18n";
-import { gamePlan } from "../engine/gamePlan";
+import { tf, t as tx } from "../i18n";
+import { gamePlan, type GamePlanPoint } from "../engine/gamePlan";
 import { RolesCard } from "../ui/RoleEditor";
 import { actions, useApp, type Derived } from "../app/store";
 import { powerSpikes, teamGold, type IntelEvent, type PlayerValue, type PowerSpike, type SpikeKind } from "../engine/intel";
@@ -33,7 +33,7 @@ function sourceChampions(data: StaticData, sources: string[]): Champion[] {
 function DamageSplit({ d }: { d: Derived }) {
   const ap = Math.round(d.threat.apShare * 100);
   const ad = 100 - ap;
-  const lean = ap >= 60 ? "Magic-heavy — magic resist is efficient" : ad >= 60 ? "Physical-heavy — armor is efficient" : "Mixed damage — balance your resistances";
+  const lean = tx(ap >= 60 ? "Magic-heavy — magic resist is efficient" : ad >= 60 ? "Physical-heavy — armor is efficient" : "Mixed damage — balance your resistances");
   return (
     <Card title="Damage profile" icon="shield" className="dmg-card">
       <div className="dmg-nums">
@@ -46,7 +46,7 @@ function DamageSplit({ d }: { d: Derived }) {
           <span className="dmg-lbl">{tx("Physical (AD)")}</span>
         </div>
       </div>
-      <div className="dmg-bar" role="img" aria-label={`${ap}% magic, ${ad}% physical`}>
+      <div className="dmg-bar" role="img" aria-label={tf("{ap}% magic, {ad}% physical", { ap, ad })}>
         <div className="dmg-ap" style={{ width: `${ap}%` }} />
         <div className="dmg-ad" style={{ width: `${ad}%` }} />
       </div>
@@ -55,7 +55,7 @@ function DamageSplit({ d }: { d: Derived }) {
         <div className="warn">
           <Icon name="warning" size={16} />
           <div>
-            <strong>{tx("Suppression:")}</strong> {d.threat.suppress.join(", ")}. Only Quicksilver effects remove it — track their cooldowns.
+            <strong>{tx("Suppression:")}</strong> {d.threat.suppress.join(", ")}. {tx("Only Quicksilver effects remove it — track their cooldowns.")}
           </div>
         </div>
       )}
@@ -69,8 +69,8 @@ function MeterTile({ m, data }: { m: ThreatMeter; data: StaticData }) {
   return (
     <div className={`threat lvl-bg-${lvl}`}>
       <div className="threat-top">
-        <span className="threat-name">{m.label}</span>
-        <span className={`lvl lvl-${lvl}`}>{LEVEL_LABEL[lvl]}</span>
+        <span className="threat-name">{tx(m.label)}</span>
+        <span className={`lvl lvl-${lvl}`}>{tx(LEVEL_LABEL[lvl])}</span>
       </div>
       <Meter value={m.value} tone={LEVEL_TONE[lvl]} height={5} />
       <div className="threat-src">
@@ -80,7 +80,7 @@ function MeterTile({ m, data }: { m: ThreatMeter; data: StaticData }) {
           <Tip
             content={
               <div className="tt">
-                <strong>{m.label}</strong>
+                <strong>{tx(m.label)}</strong>
                 <ul className="tt-list">
                   {m.sources.map((s) => (
                     <li key={s}>{s}</li>
@@ -109,8 +109,8 @@ function EnemyCard({ p, data }: { p: PlayerState; data: StaticData }) {
         <GameIcon src={c?.icon} name={p.championName} size={52} />
         <div className="enemy-id">
           <div className="enemy-name">{c?.name ?? p.championName}</div>
-          <div className="dim small">{c ? ARCHETYPE_LABEL[c.archetype] : "Unknown"}</div>
-          {c && <span className={`dmg-chip dmg-${c.damage}`}>{DMG_LABEL[c.damage]}</span>}
+          <div className="dim small">{tx(c ? ARCHETYPE_LABEL[c.archetype] : "Unknown")}</div>
+          {c && <span className={`dmg-chip dmg-${c.damage}`}>{tx(DMG_LABEL[c.damage])}</span>}
         </div>
         {p.level > 1 && <span className="enemy-lvl">{p.level}</span>}
       </div>
@@ -147,7 +147,7 @@ function ValueRow({ p, max }: { p: PlayerValue; max: number }) {
         <span className="tg-lvl tnum">{p.level}</span>
       </span>
       <span className="tg-who">
-        <span className="tg-name">{p.isMe ? "You" : p.championName}</span>
+        <span className="tg-name">{p.isMe ? tx("You") : p.championName}</span>
         <span className="tg-kda tnum">
           {p.kills}/<span className="bad">{p.deaths}</span>/{p.assists}
         </span>
@@ -172,18 +172,18 @@ function TeamGoldCard({ d, data }: { d: Derived; data: StaticData }) {
       icon="coin"
       className="tg-card"
       extra={
-        <Tip content={<div className="tt">Value of the items each player holds (completed items and components), from the scoreboard. Unspent gold isn't visible, so this is an estimate.</div>}>
+        <Tip content={<div className="tt">{tx("Value of the items each player holds (completed items and components), from the scoreboard. Unspent gold isn't visible, so this is an estimate.")}</div>}>
           <span className="tg-verdict">{tx("How it's counted")}</span>
         </Tip>
       }
     >
       <div className="tg-cols">
-        <ul className="tg-list" aria-label="Your team">
+        <ul className="tg-list" aria-label={tx("Your team")}>
           {allies.map((p) => (
             <ValueRow key={p.riotId} p={p} max={max} />
           ))}
         </ul>
-        <ul className="tg-list" aria-label="Enemy team">
+        <ul className="tg-list" aria-label={tx("Enemy team")}>
           {enemies.map((p) => (
             <ValueRow key={p.riotId} p={p} max={max} />
           ))}
@@ -205,7 +205,7 @@ function SpikeRow({ s }: { s: PowerSpike }) {
       </span>
       <span className="sp-who">
         <span className="tg-name">{s.championName}</span>
-        <span className="sp-pips" aria-label={`${s.legendaries} legendary items`}>
+        <span className="sp-pips" aria-label={tf("{n} legendary items", { n: s.legendaries })}>
           {Array.from({ length: 5 }, (_, i) => (
             <span key={i} className={i < s.legendaries ? "on" : ""} />
           ))}
@@ -217,7 +217,7 @@ function SpikeRow({ s }: { s: PowerSpike }) {
       </span>
       <span className={`sp-badge sp-${tone}`}>
         {s.big.length > 0 && <Icon name="spark" size={11} />}
-        {s.label}
+        {s.label.split(" · ").map(tx).join(" · ")}
       </span>
     </li>
   );
@@ -231,7 +231,7 @@ function SpikesCard({ d, data, intel }: { d: Derived; data: StaticData; intel: I
       title="Enemy power spikes"
       icon="spark"
       className="sp-card"
-      extra={<span className="dim small">{spiking ? `${spiking} spiking` : "Completed items"}</span>}
+      extra={<span className="dim small">{spiking ? tf("{n} spiking", { n: spiking }) : tx("Completed items")}</span>}
     >
       <ul className="sp-list">
         {spikes.map((s) => (
@@ -276,15 +276,18 @@ function Players({ d }: { d: Derived }) {
   if (!webOn) return null;
   const pending = Object.values(scout.profiles).filter((v) => v === "loading").length;
   const status = !scout.region
-    ? "Waiting for the League client to report your region…"
+    ? tx("Waiting for the League client to report your region…")
     : pending
-      ? `Loading OP.GG profiles… ${players.length - pending}/${players.length}`
-      : `OP.GG · ${scout.region.toUpperCase()}${game.loading ? " · loading screen" : ""}`;
+      ? tf("Loading OP.GG profiles… {done}/{total}", { done: players.length - pending, total: players.length })
+      : `OP.GG · ${scout.region.toUpperCase()}${game.loading ? ` · ${tx("loading screen")}` : ""}`;
   return <ScoutPanel players={players} profiles={scout.profiles} region={scout.region} status={status} queue={game.gameMode === "CLASSIC" ? "SOLORANKED" : game.gameMode} />;
 }
 
 /** Composition comparison: everyone is visible once the game loads. */
 const PLAN_ICON = { win: "spark", spike: "build", watch: "shield" } as const;
+
+/** A game plan point in the UI language (champion and item names stay as they are). */
+const planText = (pt: GamePlanPoint) => tf(pt.tpl, Object.fromEntries(Object.entries(pt.vars ?? {}).map(([k, v]) => [k, tx(v)])));
 
 /** Loading screen / first two minutes: win condition, first power spike, top threat. */
 function GamePlanCard({ d }: { d: Derived }) {
@@ -311,8 +314,8 @@ function GamePlanCard({ d }: { d: Derived }) {
               <Icon name={PLAN_ICON[pt.kind]} size={15} />
             </span>
             <span className="gp-text">
-              <strong>{pt.title}</strong>
-              <span>{pt.text}</span>
+              <strong>{tx(pt.title)}</strong>
+              <span>{planText(pt)}</span>
             </span>
           </li>
         ))}
@@ -345,11 +348,11 @@ export function EnemiesView({ d }: { d: Derived }) {
                 <>
                   <button type="button" className="btn btn-sm" onClick={() => actions.setTab("build")}>
                     <Icon name="plus" size={13} />
-                    Add enemies
+                    {tx("Add enemies")}
                   </button>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => actions.setDemo(true)}>
                     <Icon name="play" size={13} />
-                    Try demo game
+                    {tx("Try demo game")}
                   </button>
                 </>
               )
@@ -383,7 +386,7 @@ export function EnemiesView({ d }: { d: Derived }) {
           </div>
         </Card>
       </div>
-      <Card title="Enemy team" icon="user" extra={<span className="dim small">{enemies.length} champions</span>}>
+      <Card title="Enemy team" icon="user" extra={<span className="dim small">{tf("{n} champions", { n: enemies.length })}</span>}>
         <div className="roster-wrap">
           <div className="roster">
             {enemies.map((p, i) => (
