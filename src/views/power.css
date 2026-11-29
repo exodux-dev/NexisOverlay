@@ -297,7 +297,8 @@
 
 .tp-build {
   display: grid;
-  grid-template-columns: 34px minmax(80px, 0.8fr) auto minmax(150px, 1.4fr);
+  /* Name column capped so the item slots sit next to the name; the hint pill takes the rest. */
+  grid-template-columns: 34px minmax(90px, 150px) auto minmax(150px, 1fr);
   align-items: center;
   gap: 12px;
   padding: 6px 8px 6px 4px;
@@ -354,6 +355,17 @@
   cursor: help;
   justify-self: start;
   max-width: 100%;
+}
+/* The pill (or its tooltip anchor) fills its column so every row ends on the same right edge. */
+.tp-build > .tip-anchor {
+  min-width: 0;
+}
+.tp-build > .tip-anchor > .tp-toward {
+  flex: 1;
+}
+.tp-build > .tp-toward,
+.tp-build > .tip-anchor {
+  justify-self: stretch;
 }
 .tp-toward:focus-visible {
   outline: 2px solid var(--accent);
@@ -449,7 +461,8 @@
   .tp-build {
     grid-template-columns: 34px minmax(0, 1fr) auto;
   }
-  .tp-toward {
+  .tp-toward,
+  .tp-build > .tip-anchor {
     grid-column: 2 / -1;
   }
 }

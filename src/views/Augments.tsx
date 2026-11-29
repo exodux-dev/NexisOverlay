@@ -25,6 +25,21 @@ const GRADE_HINT: Record<Grade, string> = { S: "Take it", A: "Strong", B: "Solid
 
 const WR_SOURCE: Record<string, string> = { champion: "this champion", global: "all champions", personal: "your games" };
 
+/** Short card blurb: whole sentences up to `max` characters, else the first one cut on a word boundary. */
+function shortDesc(text: string, max = 110): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  let out = "";
+  for (const s of t.match(/[^.!?]+[.!?]+(\s+|$)/g) ?? []) {
+    if ((out + s).trim().length > max) break;
+    out += s;
+  }
+  if (out.trim()) return `${out.trim()} …`;
+  const cut = t.slice(0, max + 1);
+  const sp = cut.lastIndexOf(" ");
+  return `${(sp > max * 0.5 ? cut.slice(0, sp) : t.slice(0, max)).replace(/[\s,;:.–—-]+$/, "")}…`;
+}
+
 function fmtN(n: number): string {
   return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
 }
@@ -48,8 +63,11 @@ function WinLine({ s }: { s: AugmentScore }) {
   const pr = s.winRate.pickRate;
   return (
     <span className="aug-wr">
-      {(s.winRate.rate * 100).toFixed(1)}% {s.winRate.metric === "top4" ? "top 4" : "win"}{pr !== undefined && <> · {(pr * 100).toFixed(1)}% pick</>} · {fmtN(s.winRate.games)} games ·{" "}
-      {WR_SOURCE[s.winRate.source]}
+      <span className="aug-wr-main">
+        {(s.winRate.rate * 100).toFixed(1)}% {s.winRate.metric === "top4" ? "top 4" : "win"}
+        {pr !== undefined && <> · {(pr * 100).toFixed(1)}% pick</>} · {fmtN(s.winRate.games)} games
+      </span>
+      <span className="aug-wr-src">&nbsp;· {WR_SOURCE[s.winRate.source]}</span>
     </span>
   );
 }
@@ -119,7 +137,9 @@ function OfferCard({ s, best, ctx }: { s: AugmentScore; best: boolean; ctx: SynC
           <li key={i}>{r}</li>
         ))}
       </ul>
-      <p className="offer-desc">{s.augment.desc}</p>
+      <p className="offer-desc" title={s.augment.desc}>
+        {shortDesc(s.augment.desc)}
+      </p>
       <button type="button" className={`btn ${best ? "btn-primary" : "btn-ghost"} offer-take`} onClick={() => actions.takeAugment(s.augment.name)}>
         Take
       </button>
@@ -301,12 +321,16 @@ function ScanBanner() {
 }
 
 type RarityFilter = "all" | AugmentRarity;
+/** Tiers longer than this collapse to the first TIER_PREVIEW chips (about three rows) behind "Show all". */
+const TIER_COLLAPSE_AT = 30;
+const TIER_PREVIEW = 18;
 
 function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
   const offered = useApp((s) => s.offered);
   const mine = useApp((s) => s.myAugments);
   const [rarity, setRarity] = useState<RarityFilter>("all");
   const [q, setQ] = useState("");
+  const [expanded, setExpanded] = useState<Grade[]>([]);
   const rows = useMemo(() => {
     const n = norm(q);
     const list = ranked.filter((s) => (rarity === "all" || s.augment.rarity === rarity) && (!n || norm(s.augment.name).includes(n) || norm(s.augment.desc).includes(n)));
@@ -370,7 +394,7 @@ function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
                   <span>{r.g}</span>
                 </div>
                 <div className="tier-chips">
-                  {r.items.map((s) => {
+                  {(r.items.length > TIER_COLLAPSE_AT && !q && !expanded.includes(r.g) ? r.items.slice(0, TIER_PREVIEW) : r.items).map((s) => {
                     const isOffered = offered.includes(s.augment.name);
                     const isMine = mine.includes(s.augment.name);
                     const hasCombo = !!ctx.combos?.length && synergiesFor(s.augment, ctx).length > 0;
@@ -389,9 +413,13 @@ function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
                               <Icon name="spark" size={11} />
                             </span>
                           )}
-                          {s.winRate?.source === "champion" && (
-                            <span className="chip-wr" title={s.winRate.metric === "top4" ? "Top-4 rate on this champion" : "Win rate on this champion"}>
+                          {s.winRate ? (
+                            <span className="chip-wr" title={`${s.winRate.metric === "top4" ? "Top-4 rate" : "Win rate"} · ${WR_SOURCE[s.winRate.source]}`}>
                               {(s.winRate.rate * 100).toFixed(1)}%
+                            </span>
+                          ) : (
+                            <span className="chip-wr chip-wr-none" title="No win-rate data">
+                              —
                             </span>
                           )}
                           {isOffered && <Icon name="check" size={12} strokeWidth={3} />}
@@ -399,6 +427,16 @@ function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
                       </Tip>
                     );
                   })}
+                  {r.items.length > TIER_COLLAPSE_AT && !q && (
+                    <button
+                      type="button"
+                      className="tier-more"
+                      aria-expanded={expanded.includes(r.g)}
+                      onClick={() => setExpanded((e) => (e.includes(r.g) ? e.filter((g) => g !== r.g) : [...e, r.g]))}
+                    >
+                      {expanded.includes(r.g) ? tx("Show less") : `${tx("Show all")} (${r.items.length})`}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -540,9 +578,17 @@ export function AugmentsView({ d }: { d: Derived }) {
         }
       >
         {offered.length === 0 ? (
-          <Empty title="Nothing offered right now" icon="augments">
-            When the augment choice appears in game it shows up here automatically. You can also click augments in the tier list below.
-          </Empty>
+          <div className="offered-empty" role="status">
+            <span className="offered-empty-icon">
+              <Icon name="augments" size={16} />
+            </span>
+            <span className="offered-empty-text">
+              <strong>{tx("Nothing offered right now")}</strong>
+              <span className="dim">
+                {tx("When the augment choice appears in game it shows up here automatically. You can also click augments in the tier list below.")}
+              </span>
+            </span>
+          </div>
         ) : (
           <>
             <RerollBanner offered={offered} />

@@ -654,3 +654,13 @@
     display: none;
   }
 }
+
+/* Region not known yet: a quiet champion line in place of skeleton bars (the header says why). */
+.sc-waiting-line {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Player cards use the shared rounded card radius, like the cards around them (chips keep --sc-r). */
+.sc-panel .sc-card {
+  border-radius: var(--fr-r, var(--r-card));
+}

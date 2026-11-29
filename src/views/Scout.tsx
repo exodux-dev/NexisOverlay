@@ -196,7 +196,20 @@ function Skeleton() {
   );
 }
 
-function PlayerCard({ player, state, queue, style }: { player: ScoutPlayer; state: ProfileState | undefined; queue?: string; style?: CSSProperties }) {
+function PlayerCard({
+  player,
+  state,
+  queue,
+  waiting,
+  style,
+}: {
+  player: ScoutPlayer;
+  state: ProfileState | undefined;
+  queue?: string;
+  /** Region unknown, nothing is being fetched: a quiet champion line instead of a skeleton. */
+  waiting?: boolean;
+  style?: CSSProperties;
+}) {
   const streamer = useStreamer();
   const { name, tag } = streamer ? { name: maskedName(player), tag: undefined } : splitId(player.riotId);
   const profile = typeof state === "object" ? state : undefined;
@@ -223,7 +236,9 @@ function PlayerCard({ player, state, queue, style }: { player: ScoutPlayer; stat
           {profile && <RankBadge rank={profile.rank} all={profile.ranks} />}
         </header>
 
-        {state === "loading" || state === undefined ? (
+        {waiting ? (
+          <div className="sc-waiting-line">{player.championName}</div>
+        ) : state === "loading" || state === undefined ? (
           <Skeleton />
         ) : !profile ? (
           <div className="sc-nodata">
@@ -295,6 +310,8 @@ function teamAvgWr(players: ScoutPlayer[], profiles: Record<string, ProfileState
 export function ScoutPanel({ players, profiles, region, status, queue }: PanelProps) {
   const { ally, enemy } = teamsOf(players);
   const loading = players.filter((p) => profiles[p.riotId] === "loading" || profiles[p.riotId] === undefined).length;
+  // No region yet and nothing fetched: the header's one-line status says why; cards show no skeleton bars that never resolve.
+  const waiting = !region && loading === players.length;
   // Wide layout: one shared grid so a row's ally and enemy cards keep equal heights.
   const column = (title: string, side: "ally" | "enemy", list: ScoutPlayer[]) => {
     const col = side === "ally" ? 1 : 2;
@@ -312,7 +329,7 @@ export function ScoutPanel({ players, profiles, region, status, queue }: PanelPr
         </h3>
         <div className="sc-list">
           {list.map((p, i) => (
-            <PlayerCard key={p.riotId} player={p} state={profiles[p.riotId]} queue={queue} style={{ gridColumn: col, gridRow: i + 2 }} />
+            <PlayerCard key={p.riotId} player={p} state={profiles[p.riotId]} queue={queue} waiting={waiting} style={{ gridColumn: col, gridRow: i + 2 }} />
           ))}
         </div>
       </section>
