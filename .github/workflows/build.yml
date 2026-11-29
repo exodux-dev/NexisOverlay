@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      replace_release:
+        description: "Rebuild from main and replace the release for the current package.json version (moves its tag)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -82,11 +87,21 @@ jobs:
           $exists = ($LASTEXITCODE -eq 0)
           $isTag = "${{ github.ref }}".StartsWith("refs/tags/v")
           $isMain = "${{ github.ref }}" -eq "refs/heads/main" -and "${{ github.event_name }}" -eq "push"
-          $publish = $notes -and ($isTag -or ($isMain -and -not $exists))
+          $replace = "${{ inputs.replace_release }}" -eq "true" -and "${{ github.ref }}" -eq "refs/heads/main"
+          $publish = $notes -and ($isTag -or ($isMain -and -not $exists) -or $replace)
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "publish=$($publish.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "replace=$(($replace -and $exists).ToString().ToLower())" >> $env:GITHUB_OUTPUT
           Write-Host "version $tag | notes: $notes | release exists: $exists | publish: $publish"
           exit 0
+      # "Replace release" (manual run): point the existing tag at this build's commit, then the
+      # publish step below updates that release's notes and files in place.
+      - name: Move release tag (replace)
+        if: steps.rel.outputs.replace == 'true'
+        shell: bash
+        run: |
+          git tag -f "${{ steps.rel.outputs.tag }}" "$GITHUB_SHA"
+          git push -f origin "refs/tags/${{ steps.rel.outputs.tag }}"
       - name: Publish release
         if: steps.rel.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
@@ -95,6 +110,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Nexis Overlay ${{ steps.rel.outputs.tag }}
           body_path: docs/releases/${{ steps.rel.outputs.tag }}.md
+          overwrite_files: true
           files: |
             NexisOverlay-portable.zip
             NexisOverlay.exe

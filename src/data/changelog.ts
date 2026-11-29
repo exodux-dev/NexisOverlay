@@ -8,20 +8,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    id: "2026-11-29.1",
-    title: "Everything in the Nexis folder",
-    items: [
-      "Post-game images and History exports (CSV, backups) are saved in data\\exports inside your Nexis folder, like everything else Nexis creates, and shown in Explorer.",
-    ],
-  },
-  {
     id: "2026-11-27.2",
     title: "A tiny HUD, one-click updates",
     items: [
       "The in-game HUD is now a tiny stats table: your CS/min, gold/min, kill participation, KDA and level next to the game average (green ahead, red behind), plus your next buy and the skill to level. Standard is a slim item panel; Full is the old panel (Settings → In-game overlay → Look).",
       "One-click updates: when a new version is out Nexis asks (Update now / Later / Skip this version), downloads it and restarts into it. Or turn on Settings → About → Install updates automatically.",
       "Augment picks are detected in ARAM: Mayhem, where the chosen card flies away fast.",
-      "Save image on the post-game summary saves a picture of the whole summary into the exports folder inside your Nexis folder and shows it in Explorer; Copy image copies it.",
+      "Your game, Wrapped: Save image on the post-game summary makes a Wrapped-style picture of your game (title, KDA, key stats, build and a highlight); Copy image copies it for Discord.",
+      "Everything Nexis saves stays in its own folder: images and History exports go to data\\exports and are shown in Explorer.",
       "Fixed: the level-up arrow could float in the wrong spot instead of sitting on your ability bar.",
       "Fixed: hovering an augment card could be taken as your pick.",
       "Fixed: items Nexis doesn't know showed as a broken tile in the post-game build and History.",

@@ -3,8 +3,7 @@
 //   <PostGameSummary record={rec} onClose={…} onOpenHistory={…} />
 
 import { t as tx } from "../i18n";
-import { recapPng } from "../ui/recapImage";
-import { toBlob } from "html-to-image";
+import { wrappedPng } from "../ui/wrappedImage";
 import * as bridge from "../bridge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -48,46 +47,9 @@ function signed(n: number, digits = 0): string {
  * Picture of the post-game panel exactly as shown (the whole thing, not just what's scrolled into
  * view), without the close button and the footer buttons.
  */
-let capturing: Promise<Blob> | null = null;
-/** One capture at a time (a second quick click waits for the first, so styles are restored right). */
-function panelPng(card: HTMLElement): Promise<Blob> {
-  if (!capturing) capturing = capturePanel(card).finally(() => (capturing = null));
-  return capturing;
-}
-
-async function capturePanel(card: HTMLElement): Promise<Blob> {
-  const body = card.querySelector<HTMLElement>(".pg-body");
-  const saved = { card: card.style.cssText, body: body?.style.cssText ?? "" };
-  card.style.maxHeight = "none";
-  card.style.height = "auto";
-  if (body) {
-    body.style.maxHeight = "none";
-    body.style.overflow = "visible";
-  }
+async function shareRecap(record: MatchRecord, history: MatchRecord[], data: StaticData | null | undefined, how: "save" | "copy") {
   try {
-    const blob = await toBlob(card, {
-      pixelRatio: 2,
-      backgroundColor: getComputedStyle(document.body).backgroundColor || "#0b0e16",
-      filter: (n) => !(n instanceof HTMLElement && (n.classList.contains("pg-foot") || n.classList.contains("pg-close"))),
-      imagePlaceholder: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
-    });
-    if (!blob) throw new Error("no image");
-    return blob;
-  } finally {
-    card.style.cssText = saved.card;
-    if (body) body.style.cssText = saved.body;
-  }
-}
-
-async function shareRecap(card: HTMLElement | null, record: MatchRecord, data: StaticData | null | undefined, how: "save" | "copy") {
-  try {
-    let png: Blob;
-    try {
-      if (!card) throw new Error("no panel");
-      png = await panelPng(card);
-    } catch {
-      png = await recapPng(record, data); // fallback: the summary card picture
-    }
+    const png = await wrappedPng(record, history, data);
     if (how === "copy") {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
       toast("Image copied", "good", { id: "recap", detail: "Paste it into Discord (Ctrl+V)." });
@@ -123,7 +85,6 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   const lastPosition = useApp((s) => s.lastPosition);
   const [splashOk, setSplashOk] = useState(true);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
 
   const win = record.result === "Win";
   const mode = modeFromGameMode(record.gameMode);
@@ -241,7 +202,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
 
   const body = (
     <div className="pg-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={cardRef} className={`pg-card ${win ? "pg-win" : "pg-loss"}`} role="dialog" aria-modal="true" aria-labelledby="pg-title">
+      <div className={`pg-card ${win ? "pg-win" : "pg-loss"}`} role="dialog" aria-modal="true" aria-labelledby="pg-title">
         <header className="pg-banner">
           {splashOk && champ && <img className="pg-splash" src={`${SPLASH}/${champ.id}_0.jpg`} alt="" draggable={false} onError={() => setSplashOk(false)} />}
           <span className="pg-banner-shade" />
@@ -435,10 +396,10 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
         <footer className="pg-foot">
           <span className="pg-muted">{tx("Saved to your match history on this PC.")}</span>
           <span className="pg-foot-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(cardRef.current, record, data, "save")} title="Save a picture of this summary (PNG) to post on Discord">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "save")} title="Save a Wrapped-style picture of this game (PNG) to share">
               Save image
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(cardRef.current, record, data, "copy")} title="Copy a picture of this summary to paste into Discord">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "copy")} title="Copy a Wrapped-style picture of this game to paste into Discord">
               Copy image
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>
