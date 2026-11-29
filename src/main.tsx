@@ -1,10 +1,19 @@
 import "./styles";
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode, Suspense, lazy, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { demoGame } from "./app/demo";
 import { actions, devHooks, getState, init, registerDemo, DerivedProvider } from "./app/store";
 
 registerDemo(demoGame);
+
+/** Dev only: `window.__nexis`, handy for manual testing, the screenshot script and the e2e tests.
+ *  Set once the (lazy) UI has mounted, so "hooks present" still means the app is listening. */
+function ExposeDevHooks() {
+  useEffect(() => {
+    (window as unknown as { __nexis: unknown }).__nexis = { actions, devHooks, getState };
+  }, []);
+  return null;
+}
 
 const view = new URLSearchParams(window.location.search).get("view");
 const root = createRoot(document.getElementById("root")!);
@@ -26,10 +35,6 @@ if (view === "hud") {
   const html = document.documentElement;
   html.classList.add("nx-main");
   if (!("__TAURI_INTERNALS__" in window)) html.classList.add("nx-browser");
-  if (import.meta.env.DEV) {
-    // Handy for manual testing and the screenshot script.
-    (window as unknown as { __nexis: unknown }).__nexis = { actions, devHooks, getState };
-  }
   // Lazy so the HUD window never downloads/parses the main window's UI (and vice versa).
   const App = lazy(() => import("./App"));
   root.render(
@@ -37,6 +42,7 @@ if (view === "hud") {
       <Suspense fallback={null}>
         <DerivedProvider>
           <App />
+          {import.meta.env.DEV && <ExposeDevHooks />}
         </DerivedProvider>
       </Suspense>
     </StrictMode>,
