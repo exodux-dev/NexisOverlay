@@ -39,7 +39,8 @@
   --pg-tone: var(--green);
   --pg-tone-2: #a7f3d0;
   position: relative;
-  width: min(640px, 100%);
+  /* 700px on small windows, growing to 780px on wide ones (never wider than the window). */
+  width: min(100%, clamp(700px, 50vw + 150px, 780px));
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
@@ -264,10 +265,12 @@
   gap: 10px;
 }
 .pg-build-row {
+  --pg-slot: 34px;
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  /* Label | six item slots | note: both rows share the columns, so the slots line up. */
+  grid-template-columns: 112px calc(var(--pg-slot) * 6 + 6px * 5) minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 14px;
 }
 .pg-row-label {
   display: inline-flex;
@@ -288,6 +291,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+.pg-items:has(.pg-items-none) {
+  grid-column: 2 / -1;
 }
 .pg-slot-empty {
   width: 34px;
@@ -304,9 +311,17 @@
   border-color: var(--frame-bright) !important;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--frame-bright) 35%, transparent);
 }
+/* Recommended but not built: the icon stays recognisable (dimmed), with a red outline + badge. */
+.pg-items .pg-core-miss {
+  border-radius: var(--icon-radius, 4px);
+  outline: 2px solid color-mix(in srgb, var(--red) 80%, transparent);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
 .pg-core-miss .gicon {
-  filter: grayscale(0.85) brightness(0.6);
-  border-style: dashed !important;
+  opacity: 0.55;
+  filter: grayscale(0.6);
+  border-color: transparent !important;
 }
 .pg-core-ok .gicon {
   border-color: color-mix(in srgb, var(--green) 70%, transparent) !important;
@@ -325,14 +340,23 @@
   background: var(--green);
 }
 .pg-core-miss .pg-core-badge {
-  background: color-mix(in srgb, var(--muted) 85%, black);
-  color: rgb(var(--bg-rgb));
+  right: -6px;
+  bottom: -6px;
+  width: 18px;
+  height: 18px;
+  background: var(--red);
+  color: #fff;
 }
 .pg-note {
-  margin: 12px 0 0;
+  margin: 0;
+  min-width: 0;
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--text-2);
+}
+.pg-note-miss {
+  font-weight: 700;
+  color: var(--red-text, var(--red));
 }
 .pg-note:empty {
   display: none;
@@ -476,9 +500,30 @@
   border-top: 1px solid var(--frame-subtle);
   background: rgba(var(--panel-rgb), 0.55);
 }
+.pg-foot-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-foot-note svg {
+  flex: none;
+  color: var(--green);
+}
+.pg-foot-note > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pg-foot-actions {
   display: flex;
+  flex: none;
   gap: 8px;
+}
+.pg-foot-actions .btn {
+  white-space: nowrap;
 }
 
 @media (max-width: 620px), (max-height: 560px) {
@@ -517,7 +562,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
-  .pg-foot > .pg-muted {
+  .pg-items:has(.pg-items-none) {
+    grid-column: auto;
+  }
+  .pg-foot-note {
     display: none;
   }
 }

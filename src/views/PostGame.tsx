@@ -274,11 +274,11 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                   )}
                 </span>
                 <span className="pg-items">
-                  {core.length === 0 && <span className="pg-muted">No recommendation available for {name}.</span>}
+                  {core.length === 0 && <span className="pg-muted pg-items-none">No recommendation available for {name}.</span>}
                   {core.map((r) => {
                     const ok = isBuilt(r);
                     return (
-                      <ItemIcon key={r.item.id} item={r.item} rec={r} size={34} className={`pg-core ${ok ? "pg-core-ok" : "pg-core-miss"}`}>
+                      <ItemIcon key={r.item.id} item={r.item} rec={r} size={34} className={`pg-core ${ok ? "pg-core-ok" : "pg-core-miss"}`} note={ok ? undefined : "Not in your final build"}>
                         <span className="pg-core-badge" aria-label={ok ? "Built" : "Not built"}>
                           <Icon name={ok ? "check" : "close"} size={10} />
                         </span>
@@ -286,18 +286,22 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                     );
                   })}
                 </span>
+                <p className="pg-note">
+                  {core.length === 0 ? (
+                    null
+                  ) : coreBuilt === core.length ? (
+                    "You finished the full recommended core."
+                  ) : coreBuilt === 0 ? (
+                    `None of the recommended core — ${core.map((r) => r.item.name).join(", ")} — made it into your final build.`
+                  ) : (
+                    <>
+                      <span className="pg-note-miss">Missing:</span> {core.filter((r) => !isBuilt(r)).map((r) => r.item.name).join(", ")}.
+                    </>
+                  )}
+                  {counterBuilt.length > 0 && ` Good call on ${counterBuilt.map((r) => r.item.name).join(", ")} against this comp.`}
+                </p>
               </div>
             </div>
-            <p className="pg-note">
-              {core.length === 0
-                ? ""
-                : coreBuilt === core.length
-                  ? "You finished the full recommended core."
-                  : coreBuilt === 0
-                    ? `None of the recommended core — ${core.map((r) => r.item.name).join(", ")} — made it into your final build.`
-                    : `Missing: ${core.filter((r) => !isBuilt(r)).map((r) => r.item.name).join(", ")}.`}
-              {counterBuilt.length > 0 && ` Good call on ${counterBuilt.map((r) => r.item.name).join(", ")} against this comp.`}
-            </p>
           </section>
 
           {usual.length > 0 && (
@@ -330,7 +334,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                 <h3>{tx("Game timeline")}</h3>
                 <span className="pg-muted">{tx("From your scoreboard during the game")}</span>
               </div>
-              <GameTimelinePanel timeline={record.timeline} data={data} />
+              <GameTimelinePanel timeline={record.timeline} data={data} final={record} />
             </section>
           )}
 
@@ -394,7 +398,10 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
         </div>
 
         <footer className="pg-foot">
-          <span className="pg-muted">{tx("Saved to your match history on this PC.")}</span>
+          <span className="pg-foot-note pg-muted" title={tx("Saved to your match history on this PC.")}>
+            <Icon name="check" size={12} />
+            <span>{tx("Saved to your match history on this PC.")}</span>
+          </span>
           <span className="pg-foot-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "save")} title="Save a Wrapped-style picture of this game (PNG) to share">
               Save image
