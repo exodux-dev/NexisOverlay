@@ -134,6 +134,7 @@ interface LcuMock {
   status?: () => LcuStatus | Promise<LcuStatus>;
   applyRunes?: (args: { name: string; primary: number; sub: number; perks: number[] }) => void | Promise<void>;
   applyItemSet?: (args: { championKey: number; title: string; blocksJson: string }) => void | Promise<void>;
+  matchHistory?: (args: { beg: number; end: number }) => unknown;
 }
 const lcuMock = (): LcuMock | undefined => (typeof window !== "undefined" ? (window as { __NEXIS_LCU__?: LcuMock }).__NEXIS_LCU__ : undefined);
 const NEEDS_DESKTOP = "Importing to League needs the Nexis desktop app.";
@@ -141,6 +142,14 @@ const NEEDS_DESKTOP = "Importing to League needs the Nexis desktop app.";
 export async function lcuStatus(): Promise<LcuStatus> {
   if (isTauri) return tauriInvoke<LcuStatus>("lcu_status");
   return (await lcuMock()?.status?.()) ?? { connected: false };
+}
+
+/** Your recent games from the League client's match history (raw JSON), indexes beg..end (≤ 20). */
+export async function lcuMatchHistory(beg: number, end: number): Promise<unknown> {
+  if (isTauri) return tauriInvoke<unknown>("lcu_match_history", { beg, end });
+  const mock = lcuMock()?.matchHistory;
+  if (!mock) throw new Error("Importing past games needs the Nexis desktop app.");
+  return mock({ beg, end });
 }
 
 export async function lcuApplyRunes(name: string, primary: number, sub: number, perks: number[]): Promise<void> {

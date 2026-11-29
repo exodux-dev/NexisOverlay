@@ -245,4 +245,8 @@ export interface MatchRecord {
   gameMode: string;
   /** Your game over time (item gold, CS, KDA, item timings) — absent on older entries / imports without it. */
   timeline?: GameTimeline;
+  /** "client": imported from the League client's match history (no augments, enemies or timeline). */
+  source?: "client";
+  /** Final CS, when known without a timeline (client imports). */
+  cs?: number;
 }

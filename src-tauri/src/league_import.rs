@@ -8,6 +8,7 @@
 //!   DELETE /lol-perks/v1/pages/{id}            (only pages Nexis created: name "Nexis: …")
 //!   POST   /lol-perks/v1/pages
 //!   GET    /lol-summoner/v1/current-summoner
+//!   GET    /lol-match-history/v1/products/lol/current-summoner/matches   (History → Import past games)
 //!   GET    /lol-item-sets/v1/item-sets/{summonerId}/sets
 //!   PUT    /lol-item-sets/v1/item-sets/{summonerId}/sets
 
@@ -355,4 +356,15 @@ mod tests {
         assert_eq!(u.matches('-').count(), 4);
         assert_ne!(make_uid(), make_uid());
     }
+}
+
+/// Your recent games from the League client's own match history (read-only), newest first:
+/// `beg`..=`end` index, at most 20 per call.
+#[tauri::command]
+pub async fn lcu_match_history(app: AppHandle, beg: u32, end: u32) -> Result<Value, String> {
+    if end < beg || end - beg > 19 || end > 199 {
+        return Err("invalid range".into());
+    }
+    let api = api(&app, true).await?;
+    api.get(&format!("/lol-match-history/v1/products/lol/current-summoner/matches?begIndex={beg}&endIndex={end}")).await
 }

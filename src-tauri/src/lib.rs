@@ -958,6 +958,7 @@ pub fn run() {
             league_import::lcu_status,
             league_import::lcu_apply_runes,
             league_import::lcu_apply_item_set,
+            league_import::lcu_match_history,
             discord::discord_set_activity,
             discord::discord_disconnect
         ])

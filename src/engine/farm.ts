@@ -73,6 +73,7 @@ export function gameCs(m: MatchRecord): number | undefined {
 /** CS per minute for a recorded game (last timeline sample: its CS over its game time), when known. */
 export function gameCsPerMin(m: MatchRecord): number | undefined {
   const last = m.timeline?.samples.at(-1);
+  if (!last && typeof m.cs === "number" && m.durationSec >= FARM_MIN_TIME) return round1(m.cs / (m.durationSec / 60));
   if (!last || last.t < FARM_MIN_TIME) return undefined;
   return round1(last.cs / (last.t / 60));
 }

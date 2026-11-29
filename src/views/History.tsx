@@ -15,7 +15,7 @@ import { clock, kda, relativeDate, winRate } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon, type IconName } from "../ui/icons";
 import { createPortal } from "react-dom";
-import "../ui/dropdown.css";
+import { Dropdown } from "../ui/Dropdown";
 import { ItemIcon } from "../ui/ItemIcon";
 import { Tip } from "../ui/Tip";
 import { toast } from "../ui/Toasts";
@@ -260,6 +260,15 @@ function HistoryMenu() {
       window.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
+  const importPast = async () => {
+    const id = toast("Importing past games from the League client…", "info", { duration: 60_000 });
+    try {
+      const n = await actions.importClientHistory();
+      toast(n ? `Imported ${n} past game${n === 1 ? "" : "s"}` : "No new games to import", "good", { id, detail: n ? "From the League client's match history. Augments and the enemy team aren't included for these." : "Your recent games are already in History." });
+    } catch (e) {
+      toast("Couldn't import past games", "bad", { id, detail: String((e as Error)?.message ?? e) });
+    }
+  };
   const run = (f: () => void) => () => {
     setOpen(false);
     f();
@@ -287,6 +296,7 @@ function HistoryMenu() {
           {item("grid", "Copy for spreadsheet", "Paste into Excel or Google Sheets", () => void copyForSheet(getState().history))}
           {item("book", "Backup", "A full copy (.json) Nexis can import again", () => exportHistory(getState().history))}
           <div className="hi-menu-group">{tx("Import")}</div>
+          {item("refresh", "Import past games", "Your recent games from the League client's match history", () => void importPast())}
           {item("folder", "Import backup", "Merge games from a Nexis backup (.json)", () => file.current?.click())}
           <div className="hi-menu-sep" />
           {item("trash", "Clear history", "Delete every recorded game", () => setClearing(true), "hi-menu-danger")}
@@ -305,6 +315,30 @@ function HistoryMenu() {
       />
       {clearing && <ClearDialog onClose={() => setClearing(false)} />}
     </div>
+  );
+}
+
+/** Empty History: pull your recent games in from the League client. */
+function ImportPastButton() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-primary"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void actions
+          .importClientHistory()
+          .then((n) => toast(n ? `Imported ${n} past game${n === 1 ? "" : "s"}` : "No games found", n ? "good" : "info", { detail: n ? "From the League client's match history." : "Open the League client, then try again." }))
+          .catch((e) => toast("Couldn't import past games", "bad", { detail: String((e as Error)?.message ?? e) }))
+          .finally(() => setBusy(false));
+      }}
+      title="Your recent games from the League client's match history (the client must be open)"
+    >
+      <Icon name="refresh" size={14} />
+      {busy ? "Importing…" : "Import past games"}
+    </button>
   );
 }
 
@@ -766,6 +800,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
             <span className="hi-champ-name">{ch?.name ?? m.champion}</span>
             <span className="hi-sub">
               {modeLabel(m.gameMode)} · {clock(m.durationSec)}
+              {m.source === "client" && <span className="hi-src" title="Imported from the League client's match history">Imported</span>}
             </span>
           </span>
         </span>
@@ -852,7 +887,10 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
 // ------------------------------------------------------------------ view
 
 export function HistoryView() {
-  const history = useApp((s) => s.history);
+  const all = useApp((s) => s.history);
+  const showClient = useApp((s) => s.settings.showClientGames);
+  const clientCount = useMemo(() => all.filter((m) => m.source === "client").length, [all]);
+  const history = useMemo(() => (showClient ? all : all.filter((m) => m.source !== "client")), [all, showClient]);
   const data = useApp((s) => s.data)!;
   const [mode, setMode] = useState<ModeFilter>("all");
   const [result, setResult] = useState<ResultFilter>("all");
@@ -883,6 +921,17 @@ export function HistoryView() {
     });
   }, [history, mode, result, query, data]);
   const games = useMemo(() => (focus ? base.filter((m) => m.champion === focus) : base), [base, focus]);
+  // Champions played (in the current mode / result / search), most played first, for the filter.
+  const champOptions = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const m of base) c.set(m.champion, (c.get(m.champion) ?? 0) + 1);
+    return [
+      { value: "all", label: "All champions", hint: `${base.length} game${base.length === 1 ? "" : "s"}` },
+      ...[...c.entries()]
+        .sort((a, b) => b[1] - a[1] || champName(data, a[0]).localeCompare(champName(data, b[0])))
+        .map(([id, k]) => ({ value: id, label: champName(data, id), hint: `${k} game${k === 1 ? "" : "s"}` })),
+    ];
+  }, [base, data]);
   const recent = useMemo(() => [...games].reverse(), [games]);
   const scope = focus ? champName(data, focus) : "All champions";
 
@@ -900,7 +949,7 @@ export function HistoryView() {
     />
   );
 
-  if (!history.length) {
+  if (!all.length) {
     return (
       <div className="view hi-view">
         <Card className="hi-empty-card">
@@ -921,7 +970,8 @@ export function HistoryView() {
             </ul>
             <p className="hi-sub no-margin">{tx("Everything stays on this PC. Moving from another PC? Import a history export.")}</p>
             <div className="hi-empty-actions">
-              <ImportButton label="Import history" primary />
+              <ImportPastButton />
+              <ImportButton label="Import a backup" />
             </div>
           </Empty>
         </Card>
@@ -941,7 +991,7 @@ export function HistoryView() {
     <div className="view hi-view">
       <div className="hi-toolbar">
         <div className="hi-filters">
-          {modes.length > 1 && (
+          {modes.length > 0 && (
             <Segmented<ModeFilter>
               size="sm"
               label="Game mode"
@@ -970,12 +1020,25 @@ export function HistoryView() {
               </button>
             )}
           </label>
-          {focus && (
-            <button type="button" className="hi-focus-chip" onClick={() => setFocus(undefined)} title="Show all champions">
-              <GameIcon src={data.championsById.get(focus)?.icon} name={scope} size={18} round />
-              {scope}
-              <Icon name="close" size={11} />
-            </button>
+          <Dropdown
+            className="hi-champ-filter"
+            label="Champion"
+            value={focus ?? "all"}
+            options={champOptions}
+            onChange={(v) => setFocus(v === "all" ? undefined : v)}
+            trigger={
+              <>
+                {focus && <GameIcon src={data.championsById.get(focus)?.icon} name={scope} size={18} round />}
+                <span className="tb-style-label">Champion</span>
+                <span className="tb-style-value">{focus ? scope : "All"}</span>
+              </>
+            }
+          />
+          {clientCount > 0 && (
+            <label className="hi-client-toggle" title="Games imported from the League client's match history">
+              <input type="checkbox" checked={showClient} onChange={(e) => void actions.updateSettings({ showClientGames: e.target.checked })} />
+              {`Imported games (${clientCount})`}
+            </label>
           )}
         </div>
         <div className="hi-actions">

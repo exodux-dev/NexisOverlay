@@ -1087,3 +1087,40 @@ span.hi-sub:not(:only-child) {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Filters: champion dropdown, imported-games switch, imported badge */
+.hi-champ-filter .dd-menu {
+  max-height: 360px;
+  overflow-y: auto;
+}
+.hi-client-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--fr-line-2);
+  border-radius: 9px;
+  background: var(--fr-surface-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hi-client-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.hi-src {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  vertical-align: 1px;
+}

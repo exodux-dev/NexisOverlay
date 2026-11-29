@@ -28,6 +28,7 @@ import type { Lane } from "../engine/power";
 import { NEW_TRACKER, stepPick, type PickTracker } from "../engine/pickDetect";
 import { decodeBuild } from "../engine/shareCode";
 import { pickUpdate, type ReleaseLite, type UpdateOffer } from "../engine/update";
+import { clientGames, parseClientHistory, sameGame } from "../engine/clientHistory";
 import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, sourcesForMode, type DataSourceId, type SourceResolution } from "../engine/dataSource";
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
@@ -175,9 +176,10 @@ export interface Settings {
   srRole: string;
   /** Hide player names / Riot IDs everywhere (safe to show on stream). */
   streamerMode: boolean;
-  /** Download new releases in the background and swap them in when Nexis restarts (else ask). */
   /** A release version the user chose to skip ("" = none). */
   skipUpdate: string;
+  /** History: include games imported from the League client's match history. */
+  showClientGames: boolean;
   /** Cards the user collapsed (Card collapseId), e.g. "build.boots". */
   collapsedCards: string[];
   /** Mark your augment pick automatically when only the chosen card is left on screen. */
@@ -239,6 +241,7 @@ export const DEFAULT_SETTINGS: Settings = {
   detectPicks: true,
   streamerMode: false,
   skipUpdate: "",
+  showClientGames: true,
   collapsedCards: [],
   srRole: "",
   alwaysOnTop: false,
@@ -1037,6 +1040,25 @@ export const actions = {
   async clearHistory() {
     set({ history: [] });
     await bridge.saveHistory([]);
+  },
+  /**
+   * History → Import past games: your recent games from the League client's own match history
+   * (up to `max`). Games Nexis already recorded live are kept as they are (they have more detail).
+   * Returns how many were added.
+   */
+  async importClientHistory(max = 100): Promise<number> {
+    const data = state.data;
+    if (!data) throw new Error("Game data is still loading.");
+    const found: MatchRecord[] = [];
+    for (let beg = 0; beg < max; beg += 20) {
+      const raw = await bridge.lcuMatchHistory(beg, Math.min(beg + 19, max - 1));
+      found.push(...parseClientHistory(raw, data.championsByKey));
+      if (clientGames(raw).length < 20) break;
+    }
+    const fresh = found.filter((r) => !state.history.some((m) => m.id === r.id || sameGame(m, r)));
+    if (fresh.length) await actions.importHistory(fresh);
+    if (!state.settings.showClientGames) await actions.updateSettings({ showClientGames: true });
+    return fresh.length;
   },
   async importHistory(records: MatchRecord[]) {
     const merged = [...state.history];

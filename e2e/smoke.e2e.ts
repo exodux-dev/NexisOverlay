@@ -443,6 +443,33 @@ test("clearing history asks first and needs the checkbox", async ({ start }) => 
   expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(0);
 });
 
+test("history imports past games from the League client, and can hide them", async ({ start, context }) => {
+  await context.addInitScript(() => {
+    const g = (id: number, win: boolean, champ: number, mode: string) => ({ gameId: id, gameCreation: Date.parse("2026-11-20T20:00:00Z") + id * 3600_000, gameDuration: 1100, gameMode: mode, participants: [{ championId: champ, stats: { win, kills: 4, deaths: 3, assists: 9, item0: 3020, totalMinionsKilled: 30 } }] });
+    (window as unknown as { __NEXIS_LCU__: unknown }).__NEXIS_LCU__ = {
+      status: () => ({ connected: true }),
+      matchHistory: ({ beg }: { beg: number }) => ({ games: { games: beg === 0 ? [g(1, true, 103, "KIWI"), g(2, false, 222, "ARAM")] : [] } }),
+    };
+  });
+  const page = await start();
+  await tab(page, "history").click();
+  await page.getByRole("button", { name: "Import past games" }).click();
+  await expect(page.locator(".hi-match")).toHaveCount(2);
+  await expect(page.locator(".hi-src").first()).toHaveText("Imported");
+  // Importing again adds nothing.
+  await page.getByRole("button", { name: "Manage history" }).click();
+  await page.getByRole("menuitem", { name: /Import past games/ }).click();
+  await expect(page.getByText("No new games to import")).toBeVisible();
+  expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(2);
+  // Champion filter.
+  await page.getByRole("button", { name: "Champion" }).click();
+  await page.getByRole("listbox", { name: "Champion" }).getByRole("option", { name: /^Ahri/ }).click();
+  await expect(page.locator(".hi-match")).toHaveCount(1);
+  // Hide imported games.
+  await page.getByRole("checkbox", { name: /Imported games/ }).uncheck();
+  await expect(page.getByText("No games match these filters")).toBeVisible();
+});
+
 test("What's new shows once after an update", async ({ start }) => {
   const page = await start({ settings: { __whatsNew: true } });
   const dialog = page.getByRole("dialog", { name: "What's new in Nexis" });

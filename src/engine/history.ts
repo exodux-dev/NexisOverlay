@@ -172,6 +172,8 @@ export function parseHistoryImport(raw: unknown): HistoryImport {
       enemies: strings(o.enemies),
       gameMode: typeof o.gameMode === "string" ? o.gameMode : "",
       ...(timeline ? { timeline } : {}),
+      ...(o.source === "client" ? { source: "client" as const } : {}),
+      ...(num(o.cs) !== undefined ? { cs: Math.round(num(o.cs)!) } : {}),
     });
   }
   return { records, invalid };
