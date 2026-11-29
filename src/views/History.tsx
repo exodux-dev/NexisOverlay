@@ -13,7 +13,9 @@ import type { Item, MatchRecord, StaticData } from "../engine/types";
 import { Card, Empty, Segmented } from "../ui/controls";
 import { clock, kda, relativeDate, winRate } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
-import { Icon } from "../ui/icons";
+import { Icon, type IconName } from "../ui/icons";
+import { createPortal } from "react-dom";
+import "../ui/dropdown.css";
 import { ItemIcon } from "../ui/ItemIcon";
 import { Tip } from "../ui/Tip";
 import { toast } from "../ui/Toasts";
@@ -179,34 +181,129 @@ function ItemSlots({ data, ids, size }: { data: StaticData; ids: number[]; size:
   );
 }
 
-function ClearButton() {
-  const [confirm, setConfirm] = useState(false);
-  if (!confirm)
-    return (
-      <button type="button" className="btn btn-ghost btn-sm hi-act-danger" onClick={() => setConfirm(true)}>
-        <Icon name="trash" size={14} />
-        Clear
-      </button>
-    );
+/** "Clear history": asks first, and the Delete button stays off until you tick that you understand. */
+function ClearDialog({ onClose }: { onClose: () => void }) {
+  const [sure, setSure] = useState(false);
+  const n = getState().history.length;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  return createPortal(
+    <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal hi-clear-dialog" role="alertdialog" aria-modal="true" aria-label="Clear match history">
+        <div className="hi-clear-icon">
+          <Icon name="warning" size={22} />
+        </div>
+        <h3>{tx("Clear your match history?")}</h3>
+        <p>
+          {`This deletes all ${n} recorded game${n === 1 ? "" : "s"} from this PC: results, builds, augments and timelines. `}
+          <strong>{tx("This can't be undone.")}</strong>
+        </p>
+        <p className="hi-sub no-margin">{tx("Want to keep a copy? Use Backup in this menu first.")}</p>
+        <label className="hi-clear-check">
+          <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
+          <span>{tx("I understand my match history will be permanently deleted")}</span>
+        </label>
+        <div className="hi-clear-actions">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+            {tx("Cancel")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            disabled={!sure}
+            onClick={() => {
+              void actions.clearHistory().then(() => {
+                onClose();
+                toast("Match history cleared", "good", { detail: `${n} recorded game${n === 1 ? "" : "s"} deleted from this PC.` });
+              });
+            }}
+          >
+            <Icon name="trash" size={14} />
+            {tx("Delete history")}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Export / copy / backup / import / clear, tucked into one menu. */
+function HistoryMenu() {
+  const [open, setOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+  const run = (f: () => void) => () => {
+    setOpen(false);
+    f();
+  };
+  const item = (icon: IconName, label: string, hint: string, onClick: () => void, cls = "") => (
+    <button type="button" role="menuitem" className={`hi-menu-item ${cls}`} onClick={run(onClick)}>
+      <Icon name={icon} size={15} />
+      <span className="hi-menu-text">
+        <span className="hi-menu-label">{label}</span>
+        <span className="hi-menu-hint">{hint}</span>
+      </span>
+    </button>
+  );
   return (
-    <div className="hi-confirm" role="alertdialog" aria-label="Confirm clearing history">
-      <span className="small">{tx("Delete all recorded games?")}</span>
-      <button
-        type="button"
-        className="btn btn-danger btn-sm"
-        onClick={() => {
-          const n = getState().history.length;
-          void actions.clearHistory().then(() => {
-            setConfirm(false);
-            toast("Match history cleared", "good", { detail: `${n} recorded game${n === 1 ? "" : "s"} deleted from this PC.` });
-          });
+    <div className={`dd hi-menu ${open ? "is-open" : ""}`} ref={root}>
+      <button type="button" className="dd-trigger" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Icon name="folder" size={14} />
+        {tx("Manage history")}
+        <Icon name="chevronDown" size={14} className="dd-chev" />
+      </button>
+      {open && (
+        <div className="dd-menu dd-right hi-menu-list" role="menu" aria-label="Manage history">
+          <div className="hi-menu-group">{tx("Export")}</div>
+          {item("external", "Export CSV", "A spreadsheet file (.csv) of every game", () => exportCsv(getState().history))}
+          {item("grid", "Copy for spreadsheet", "Paste into Excel or Google Sheets", () => void copyForSheet(getState().history))}
+          {item("book", "Backup", "A full copy (.json) Nexis can import again", () => exportHistory(getState().history))}
+          <div className="hi-menu-group">{tx("Import")}</div>
+          {item("folder", "Import backup", "Merge games from a Nexis backup (.json)", () => file.current?.click())}
+          <div className="hi-menu-sep" />
+          {item("trash", "Clear history", "Delete every recorded game", () => setClearing(true), "hi-menu-danger")}
+        </div>
+      )}
+      <input
+        ref={file}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void importFile(f);
         }}
-      >
-        Delete
-      </button>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm(false)}>
-        Cancel
-      </button>
+      />
+      {clearing && <ClearDialog onClose={() => setClearing(false)} />}
     </div>
   );
 }
@@ -882,18 +979,7 @@ export function HistoryView() {
           )}
         </div>
         <div className="hi-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportCsv(getState().history)} title="Download all recorded games as a spreadsheet file (.csv)">
-            <Icon name="external" size={14} />
-            Export CSV
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => copyForSheet(getState().history)} title="Copy all games to paste into Excel or Google Sheets">
-            Copy for spreadsheet
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportHistory(getState().history)} title="Download a full backup (.json) that Nexis can import again">
-            Backup
-          </button>
-          <ImportButton />
-          <ClearButton />
+          <HistoryMenu />
         </div>
       </div>
 

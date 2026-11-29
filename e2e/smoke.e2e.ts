@@ -413,15 +413,34 @@ test("history exports as CSV and copies for a spreadsheet", async ({ start, cont
   await act(page, "importHistory", [rec]);
   await tab(page, "history").click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export CSV" }).click();
+  await page.getByRole("button", { name: "Manage history" }).click();
+  await page.getByRole("menuitem", { name: /Export CSV/ }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^nexis-history-\d{4}-\d\d-\d\d\.csv$/);
   const csv = await (await import("node:fs")).promises.readFile((await file.path())!, "utf8");
   expect(csv).toContain("Date,Mode,Champion,Result");
   expect(csv).toContain("ARAM: Mayhem,Ahri,Win,9,2,11");
-  await page.getByRole("button", { name: "Copy for spreadsheet" }).click();
+  await page.getByRole("button", { name: "Manage history" }).click();
+  await page.getByRole("menuitem", { name: /Copy for spreadsheet/ }).click();
   const tsv = await page.evaluate(() => navigator.clipboard.readText());
   expect(tsv.split("\n")[1].split("\t").slice(1, 4)).toEqual(["ARAM: Mayhem", "Ahri", "Win"]);
+});
+
+test("clearing history asks first and needs the checkbox", async ({ start }) => {
+  const page = await start();
+  const rec = { id: "e2e-c", date: "2026-11-20T21:05:00Z", champion: "Ahri", result: "Win", kills: 1, deaths: 1, assists: 1, durationSec: 900, items: [], augments: [], enemies: [], gameMode: "KIWI" };
+  await act(page, "importHistory", [rec]);
+  await tab(page, "history").click();
+  await page.getByRole("button", { name: "Manage history" }).click();
+  await page.getByRole("menuitem", { name: /Clear history/ }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Clear match history" });
+  await expect(dialog).toContainText("can't be undone");
+  const del = dialog.getByRole("button", { name: "Delete history" });
+  await expect(del).toBeDisabled();
+  await dialog.getByRole("checkbox").check();
+  await del.click();
+  await expect(dialog).toBeHidden();
+  expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(0);
 });
 
 test("What's new shows once after an update", async ({ start }) => {
