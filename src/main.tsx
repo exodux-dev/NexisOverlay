@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { demoGame } from "./app/demo";
 import { actions, devHooks, getState, init, registerDemo, DerivedProvider } from "./app/store";
-import "@fontsource-variable/inter";
+import "./ui/fonts.css";
 import "./ui/theme.css";
 import "./ui/polish.css";
 import "./ui/fresh.css";

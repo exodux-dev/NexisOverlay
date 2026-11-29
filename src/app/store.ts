@@ -357,9 +357,9 @@ export function themeVars(t: ThemeSettings, opacity: number): Record<string, str
     "--density": t.density === "compact" ? "0.78" : "1",
     "--badge-scale": String(t.badgeScale),
     "color-scheme": p.light ? "light" : "dark",
-    // Clean UI typography: Inter (bundled, works offline).
-    "--font-display": `"Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif`,
-    "--font-body": `"Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif`,
+    // UI typography (bundled, works offline): Manrope body, Sora display — see src/ui/fonts.css.
+    "--font-display": "var(--nx-display)",
+    "--font-body": "var(--nx-sans)",
   };
 }
 

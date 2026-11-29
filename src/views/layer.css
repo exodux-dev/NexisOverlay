@@ -77,7 +77,7 @@ html.nexis-layer #root {
   --text: var(--nl-cream);
   --muted: var(--nl-muted2);
   --gold: var(--nl-gold-hi);
-  --display: "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --display: var(--nx-display);
   --ok: var(--nl-ok);
   --tier: #8b9bb4;
 }
@@ -85,8 +85,9 @@ html.nexis-layer #root {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  font-family: "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--nx-sans);
   font-size: var(--u);
+  font-weight: 500;
   line-height: 1.25;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
