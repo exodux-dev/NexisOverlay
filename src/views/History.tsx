@@ -868,7 +868,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
           {m.timeline && m.timeline.samples.length > 0 && (
             <div className="hi-md-sec hi-md-timeline">
               <span className="stat-label">{tx("Game timeline")}</span>
-              <GameTimelinePanel timeline={m.timeline} data={data} compact />
+              <GameTimelinePanel timeline={m.timeline} data={data} compact final={m} />
             </div>
           )}
           <div className="hi-md-foot">
