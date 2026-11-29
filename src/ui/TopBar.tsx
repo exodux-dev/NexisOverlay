@@ -79,57 +79,35 @@ function ModeSelect({ d }: { d: Derived }) {
   );
 }
 
-/** Shown when a newer build exists on GitHub: what changed, and where to download it. */
+/** Shown when a newer release is out: what changed, and a link to the latest release. */
 function UpdatePill() {
   const update = useApp((s) => s.update);
   const [open, setOpen] = useState(false);
   if (!update) return null;
-  const staged = !!update.staged;
-  const installable = !!update.exeUrl;
   return (
     <span className="update-wrap">
-      <button type="button" className={`update-pill ${staged ? "update-ready" : ""}`} aria-expanded={open} onClick={() => setOpen((v) => !v)} title={staged ? "Update downloaded: restart Nexis to finish" : "A newer Nexis build is available"}>
+      <button type="button" className="update-pill" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={`Nexis ${update.version} is available`}>
         <span className="update-dot" />
-        {staged ? tx("Restart to update") : tx("Update")}
+        {tx("Update")}
       </button>
       {open && (
         <div className="update-panel" role="dialog" aria-label="Update available">
-          <strong>{update.version ? `Nexis ${update.version}` : tx("New Nexis build")}</strong>
-          {update.changes.length > 0 ? (
+          <strong>{`Nexis ${update.version}`}</strong>
+          {update.changes.length > 0 && (
             <ul>
               {update.changes.map((c, i) => (
                 <li key={i}>{c}</li>
               ))}
             </ul>
-          ) : (
-            <p className="dim small">{update.message}</p>
           )}
-          <p className="dim small">
-            {staged
-              ? tx("Downloaded. It installs itself when you restart or quit Nexis. Your settings and history stay as they are.")
-              : installable
-                ? tx("Update now downloads it and restarts Nexis. Your settings and history stay as they are.")
-                : update.kind === "release"
-                  ? "Download the zip, close Nexis and replace Nexis Overlay.exe. Your data folder stays as it is."
-                  : "On the build page, download NexisOverlay-portable under Artifacts (sign in to GitHub), close Nexis and replace Nexis Overlay.exe. Your data folder stays as it is."}
-          </p>
+          <p className="dim small">{tx("Download NexisOverlay-portable.zip from the release page, close Nexis and unzip it over this folder. Your settings and history stay as they are.")}</p>
           <div className="update-actions">
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>
               {tx("Later")}
             </button>
-            {staged ? (
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => void actions.restartToUpdate()}>
-                {tx("Restart now")}
-              </button>
-            ) : installable ? (
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => void actions.installUpdate()}>
-                {tx("Update now")}
-              </button>
-            ) : (
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => void openUrl(update.url)}>
-                {update.kind === "release" ? tx("Download") : tx("Open download page")}
-              </button>
-            )}
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void openUrl(update.url)}>
+              {tx("Open release page")}
+            </button>
           </div>
         </div>
       )}

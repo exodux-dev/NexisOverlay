@@ -816,13 +816,17 @@ test("level-up arrow over League's ability bar when a point is waiting", async (
   await expect(hud.locator(".nl-lvl-arrow")).toHaveCount(0);
 });
 
-test("update prompt: asks to update or skip, never in a game", async ({ start }) => {
+test("update prompt: links to the latest release or skips, never in a game", async ({ start }) => {
   const page = await start();
-  const offer = { sha: "x", date: "2026-12-01", message: "Nexis v9.9.9", url: "https://github.com/x/z.zip", kind: "release", changes: ["New thing"], version: "9.9.9", exeUrl: "https://github.com/x/n.exe" };
+  const offer = { date: "2026-12-01", message: "Nexis v9.9.9", url: "https://github.com/exodux-dev/NexisOverlay/releases/latest", changes: ["New thing"], version: "9.9.9" };
   await page.evaluate((u) => (window as unknown as { __nexis: { devHooks: { set(p: unknown): void } } }).__nexis.devHooks.set({ update: u }), offer);
   const prompt = page.getByRole("dialog", { name: "Nexis 9.9.9 is out" });
   await expect(prompt).toBeVisible();
-  await expect(prompt.getByRole("button", { name: "Update now" })).toBeVisible();
+  await expect(prompt.getByRole("button", { name: "Download" })).toBeVisible();
+  // The Update button in the top bar opens the release page link too.
+  await page.locator(".update-pill").click();
+  await expect(page.getByRole("dialog", { name: "Update available" }).getByRole("button", { name: "Open release page" })).toBeVisible();
+  await page.locator(".update-pill").click();
   await prompt.getByRole("button", { name: "Skip this version" }).click();
   await expect(prompt).toBeHidden();
   expect(await storeValue<string>(page, "(s) => s.settings.skipUpdate")).toBe("9.9.9");

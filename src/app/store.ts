@@ -27,7 +27,7 @@ import { activeRoles, applyRoles, assignRole, NO_OVERRIDES, playerKey, roleGameK
 import type { Lane } from "../engine/power";
 import { NEW_TRACKER, stepPick, type PickTracker } from "../engine/pickDetect";
 import { decodeBuild } from "../engine/shareCode";
-import { pickUpdate, type ReleaseLite, type RunLite, type UpdateOffer } from "../engine/update";
+import { pickUpdate, type ReleaseLite, type UpdateOffer } from "../engine/update";
 import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, sourcesForMode, type DataSourceId, type SourceResolution } from "../engine/dataSource";
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
@@ -176,7 +176,6 @@ export interface Settings {
   /** Hide player names / Riot IDs everywhere (safe to show on stream). */
   streamerMode: boolean;
   /** Download new releases in the background and swap them in when Nexis restarts (else ask). */
-  autoUpdate: boolean;
   /** A release version the user chose to skip ("" = none). */
   skipUpdate: string;
   /** Cards the user collapsed (Card collapseId), e.g. "build.boots". */
@@ -239,7 +238,6 @@ export const DEFAULT_SETTINGS: Settings = {
   badgePlacement: "above",
   detectPicks: true,
   streamerMode: false,
-  autoUpdate: false,
   skipUpdate: "",
   collapsedCards: [],
   srRole: "",
@@ -941,24 +939,6 @@ export const actions = {
   checkForUpdates() {
     return checkForUpdate(true);
   },
-  /** Swap in the downloaded update and start the new version. */
-  restartToUpdate() {
-    return bridge.restartToUpdate();
-  },
-  /** "Update now": download the new exe (if needed), then restart into it. */
-  async installUpdate(): Promise<boolean> {
-    const u = state.update;
-    if (!u?.exeUrl) return false;
-    await stageUpdate(u);
-    if (!state.update?.staged) return false;
-    try {
-      await bridge.restartToUpdate();
-      return true;
-    } catch (e) {
-      console.warn("Update swap failed", e);
-      return false;
-    }
-  },
   /** Never offer this release again (a newer one is offered as usual). */
   skipUpdate(version: string) {
     set({ update: null });
@@ -1571,49 +1551,30 @@ async function scoutRiotIds(ids: string[], gameKey: string) {
 const GH_API = "https://api.github.com/repos/exodux-dev/NexisOverlay";
 
 /**
- * Newer successful build on main (or a newer release zip) than the one running, with the commit
- * titles since this build. GitHub API, public repo; cached 6 h unless `force`. Never replaces the
- * exe itself: an unsigned app swapping its own exe is what antivirus flags.
+ * A newer release than this app (GitHub API, public repo; cached 6 h unless `force`), with the
+ * commit titles since this version. Update opens the releases page; Nexis never replaces its own exe.
  */
 async function checkForUpdate(force = false): Promise<"latest" | "available" | "error" | "dev"> {
   if (currentView !== "main" || BUILD.sha === "dev") return "dev";
   const age = force ? 0 : 6;
   try {
-    const runs = await bridge.fetchJson<{ workflow_runs?: RunLite[] }>(`${GH_API}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1`, "update-runs.json", age);
-    const run = runs?.workflow_runs?.[0];
-    const release = await bridge.fetchJson<ReleaseLite>(`${GH_API}/releases/latest`, "update-release.json", age).catch(() => undefined);
+    const release = await bridge.fetchJson<ReleaseLite>(`${GH_API}/releases/latest`, "update-release.json", age);
     let changes: string[] = [];
-    if (run && run.head_sha !== BUILD.sha) {
+    if (release?.tag_name && pickUpdate({ release, appVersion: BUILD.version })) {
       const cmp = await bridge
-        .fetchJson<{ commits?: Array<{ commit?: { message?: string } }> }>(`${GH_API}/compare/${BUILD.sha}...${run.head_sha}`, `update-compare-${BUILD.sha.slice(0, 7)}-${run.head_sha.slice(0, 7)}.json`, 24)
+        .fetchJson<{ commits?: Array<{ commit?: { message?: string } }> }>(`${GH_API}/compare/${BUILD.sha}...${release.tag_name}`, `update-compare-${BUILD.sha.slice(0, 7)}-${release.tag_name}.json`, 24)
         .catch(() => undefined);
       changes = (cmp?.commits ?? []).map((c) => c.commit?.message ?? "").reverse();
     }
-    const offer = pickUpdate({ buildSha: BUILD.sha, buildDate: BUILD.date, run, release, changes, appVersion: BUILD.version });
-    const skipped = !!offer?.version && offer.version === state.settings.skipUpdate;
+    const offer = pickUpdate({ release, changes, appVersion: BUILD.version });
+    const skipped = !!offer && offer.version === state.settings.skipUpdate;
     set({ update: skipped ? null : (offer ?? null) });
-    if (!skipped && offer?.exeUrl && state.settings.autoUpdate) void stageUpdate(offer);
     return offer ? "available" : "latest";
   } catch {
     return "error"; // offline or GitHub unreachable: no notice
   }
 }
 
-/** Download a newer release's exe next to this one; it swaps in when Nexis restarts. */
-let staging = false;
-async function stageUpdate(offer: UpdateOffer) {
-  if (staging || !offer.exeUrl) return;
-  staging = true;
-  try {
-    // Reuse a download only if it's this very version (an older leftover is replaced).
-    if ((await bridge.updateStaged()) !== offer.version) await bridge.stageUpdate(offer.exeUrl, offer.version ?? "");
-    if (state.update?.exeUrl === offer.exeUrl) set({ update: { ...offer, staged: true } });
-  } catch (e) {
-    console.warn("Update download failed", e);
-  } finally {
-    staging = false;
-  }
-}
 async function loadStats() {
   const url = state.settings.statsUrl.trim();
   if (!url) {

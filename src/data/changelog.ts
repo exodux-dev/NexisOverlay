@@ -15,14 +15,16 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Fixed: a game could be saved to your history twice.",
       "Wrapped picture: your record on an old game counts only the games up to it; the build row leaves out wards and potions.",
       "Stats HUD: kill participation isn't pulled down early in the game when the enemy has no kills yet.",
+      "Hover tips stay inside the window instead of getting cut off at its edge.",
+      "The Demo and Update buttons match the rest of the app's text, and the Update panel opens above the page.",
     ],
   },
   {
     id: "2026-11-27.2",
-    title: "A tiny HUD, one-click updates",
+    title: "A tiny HUD and Wrapped recaps",
     items: [
       "The in-game HUD is now a tiny stats table: your CS/min, gold/min, kill participation, KDA and level next to the game average (green ahead, red behind), plus your next buy and the skill to level. Standard is a slim item panel; Full is the old panel (Settings → In-game overlay → Look).",
-      "One-click updates: when a new version is out Nexis asks (Update now / Later / Skip this version), downloads it and restarts into it. Or turn on Settings → About → Install updates automatically.",
+      "Update notices: when a new version is out Nexis tells you once (Download / Later / Skip this version); Download opens the latest release.",
       "Augment picks are detected in ARAM: Mayhem, where the chosen card flies away fast.",
       "Your game, Wrapped: Save image on the post-game summary makes a Wrapped-style picture of your game (title, KDA, key stats, build and a highlight); Copy image copies it for Discord.",
       "Everything Nexis saves stays in its own folder: images and History exports go to data\\exports and are shown in Explorer.",

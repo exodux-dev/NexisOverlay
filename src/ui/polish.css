@@ -1271,3 +1271,19 @@
 .update-pill.update-ready .update-dot {
   background: #0b0e16;
 }
+
+/* Demo switch and Update pill: same compact, semibold type as the nav labels and top-bar chips
+   (the generic `.nx-main button { font: inherit }` reset was winning over their own sizes). */
+.nx-main .nav-demo {
+  font: 600 11px/1.2 var(--font-body, var(--font));
+  letter-spacing: 0.01em;
+}
+.nx-main .update-pill {
+  font: 650 11.5px/1 var(--font-body, var(--font));
+  letter-spacing: 0.01em;
+}
+/* The open Update panel sits above the page (the top bar's own stacking layer kept it under the
+   hero card). */
+.topbar:has(.update-panel) {
+  z-index: 50;
+}

@@ -1291,12 +1291,12 @@ function DataSafetyCard({ info }: { info: AppInfo | null | undefined }) {
 function UpdateCheck() {
   const [st, setSt] = useState<"idle" | "checking" | "latest" | "available" | "error" | "dev">("idle");
   const update = useApp((x) => x.update);
-  const label = { idle: "", checking: "Checking…", latest: "You're on the newest build.", available: "A newer build is available: see Update in the top bar.", error: "Couldn't reach GitHub. Try again later.", dev: "Development build: updates aren't checked." }[st];
+  const label = { idle: "", checking: "Checking…", latest: "You're on the newest version.", available: "A new version is out: see Update in the top bar.", error: "Couldn't reach GitHub. Try again later.", dev: "Development build: updates aren't checked." }[st];
   return (
     <div className="field-row">
       <div className="field-text">
         <span className="field-label">{tr("Updates")}</span>
-        <span className="field-hint">{label || (update ? tr("A newer build is available: see Update in the top bar.") : tr("Nexis checks GitHub for a newer build every few hours."))}</span>
+        <span className="field-hint">{label || (update ? tr("A new version is out: see Update in the top bar.") : tr("Nexis checks GitHub for a new version every few hours."))}</span>
       </div>
       <button
         type="button"
@@ -1311,11 +1311,6 @@ function UpdateCheck() {
       </button>
     </div>
   );
-}
-
-function AutoUpdateToggle() {
-  const on = useApp((x) => x.settings.autoUpdate);
-  return <Toggle checked={on} onChange={(v) => void actions.updateSettings({ autoUpdate: v })} label={tr("Install updates automatically")} sub={tr("Off: Nexis asks before updating (Update now / Later / Skip). On: it downloads new releases quietly and installs them when you restart or quit.")} />;
 }
 
 function AboutSection() {
@@ -1350,7 +1345,6 @@ function AboutSection() {
           </div>
         </div>
         <UpdateCheck />
-        <AutoUpdateToggle />
       </Card>
       <Card className="about-kofi-card span-2">
         <div className="kofi-row">

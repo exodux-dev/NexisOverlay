@@ -111,19 +111,6 @@ export async function revealExport(path: string): Promise<void> {
   if (isTauri) await tauriInvoke("reveal_export", { path });
 }
 
-/** In-place update: download a newer release's exe next to this one (swapped in on restart). */
-export async function stageUpdate(url: string, version: string): Promise<void> {
-  if (isTauri) await tauriInvoke("stage_update", { url, version });
-}
-/** Version of the downloaded update waiting for a restart (undefined = none). */
-export async function updateStaged(): Promise<string | undefined> {
-  return isTauri ? ((await tauriInvoke<string | null>("update_staged")) ?? undefined) : undefined;
-}
-/** Swap in the downloaded update and start it (the app exits). */
-export async function restartToUpdate(): Promise<void> {
-  if (isTauri) await tauriInvoke("restart_to_update");
-}
-
 /** Augment cards on screen (or gone): the backend scans faster meanwhile to catch your pick. */
 export async function setOfferActive(active: boolean): Promise<void> {
   if (isTauri) await tauriInvoke("set_offer_active", { active }).catch(() => {});

@@ -17,7 +17,6 @@ mod lcu;
 mod league_import;
 mod live;
 mod store;
-mod update;
 mod window;
 
 use serde_json::{json, Value};
@@ -802,7 +801,6 @@ fn quit_app(app: AppHandle) {
 // ---------------------------------------------------------------- entry
 
 pub fn run() {
-    update::wait_for_previous();
     let mut context = tauri::generate_context!();
     let portable = portable_data_dir();
     if let Some(dir) = &portable {
@@ -822,7 +820,6 @@ pub fn run() {
                 .build(),
         )
         .setup(move |app| {
-            update::cleanup_old();
             let handle = app.handle().clone();
             let settings = store::load_settings(&handle);
             let hud_enabled = settings.get("hudEnabled").and_then(Value::as_bool).unwrap_or(true);
@@ -962,19 +959,11 @@ pub fn run() {
             league_import::lcu_apply_runes,
             league_import::lcu_apply_item_set,
             discord::discord_set_activity,
-            discord::discord_disconnect,
-            update::stage_update,
-            update::update_staged,
-            update::restart_to_update
+            discord::discord_disconnect
         ])
         .build(context)
         .expect("error while running Nexis Overlay")
-        .run(|app, event| {
-            // A downloaded (newer) update replaces the exe as Nexis quits (see update.rs).
-            if let tauri::RunEvent::Exit = event {
-                let _ = update::apply_staged(&app.package_info().version.to_string());
-            }
-        });
+        .run(|_, _| {});
 }
 
 #[cfg(test)]

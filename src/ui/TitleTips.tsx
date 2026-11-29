@@ -1,15 +1,15 @@
 // Styled hover tips for every `title` attribute in the main window: the browser's own tooltip looks
 // like a plain Windows one. On hover the title moves to `data-nx-title` (so the native tip never
-// shows) and a themed tip appears after a short delay, placed below (or above) the element.
+// shows) and a themed tip appears after a short delay, placed below (or above) the element and always
+// inside the window.
 // Icon-only controls keep their accessible name: the title becomes their aria-label if they had none.
 import { t } from "../i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface Tip {
   text: string;
-  x: number;
-  y: number;
-  above: boolean;
+  /** The hovered element's box; the tip is measured and kept inside the window around it. */
+  anchor: DOMRect;
 }
 
 const DELAY_MS = 350;
@@ -33,6 +33,21 @@ function giveBack(el: Element | null) {
 
 export function TitleTips() {
   const [tip, setTip] = useState<Tip | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
+
+  // Place the tip once it's rendered and its real size is known: centered under the element (above
+  // when there's no room below), never past the window's edges.
+  useLayoutEffect(() => {
+    if (!tip || !box.current) return setPos(null);
+    const a = tip.anchor;
+    const { width: w, height: h } = box.current.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const above = a.bottom + MARGIN + h > vh - MARGIN && a.top - MARGIN - h >= MARGIN;
+    const left = Math.min(Math.max(MARGIN, a.left + a.width / 2 - w / 2), vw - w - MARGIN);
+    const top = above ? a.top - MARGIN - h : a.bottom + MARGIN;
+    setPos({ left: Math.max(MARGIN, left), top: Math.max(MARGIN, Math.min(top, vh - h - MARGIN)), above });
+  }, [tip]);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -46,9 +61,7 @@ export function TitleTips() {
     const show = (el: Element) => {
       const text = el.getAttribute("data-nx-title");
       if (!text || !el.isConnected) return;
-      const r = el.getBoundingClientRect();
-      const above = r.bottom + 60 > window.innerHeight;
-      setTip({ text, x: Math.min(Math.max(r.left + r.width / 2, 120), window.innerWidth - 120), y: above ? r.top - MARGIN : r.bottom + MARGIN, above });
+      setTip({ text, anchor: el.getBoundingClientRect() });
     };
     const onOver = (e: Event) => {
       const el = (e.target as Element | null)?.closest?.("[title], [data-nx-title]");
@@ -89,7 +102,12 @@ export function TitleTips() {
 
   if (!tip) return null;
   return (
-    <div className={`nx-tip ${tip.above ? "nx-tip-above" : ""}`} role="tooltip" style={{ left: tip.x, top: tip.y }}>
+    <div
+      ref={box}
+      className={`nx-tip ${pos ? "nx-tip-in" : ""} ${pos?.above ? "nx-tip-above" : ""}`}
+      role="tooltip"
+      style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
+    >
       {t(tip.text)}
     </div>
   );

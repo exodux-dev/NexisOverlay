@@ -1,7 +1,8 @@
-// Asks once per version (outside a game) whether to install a new release: Update now / Later /
-// Skip this version. "Install updates automatically" (Settings → About) skips the question.
+// Tells you once per version (outside a game) that a new release is out: Download / Later / Skip
+// this version. Download opens the latest release page.
 import { useState } from "react";
 import { actions, useApp } from "../app/store";
+import { openUrl } from "../bridge";
 import { t as tx } from "../i18n";
 import { Icon } from "./icons";
 import "./update-prompt.css";
@@ -11,13 +12,10 @@ const asked = new Set<string>();
 export function UpdatePrompt() {
   const update = useApp((s) => s.update);
   const inGame = useApp((s) => !!s.live);
-  const auto = useApp((s) => s.settings.autoUpdate);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [, force] = useState(0);
-  if (!update?.exeUrl || !update.version || auto || inGame || asked.has(update.version)) return null;
+  if (!update || inGame || asked.has(update.version)) return null;
   const close = () => {
-    asked.add(update.version!);
+    asked.add(update.version);
     force((n) => n + 1);
   };
   return (
@@ -35,11 +33,9 @@ export function UpdatePrompt() {
           ))}
         </ul>
       )}
-      <p className="upd-note">
-        {failed ? tx("The download didn't work. Try again later, or use Download in the Update menu.") : tx("Update now downloads it and restarts Nexis. Your settings and history stay as they are.")}
-      </p>
+      <p className="upd-note">{tx("Get NexisOverlay-portable.zip from the release page and unzip it over this folder. Your settings and history stay as they are.")}</p>
       <div className="upd-actions">
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => void actions.skipUpdate(update.version!).then(close)}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => void actions.skipUpdate(update.version).then(close)}>
           {tx("Skip this version")}
         </button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={close}>
@@ -48,19 +44,12 @@ export function UpdatePrompt() {
         <button
           type="button"
           className="btn btn-sm btn-primary"
-          disabled={busy}
           onClick={() => {
-            setBusy(true);
-            setFailed(false);
-            void actions.installUpdate().then((ok) => {
-              if (!ok) {
-                setBusy(false);
-                setFailed(true);
-              }
-            });
+            void openUrl(update.url);
+            close();
           }}
         >
-          {busy ? tx("Downloading…") : tx("Update now")}
+          {tx("Download")}
         </button>
       </div>
     </div>
