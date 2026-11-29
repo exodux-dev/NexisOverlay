@@ -35,9 +35,9 @@
 
 <p align="center"><b>Everything for your next game, in one window</b><br /><sub>Build, runes, skill order and what to buy right now, from real match stats, next to the League client or over the game.</sub></p>
 
-<img src="docs/screenshots/ingame-augments.png" alt="Nexis grading the augment cards in a real ARAM: Mayhem game" width="100%" />
+<img src="docs/screenshots/ingame-augments.png" alt="Nexis grading the augment cards in ARAM: Mayhem" width="100%" />
 
-<p align="center"><b>Augment grades, right on the cards</b><br /><sub>In a real ARAM: Mayhem game: a grade, win rate and pick rate over each card, the #1 pick marked, a reroll hint, and the HUD in the corner.</sub></p>
+<p align="center"><b>Augment grades, right on the cards</b><br /><sub>A grade, win rate and pick rate over each card, the #1 pick marked and a reroll hint.</sub></p>
 
 <details>
 <summary><b>🖼️ See 10 more screenshots</b>&nbsp;&nbsp;<kbd>click to open</kbd></summary>
@@ -46,7 +46,7 @@
 
 <p align="center"><img src="docs/screenshots/ingame-levelup.png" alt="The level-up ring on League's ability bar" width="70%" /><br /><b>Level-up arrow on League's ability bar</b><br /><sub>When you have a point, Nexis rings the ability to level next, right on League's own bar.</sub></p>
 
-<p align="center"><img src="docs/screenshots/augments-live.png" alt="Augments for your champion, during a real game" width="100%" /><br /><b>Augments for your champion</b><br /><sub>The cards on offer, graded for your champion, in a real ARAM: Mayhem game (Xayah).</sub></p>
+<p align="center"><img src="docs/screenshots/augments-live.png" alt="Augments for your champion" width="100%" /><br /><b>Augments for your champion</b><br /><sub>The cards on offer, graded for your champion, with the best picks still to look for.</sub></p>
 
 <p align="center"><img src="docs/screenshots/runes.png" alt="Runes" width="100%" /><br /><b>Runes</b><br /><sub>Every rune page with win rate, pick rate and games, laid out like League's rune screen.</sub></p>
 
