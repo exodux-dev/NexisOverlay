@@ -3,6 +3,7 @@
 //   <PostGameSummary record={rec} onClose={…} onOpenHistory={…} />
 
 import { tf, t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { wrappedPng } from "../ui/wrappedImage";
 import * as bridge from "../bridge";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -361,7 +362,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                             {a}
                           </span>
                         </AugmentTip>
-                        <span className="pg-aug-why">{score?.reasons[0] ?? (aug ? tx(aug.rarity) : tx("Unknown augment"))}</span>
+                        <span className="pg-aug-why">{te(score?.reasons[0]) ?? (aug ? tx(aug.rarity) : tx("Unknown augment"))}</span>
                       </span>
                       {score?.winRate && <span className="pg-aug-wr tnum">{winRate(score.winRate.rate)}</span>}
                     </li>

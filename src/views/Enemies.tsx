@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import { tf, t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { gamePlan, type GamePlanPoint } from "../engine/gamePlan";
 import { RolesCard } from "../ui/RoleEditor";
 import { actions, useApp, type Derived } from "../app/store";
@@ -217,7 +218,7 @@ function SpikeRow({ s }: { s: PowerSpike }) {
       </span>
       <span className={`sp-badge sp-${tone}`}>
         {s.big.length > 0 && <Icon name="spark" size={11} />}
-        {s.label.split(" · ").map(tx).join(" · ")}
+        {te(s.label)}
       </span>
     </li>
   );

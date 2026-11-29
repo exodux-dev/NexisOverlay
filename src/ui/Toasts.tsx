@@ -4,6 +4,7 @@
 //   <Toasts />   // mounted once in App.tsx
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { te } from "../i18nText";
 import { Icon, type IconName } from "./icons";
 
 export type ToastTone = "info" | "good" | "warn" | "bad";
@@ -100,8 +101,8 @@ function ToastRow({ t }: { t: ToastItem }) {
         <Icon name={ICON[t.tone]} size={15} strokeWidth={2.2} />
       </span>
       <div className="toast-text">
-        <span className="toast-msg">{t.message}</span>
-        {t.detail && <span className="toast-detail">{t.detail}</span>}
+        <span className="toast-msg">{te(t.message)}</span>
+        {t.detail && <span className="toast-detail">{te(t.detail)}</span>}
       </div>
       <button type="button" className="toast-close" onClick={() => dismissToast(t.id)} aria-label="Dismiss notification">
         <Icon name="close" size={13} />

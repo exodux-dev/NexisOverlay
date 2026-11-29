@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { augmentTargets, RARITY_ORDER } from "../engine/augmentPlan";
 import { DataSourceBar } from "../ui/DataSourceBar";
 import { MODE_LABEL as GAME_MODE_LABEL, actions, useApp, webKey, type Derived } from "../app/store";
@@ -89,7 +90,7 @@ function AugTip({ s, ctx }: { s: AugmentScore; ctx: SynCtx }) {
         <ul className="tt-list">
           {reasons.map((r, i) => (
             <li key={i} className={r === comboReason ? "tt-combo" : undefined}>
-              {r}
+              {te(r)}
             </li>
           ))}
         </ul>
@@ -129,12 +130,12 @@ function OfferCard({ s, best, ctx }: { s: AugmentScore; best: boolean; ctx: SynC
       {comboReason && (
         <span className="combo-tag" title={syn[0].combo.note}>
           <Icon name="spark" size={12} />
-          {comboReason}
+          {te(comboReason)}
         </span>
       )}
       <ul className="offer-reasons">
         {(reasons.length ? reasons.filter((r) => r !== comboReason) : ["No strong synergy signals for your champion"]).map((r, i) => (
-          <li key={i}>{r}</li>
+          <li key={i}>{te(r)}</li>
         ))}
       </ul>
       <p className="offer-desc" title={s.augment.desc}>
@@ -158,7 +159,7 @@ function RerollBanner({ offered }: { offered: AugmentScore[] }) {
       </span>
       <div className="reroll-text">
         <strong>{tx("Consider a reroll")}</strong>
-        <span>{advice.reason}</span>
+        <span>{te(advice.reason)}</span>
       </div>
     </div>
   );
@@ -192,7 +193,7 @@ const LookForNext = memo(function LookForNext({ ranked, ctx }: { ranked: Augment
                           ? `Pairs with ${t.pairsWith.join(", ")}`
                           : t.score.winRate
                             ? `${(t.score.winRate.rate * 100).toFixed(1)}% ${t.score.winRate.metric === "top4" ? "top 4" : "WR"}`
-                            : t.score.reasons[0] ?? ""}
+                            : te(t.score.reasons[0]) ?? ""}
                       </span>
                     </span>
                   </div>

@@ -15,7 +15,8 @@
 // change all end edit mode (src-tauri/src/hud.rs), and this window has its own timeout too.
 
 import { t as tx } from "../i18n";
-import { t } from "../i18n";
+import { t, tf } from "../i18n";
+import { te } from "../i18nText";
 import {
   createContext,
   useContext,
@@ -1029,7 +1030,7 @@ function Head({ model }: { model: HudModel }) {
       )}
       <span className="nl-brand">NEXIS</span>
       {model.phaseLabel && showTips && (
-        <span className="nl-phase">{t(model.phaseLabel)}</span>
+        <span className="nl-phase">{te(model.phaseLabel)}</span>
       )}
       {model.gold !== undefined && (
         <span className="nl-head-gold">
@@ -1125,7 +1126,7 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
                     </span>
                   </div>
                   {b.reason && showTips && (
-                    <div className="nl-reason-line">{b.reason}</div>
+                    <div className="nl-reason-line">{te(b.reason)}</div>
                   )}
                 </div>
               </div>
@@ -1153,7 +1154,7 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
             </div>
           </div>
         )}
-        {shop.tip && showTips && <div className="nl-tip">{shop.tip}</div>}
+        {shop.tip && showTips && <div className="nl-tip">{te(shop.tip)}</div>}
       </div>
     );
   }
@@ -1184,10 +1185,12 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
         <div className="nl-next-name">{next.item.name}</div>
         <div className={`nl-gold ${next.affordable ? "nl-ok" : ""}`}>
           {next.affordable
-            ? `${next.item.cost.toLocaleString("en-US")}g · ${t("you can afford it")}`
+            ? tf("{gold}g · you can afford it", { gold: next.item.cost.toLocaleString("en-US") })
             : next.goldUnknown
               ? t("Next shop round")
-              : `${next.missingGold.toLocaleString("en-US")}g ${t("missing")}${next.component ? ` · ${next.component.name} ${t("first")}` : ""}`}
+              : next.component
+                ? tf("{gold}g missing · {item} first", { gold: next.missingGold.toLocaleString("en-US"), item: next.component.name })
+                : tf("{gold}g missing", { gold: next.missingGold.toLocaleString("en-US") })}
         </div>
       </div>
     </div>
