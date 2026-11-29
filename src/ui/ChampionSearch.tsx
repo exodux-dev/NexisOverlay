@@ -4,6 +4,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { searchChampions } from "../engine/championSearch";
 import type { Champion } from "../engine/types";
+import { t as tx } from "../i18n";
 import { ARCHETYPE_LABEL } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon } from "./icons";
@@ -83,7 +84,7 @@ export function ChampionSearch({ champions, onPick, current, placeholder = "Sear
               setQ("");
             }
           }}
-          placeholder={current ? `${current.name} · type to switch` : placeholder}
+          placeholder={current ? `${current.name} · ${tx("type to switch")}` : tx(placeholder)}
           aria-label={label}
           role="combobox"
           aria-expanded={showList}

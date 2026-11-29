@@ -3,6 +3,7 @@ import { searchChampions } from "../engine/championSearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Champion } from "../engine/types";
 import { norm } from "../engine/text";
+import { t as tx } from "../i18n";
 import { ARCHETYPE_LABEL } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon } from "./icons";
@@ -50,7 +51,7 @@ export function ChampionPicker({ title, champions, exclude = [], onPick, onClose
           <input
             ref={input}
             value={q}
-            placeholder="Search champion or role…"
+            placeholder={tx("Search champion or role…")}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && list[0]) onPick(list[0]);

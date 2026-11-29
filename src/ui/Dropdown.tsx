@@ -2,6 +2,7 @@
 // Used in the top bar for the game mode and the playstyle. Keyboard: Enter / Space / ↓ opens,
 // ↑ ↓ move, Enter picks, Esc closes.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { t as tx } from "../i18n";
 import { Icon } from "./icons";
 import "./dropdown.css";
 
@@ -82,7 +83,7 @@ export function Dropdown<T extends string>({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-label={label}
-        title={title}
+        title={title && tx(title)}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(e) => {
           if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -134,8 +135,8 @@ export function Dropdown<T extends string>({
                 <span className="dd-dot" style={{ background: o.dot }} />
               )}
               <span className="dd-opt-text">
-                <span className="dd-opt-label">{o.label}</span>
-                {o.hint && <span className="dd-opt-hint">{o.hint}</span>}
+                <span className="dd-opt-label">{tx(o.label)}</span>
+                {o.hint && <span className="dd-opt-hint">{tx(o.hint)}</span>}
               </span>
               {o.value === value && (
                 <Icon name="check" size={14} className="dd-check" />

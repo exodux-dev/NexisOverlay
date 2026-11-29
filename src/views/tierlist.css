@@ -214,9 +214,9 @@
 .tl-label-count {
   font-size: 10.5px;
   font-weight: 700;
-  color: #fff;
-  opacity: 0.88;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  /* Same dark ink as the letter: white numbers were unreadable on the amber / orange labels. */
+  color: inherit;
+  opacity: 0.72;
   font-variant-numeric: tabular-nums;
 }
 /* A grid, not a wrap: the spare width is shared between columns so icons fill the tier box evenly. */

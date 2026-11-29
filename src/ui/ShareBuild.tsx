@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { actions, MODE_LABEL, type Derived } from "../app/store";
 import { encodeBuild } from "../engine/shareCode";
+import { t as tx } from "../i18n";
 import { toast } from "./Toasts";
 
 export function ShareBuildButtons({ d }: { d: Derived }) {
@@ -32,11 +33,11 @@ export function ShareBuildButtons({ d }: { d: Derived }) {
 
   return (
     <>
-      <button type="button" className="btn btn-sm" onClick={() => void share()} title="Copy a code with this build's picks to share">
-        Share
+      <button type="button" className="btn btn-sm" onClick={() => void share()} title={tx("Copy a code with this build's picks to share")}>
+        {tx("Share")}
       </button>
-      <button type="button" className="btn btn-sm" onClick={() => setPasting((v) => !v)} aria-expanded={pasting} title="Import a build code from a friend">
-        Paste code
+      <button type="button" className="btn btn-sm" onClick={() => setPasting((v) => !v)} aria-expanded={pasting} title={tx("Import a build code from a friend")}>
+        {tx("Paste code")}
       </button>
       {pasting && (
         <form

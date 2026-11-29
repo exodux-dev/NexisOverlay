@@ -2,7 +2,7 @@
 
 import * as bridge from "../bridge";
 import { avgCsPerMin, csAt10, gameCsPerMin } from "../engine/farm";
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { championMatchScore } from "../engine/championSearch";
 import { historyCsv, historyTsv } from "../engine/historyExport";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
@@ -203,7 +203,7 @@ function ClearDialog({ onClose }: { onClose: () => void }) {
         </div>
         <h3>{tx("Clear your match history?")}</h3>
         <p>
-          {`This deletes all ${n} recorded game${n === 1 ? "" : "s"} from this PC: results, builds, augments and timelines. `}
+          {`${n === 1 ? tx("This deletes the 1 recorded game from this PC: results, builds, augments and timelines.") : tf("This deletes all {n} recorded games from this PC: results, builds, augments and timelines.", { n })} `}
           <strong>{tx("This can't be undone.")}</strong>
         </p>
         <p className="hi-sub no-margin">{tx("Want to keep a copy? Use Backup in this menu first.")}</p>
@@ -277,8 +277,8 @@ function HistoryMenu() {
     <button type="button" role="menuitem" className={`hi-menu-item ${cls}`} onClick={run(onClick)}>
       <Icon name={icon} size={15} />
       <span className="hi-menu-text">
-        <span className="hi-menu-label">{label}</span>
-        <span className="hi-menu-hint">{hint}</span>
+        <span className="hi-menu-label">{tx(label)}</span>
+        <span className="hi-menu-hint">{tx(hint)}</span>
       </span>
     </button>
   );
@@ -334,10 +334,10 @@ function ImportPastButton() {
           .catch((e) => toast("Couldn't import past games", "bad", { detail: String((e as Error)?.message ?? e) }))
           .finally(() => setBusy(false));
       }}
-      title="Your recent games from the League client's match history (the client must be open)"
+      title={tx("Your recent games from the League client's match history (the client must be open)")}
     >
       <Icon name="refresh" size={14} />
-      {busy ? "Importing…" : "Import past games"}
+      {busy ? tx("Importing…") : tx("Import past games")}
     </button>
   );
 }
@@ -351,9 +351,9 @@ function ImportButton({ label = "Import", primary = false }: { label?: string; p
   };
   return (
     <>
-      <button type="button" className={`btn btn-sm ${primary ? "btn-primary" : "btn-ghost"}`} onClick={() => input.current?.click()} title="Merge games from a Nexis history export (.json)">
+      <button type="button" className={`btn btn-sm ${primary ? "btn-primary" : "btn-ghost"}`} onClick={() => input.current?.click()} title={tx("Merge games from a Nexis history export (.json)")}>
         <Icon name="folder" size={14} />
-        {label}
+        {tx(label)}
       </button>
       <input ref={input} type="file" accept="application/json,.json" hidden onChange={onChange} />
     </>
@@ -954,18 +954,16 @@ export function HistoryView() {
       <div className="view hi-view">
         <Card className="hi-empty-card">
           <Empty title="No games recorded yet" icon="history">
-            <p className="no-margin">
-              Nexis records every game automatically when it ends while the app is running — your champion, result, KDA, final items, augments and the enemy team.
-            </p>
+            <p className="no-margin">{tx("Nexis records every game automatically when it ends while the app is running — your champion, result, KDA, final items, augments and the enemy team.")}</p>
             <ul className="hi-empty-steps">
               <li>
-                <Icon name="play" size={13} /> Play a game with Nexis open (ARAM: Mayhem, ARAM or Summoner's Rift)
+                <Icon name="play" size={13} /> {tx("Play a game with Nexis open (ARAM: Mayhem, ARAM or Summoner's Rift)")}
               </li>
               <li>
-                <Icon name="check" size={13} /> When it ends you'll get a summary, and it lands here
+                <Icon name="check" size={13} /> {tx("When it ends you'll get a summary, and it lands here")}
               </li>
               <li>
-                <Icon name="tiers" size={13} /> After a few games you'll see your win rates, best augments and best items
+                <Icon name="tiers" size={13} /> {tx("After a few games you'll see your win rates, best augments and best items")}
               </li>
             </ul>
             <p className="hi-sub no-margin">{tx("Everything stays on this PC. Moving from another PC? Import a history export.")}</p>
@@ -1015,7 +1013,7 @@ export function HistoryView() {
           />
           <label className="search search-sm hi-search">
             <Icon name="search" size={14} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search champion" aria-label="Search champion" spellCheck={false} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("Search champion")} aria-label="Search champion" spellCheck={false} />
             {query && (
               <button type="button" className="hi-search-clear" onClick={() => setQuery("")} aria-label="Clear search">
                 <Icon name="close" size={12} />
@@ -1031,17 +1029,17 @@ export function HistoryView() {
             trigger={
               <>
                 {focus && <GameIcon src={data.championsById.get(focus)?.icon} name={scope} size={18} round />}
-                <span className="tb-style-label">Champion</span>
-                <span className="tb-style-value">{focus ? scope : "All"}</span>
+                <span className="tb-style-label">{tx("Champion")}</span>
+                <span className="tb-style-value">{focus ? scope : tx("All")}</span>
               </>
             }
           />
         </div>
         <div className="hi-actions">
           {clientCount > 0 && (
-            <label className="hi-client-toggle" title="Games imported from the League client's match history">
+            <label className="hi-client-toggle" title={tx("Games imported from the League client's match history")}>
               <input type="checkbox" checked={showClient} onChange={(e) => void actions.updateSettings({ showClientGames: e.target.checked })} />
-              {`Imported games (${clientCount})`}
+              {`${tx("Imported games")} (${clientCount})`}
             </label>
           )}
           <HistoryMenu />
@@ -1052,7 +1050,7 @@ export function HistoryView() {
         <Card>
           <Empty title="No games match these filters" icon="search">
             <button type="button" className="btn btn-sm btn-ghost" onClick={resetFilters}>
-              Reset filters
+              {tx("Reset filters")}
             </button>
           </Empty>
         </Card>

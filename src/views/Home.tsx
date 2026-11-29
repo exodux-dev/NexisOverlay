@@ -2,7 +2,7 @@
 // a champion search that opens the build, favorites, recent champions, your recent form,
 // this patch's top picks and quick actions.
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { PatchDigest } from "./PatchDigest";
 import { poolSuggestions } from "../engine/poolCoach";
 import { searchChampions } from "../engine/championSearch";
@@ -72,11 +72,11 @@ function ClientStatus() {
   return (
     <span
       className={`home-status ${connected ? "is-on" : ""}`}
-      title={connected ? "The League client is running — Nexis follows your queue and champ select." : "Start League and Nexis connects automatically."}
+      title={tx(connected ? "The League client is running — Nexis follows your queue and champ select." : "Start League and Nexis connects automatically.")}
     >
       <span className="home-status-dot" />
       <span className="home-status-k">{tx("League client")}</span>
-      <span className="home-status-v">{label}</span>
+      <span className="home-status-v">{tx(label)}</span>
     </span>
   );
 }
@@ -145,7 +145,7 @@ function ChampionSearch({ data }: { data: StaticData }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search a champion to open its build…"
+          placeholder={tx("Search a champion to open its build…")}
           aria-label="Search champions"
           aria-expanded={showList}
           aria-controls="home-search-list"
@@ -210,7 +210,7 @@ function Hero({ d, data, patch, featured, recent }: { d: Derived; data: StaticDa
         </div>
         <div className="home-mode">
           <div className="home-mode-text">
-            <span className="home-mode-how">{how}</span>
+            <span className="home-mode-how">{tx(how)}</span>
             <h1 className="home-mode-name">{MODE_LABEL[d.gameMode]}</h1>
           </div>
           <Segmented size="sm" label="Game mode" options={MODE_OPTIONS} value={pref} onChange={(m) => void actions.setMode(m)} />
@@ -284,7 +284,7 @@ function Favorites({
       className="home-card home-favs"
       extra={
         <button type="button" className="home-link" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={13} /> Add
+          <Icon name="plus" size={13} /> {tx("Add")}
         </button>
       }
     >
@@ -296,11 +296,11 @@ function Favorites({
           <div>
             <div className="home-empty-title">{tx("Star the champions you play")}</div>
             <div className="home-empty-body">
-              Tap <Icon name="star" size={12} className="home-inline-ico" /> on a build or in the tier list. They'll show up here with their tier and win rate for the current mode.
+              {tx("Tap")} <Icon name="star" size={12} className="home-inline-ico" /> {tx("on a build or in the tier list. They'll show up here with their tier and win rate for the current mode.")}
             </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>
-            Add favorite
+            {tx("Add favorite")}
           </button>
         </div>
       ) : (
@@ -403,7 +403,7 @@ function FormCard({ data, mode }: { data: StaticData; mode: GameModeKind }) {
                 <Icon name="keyboard" size={14} />
               </span>
               <span>
-                Show / hide the overlay with <Kbd>{hotkey}</Kbd> — <Kbd>Esc</Kbd> hides it too.
+                {tx("Show / hide the overlay with")} <Kbd>{hotkey}</Kbd> — <Kbd>Esc</Kbd> {tx("hides it too.")}
               </span>
             </li>
             <li>
@@ -411,7 +411,7 @@ function FormCard({ data, mode }: { data: StaticData; mode: GameModeKind }) {
                 <Icon name="window" size={14} />
               </span>
               <span>
-                Set League to <b>Borderless</b> (Settings → Video → Window Mode). Fullscreen can't show overlays.
+                {tx("Set League to")} <b>{tx("Borderless")}</b> {tx("(Settings → Video → Window Mode). Fullscreen can't show overlays.")}
               </span>
             </li>
             <li>
@@ -419,7 +419,7 @@ function FormCard({ data, mode }: { data: StaticData; mode: GameModeKind }) {
                 <Icon name="search" size={14} />
               </span>
               <span>
-                <Kbd>Ctrl+K</Kbd> jumps to any champion, tab or setting.
+                <Kbd>Ctrl+K</Kbd> {tx("jumps to any champion, tab or setting.")}
               </span>
             </li>
           </ul>
@@ -510,7 +510,7 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
         <>
           {mode === "sr" && position && <span className="home-role">{POSITION_LABEL[position]} · your last role</span>}
           <button type="button" className="home-link" onClick={() => actions.setTab("tiers")}>
-            Tier list <Icon name="chevron" size={13} />
+            {tx("Tier list")} <Icon name="chevron" size={13} />
           </button>
         </>
       }
@@ -688,7 +688,7 @@ function PatchMovers({
         </Empty>
       ) : !prev ? (
         <Empty compact icon="info" title="No previous patch yet">
-          Movers appear after the next patch — Nexis keeps a snapshot of this patch's tiers.
+          {tx("Movers appear after the next patch — Nexis keeps a snapshot of this patch's tiers.")}
         </Empty>
       ) : !any ? (
         <Empty compact icon="check" title="A quiet patch">
@@ -713,8 +713,8 @@ function QuickAction({ icon, title, sub, onClick, tone }: { icon: IconName; titl
         <Icon name={icon} size={17} />
       </span>
       <span className="home-qa-text">
-        <span className="home-qa-title">{title}</span>
-        <span className="home-qa-sub">{sub}</span>
+        <span className="home-qa-title">{tx(title)}</span>
+        <span className="home-qa-sub">{tx(sub)}</span>
       </span>
     </button>
   );
@@ -751,7 +751,7 @@ function QuickActions({ mode }: { mode: GameModeKind }) {
         <QuickAction
           icon="window"
           title="Edit HUD layout"
-          sub={hudKey ? `Or ${hudKey} in game` : "Drag & resize the mini HUD"}
+          sub={hudKey ? tf("Or {key} in game", { key: hudKey }) : "Drag & resize the mini HUD"}
           onClick={() => {
             void setHudEdit(true, true);
             if (!isTauri) toast("Layout editing runs in the desktop app", "info", { detail: "Open the HUD view (?view=hud) to try it in a browser." });
