@@ -182,3 +182,118 @@
     order: 3;
   }
 }
+
+/* -------------------------------------------------- offer cards */
+
+/* Stats line on one row: the "· this champion" suffix is dropped (wraps out of view) when it won't fit. */
+.offer .aug-wr {
+  display: flex;
+  flex-wrap: wrap;
+  line-height: 1.4;
+  max-height: 1.4em;
+  overflow: hidden;
+}
+.offer .aug-wr-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.offer .aug-wr-src {
+  white-space: nowrap;
+}
+.offer .offer-desc {
+  -webkit-line-clamp: 4;
+}
+/* Secondary "Take" (cards 2–3): an outlined button, not bare text. */
+.offer .offer-take.btn-ghost {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--text);
+}
+.offer .offer-take.btn-ghost:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* "Offered now" empty state: one compact row. */
+.offered-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px;
+}
+.offered-empty-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.offered-empty-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.offered-empty-text strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* -------------------------------------------------- tier list */
+
+.chip-wr-none {
+  opacity: 0.6;
+}
+.tier-more {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-2, var(--border));
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tier-more:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+/* Same tier colours as the Tiers tab; light letter on the slate C / D tiles. */
+.tier-card .tier-label.g-C,
+.tier-card .tier-label.g-D {
+  color: #fff !important;
+}
+
+/* -------------------------------------------------- look for next */
+
+.lfn-card .lfn-col .tip-block > .lfn-item {
+  flex: 1;
+  min-width: 0;
+}
+.lfn-card .lfn-grade.g-S {
+  background: var(--grad-s);
+}
+.lfn-card .lfn-grade.g-A {
+  background: var(--tier-a);
+}
+.lfn-card .lfn-grade.g-B {
+  background: var(--tier-b);
+}
+.lfn-card .lfn-grade.g-C {
+  background: var(--tier-c);
+  color: #fff;
+}
+.lfn-card .lfn-grade.g-D {
+  background: var(--tier-d);
+  color: #fff;
+}

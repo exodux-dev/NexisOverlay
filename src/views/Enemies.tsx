@@ -384,10 +384,12 @@ export function EnemiesView({ d }: { d: Derived }) {
         </Card>
       </div>
       <Card title="Enemy team" icon="user" extra={<span className="dim small">{enemies.length} champions</span>}>
-        <div className="roster">
-          {enemies.map((p, i) => (
-            <EnemyCard key={`${p.championName}-${i}`} p={p} data={data} />
-          ))}
+        <div className="roster-wrap">
+          <div className="roster">
+            {enemies.map((p, i) => (
+              <EnemyCard key={`${p.championName}-${i}`} p={p} data={data} />
+            ))}
+          </div>
         </div>
       </Card>
     </div>

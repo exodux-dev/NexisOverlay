@@ -548,3 +548,42 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Versus rows: label and You/Enemy/Even chip in their own columns so both left edges line up. */
+.tc-vs-row,
+.tc-vs-dmg {
+  grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
+}
+.tc-vs-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  justify-content: stretch;
+}
+.tc-vs-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-vs-tag {
+  justify-self: start;
+}
+/* Damage legends stay on one line on both sides. */
+.tc-vs-dmg .tc-dmg-legend {
+  flex-wrap: nowrap;
+  gap: 0 7px;
+  max-width: 100%;
+  overflow: hidden;
+}
+/* Narrow card (900px window): smaller radar and middle column so both legends fit on one line. */
+@container (min-width: 701px) and (max-width: 860px) {
+  .tc-vs {
+    grid-template-columns: minmax(190px, 220px) minmax(0, 1fr);
+  }
+  .tc-vs-row,
+  .tc-vs-dmg {
+    grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tc-vs-mid {
+    grid-template-columns: minmax(0, 1fr) 40px;
+  }
+}

@@ -2,13 +2,15 @@
 // A pre-fight reference only — Nexis never prompts ability usage in real time (Riot third-party policy).
 
 import { t as tx } from "../i18n";
-import { Fragment, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { actions, useApp, useChampionSpells, useDerived, type Derived } from "../app/store";
 import { ChampionPicker } from "../ui/ChampionPicker";
 import { ChampionSearch } from "../ui/ChampionSearch";
 import { FavStar } from "../ui/FavStar";
 import type { ChampionGuide, CoachAdvice, SkillKey } from "../engine/guide";
-import type { Archetype, ChampionSpell } from "../engine/types";
+import type { Archetype, Champion, ChampionSpell } from "../engine/types";
+import { recentChampions, topPicks } from "../engine/home";
+import { findChampion } from "../engine/staticData";
 import { Card, Pill, Segmented, type Tone } from "../ui/controls";
 import { ARCHETYPE_LABEL, gold } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
@@ -713,6 +715,60 @@ function GuideSearch({ hint }: { hint?: string }) {
   );
 }
 
+/** One labelled row of champion chips; a click opens that champion's guide (same as the search). */
+function StartRow({ title, icon, champs }: { title: string; icon: "history" | "star" | "tiers"; champs: Champion[] }) {
+  if (!champs.length) return null;
+  return (
+    <section className="gd-start-row" aria-label={title}>
+      <h3 className="gd-start-title">
+        <Icon name={icon} size={13} />
+        {title}
+      </h3>
+      <div className="gd-start-chips">
+        {champs.map((c) => (
+          <button key={c.id} type="button" className="gd-start-chip" onClick={() => actions.setExploreChampion(c.id)} title={`${c.name} guide`}>
+            <GameIcon src={c.icon} name={c.name} size={28} />
+            <span>{c.name}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Empty state under the search: recently played, favorites and this patch's top picks. */
+function GuideStart({ d }: { d: Derived }) {
+  const data = useApp((s) => s.data);
+  const history = useApp((s) => s.history);
+  const picks = useApp((s) => s.recentPicks);
+  const favorites = useApp((s) => s.settings.favorites);
+  const mode = d.gameMode;
+  const rows = useApp((s) => s.tierLists[mode]?.rows);
+  useEffect(() => {
+    void actions.loadTierList(mode);
+  }, [mode]);
+  const { recent, favs, top } = useMemo(() => {
+    if (!data) return { recent: [], favs: [], top: [] };
+    const pick = (ids: string[]) => ids.map((id) => findChampion(data, id)).filter((c): c is Champion => !!c);
+    const recent = pick(recentChampions(history, picks, { limit: 8, known: (id) => !!findChampion(data, id) }).map((r) => r.id));
+    const seen = new Set(recent.map((c) => c.id));
+    const favs = pick(favorites ?? []).filter((c) => !seen.has(c.id)).slice(0, 8);
+    for (const c of favs) seen.add(c.id);
+    const top = pick(topPicks(rows, 16, mode === "sr" ? "mid" : undefined).map((r) => r.championKey))
+      .filter((c) => !seen.has(c.id))
+      .slice(0, 8);
+    return { recent, favs, top };
+  }, [data, history, picks, favorites, rows, mode]);
+  return (
+    <div className="gd-start">
+      <StartRow title={tx("Recently played")} icon="history" champs={recent} />
+      <StartRow title={tx("Favorites")} icon="star" champs={favs} />
+      <StartRow title={tx("Strong this patch")} icon="tiers" champs={top} />
+      {!recent.length && !favs.length && !top.length && <p className="gd-start-empty dim">{tx("Pick a champion above to see its guide.")}</p>}
+    </div>
+  );
+}
+
 function Hero({ d }: { d: Derived }) {
   const base = d.baseChampion!;
   const v = d.variant;
@@ -752,6 +808,7 @@ export default function Guide() {
     return (
       <div className="view view-guide">
         <GuideSearch hint={tx("Skill order, combos and matchup tips for the champion you play.")} />
+        <GuideStart d={d} />
       </div>
     );
   }
