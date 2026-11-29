@@ -31,6 +31,15 @@ export function isNewerVersion(candidate: string | undefined, current: string | 
   return false;
 }
 
+/**
+ * The update to show: none for a version you chose to skip, except when you check by hand
+ * (Settings → Check for updates says a new version is out, so the Update button must be there).
+ */
+export function shownUpdate(offer: UpdateOffer | undefined, skipVersion: string, manual: boolean): UpdateOffer | null {
+  if (!offer) return null;
+  return !manual && offer.version === skipVersion ? null : offer;
+}
+
 /** A release with a higher version than this app, or nothing. */
 export function pickUpdate(o: { release?: ReleaseLite; changes?: string[]; appVersion?: string }): UpdateOffer | undefined {
   const { release } = o;

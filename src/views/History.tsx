@@ -985,6 +985,8 @@ export function HistoryView() {
     setResult("all");
     setQuery("");
     setFocus(undefined);
+    // Every game left is an imported one and they're hidden: resetting must show something.
+    if (!history.length && !showClient) void actions.updateSettings({ showClientGames: true });
   };
 
   return (

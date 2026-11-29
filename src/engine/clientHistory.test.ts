@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseClientHistory, sameGame } from "./clientHistory";
+import { fetchClientGames, parseClientHistory, sameGame } from "./clientHistory";
 import type { Champion, MatchRecord } from "./types";
 
 const ahri = { id: "Ahri", key: 103, name: "Ahri" } as Champion;
@@ -45,5 +45,82 @@ describe("League client match history", () => {
     expect(sameGame(live, r)).toBe(true);
     expect(sameGame({ ...live, kills: 3 }, r)).toBe(false);
     expect(sameGame({ ...live, date: "2026-11-21T20:20:40.000Z" }, r)).toBe(false);
+  });
+});
+
+describe("League client match history: edge cases", () => {
+  it("skips remakes", () => {
+    const remake = game({ gameDuration: 190, participants: [{ championId: 103, stats: { win: false, kills: 0, deaths: 0, assists: 0, gameEndedInEarlySurrender: true } }] });
+    expect(parseClientHistory({ games: { games: [remake, game({ gameId: 5002 })] } }, byKey).map((r) => r.id)).toEqual(["lcu-5002"]);
+  });
+  it("picks your own entry when a game lists every player", () => {
+    const lux = { id: "Lux", key: 99, name: "Lux" } as Champion;
+    const keys = new Map([
+      [103, ahri],
+      [99, lux],
+    ]);
+    const all = game({
+      participants: [
+        { participantId: 1, championId: 99, stats: { win: false, kills: 1, deaths: 5, assists: 2 } },
+        { participantId: 2, championId: 103, stats: { win: true, kills: 9, deaths: 2, assists: 11 } },
+      ],
+      participantIdentities: [
+        { participantId: 1, player: { accountId: 111 } },
+        { participantId: 2, player: { accountId: 222 } },
+      ],
+    });
+    const [r] = parseClientHistory({ accountId: 222, games: { games: [all] } }, keys);
+    expect(r).toMatchObject({ champion: "Ahri", result: "Win", kills: 9 });
+    // Can't tell which one is you: skipped rather than guessing.
+    expect(parseClientHistory({ games: { games: [all] } }, keys)).toEqual([]);
+  });
+});
+
+describe("League client match history: paging", () => {
+  const page = (from: number, count: number) => ({ games: { games: Array.from({ length: count }, (_, i) => game({ gameId: 9000 - from - i })) } });
+  const parse = (raw: unknown) => parseClientHistory(raw, byKey);
+
+  it("pages with an inclusive end index", async () => {
+    const calls: Array<[number, number]> = [];
+    const total = 45;
+    const got = await fetchClientGames(
+      async (b, e) => {
+        calls.push([b, e]);
+        return page(b, Math.max(0, Math.min(e, total - 1) - b + 1));
+      },
+      100,
+      parse,
+    );
+    expect(got).toHaveLength(45);
+    expect(calls).toEqual([
+      [0, 19],
+      [20, 39],
+      [40, 59],
+    ]);
+  });
+  it("pages with an exclusive end index (doesn't stop after 19 games)", async () => {
+    const total = 60;
+    const got = await fetchClientGames(async (b, e) => page(b, Math.max(0, Math.min(e, total) - b)), 100, parse);
+    expect(got).toHaveLength(60);
+  });
+  it("stops at max", async () => {
+    expect(await fetchClientGames(async (b, e) => page(b, e - b + 1), 30, parse)).toHaveLength(30);
+  });
+  it("keeps a game listed twice once (a new game shifted the pages)", async () => {
+    // A game finished between the two calls: the second page starts one game earlier.
+    const got = await fetchClientGames(async (b) => (b === 0 ? page(0, 20) : page(b - 1, 5)), 100, parse);
+    expect(got).toHaveLength(24);
+  });
+  it("keeps the games fetched before the client stopped answering", async () => {
+    const got = await fetchClientGames(
+      async (b) => {
+        if (b > 0) throw new Error("Couldn't reach the League client");
+        return page(0, 20);
+      },
+      100,
+      parse,
+    );
+    expect(got).toHaveLength(20);
+    await expect(fetchClientGames(() => Promise.reject(new Error("not running")), 100, parse)).rejects.toThrow("not running");
   });
 });

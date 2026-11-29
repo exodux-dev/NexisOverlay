@@ -468,6 +468,9 @@ test("history imports past games from the League client, and can hide them", asy
   // Hide imported games.
   await page.getByRole("checkbox", { name: /Imported games/ }).uncheck();
   await expect(page.getByText("No games match these filters")).toBeVisible();
+  // Only imported games and they're hidden: Reset filters brings them back.
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page.locator(".hi-match")).toHaveCount(2);
 });
 
 test("What's new shows once after an update", async ({ start }) => {

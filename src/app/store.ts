@@ -27,8 +27,8 @@ import { activeRoles, applyRoles, assignRole, NO_OVERRIDES, playerKey, roleGameK
 import type { Lane } from "../engine/power";
 import { NEW_TRACKER, stepPick, type PickTracker } from "../engine/pickDetect";
 import { decodeBuild } from "../engine/shareCode";
-import { pickUpdate, type ReleaseLite, type UpdateOffer } from "../engine/update";
-import { clientGames, parseClientHistory, sameGame } from "../engine/clientHistory";
+import { pickUpdate, shownUpdate, type ReleaseLite, type UpdateOffer } from "../engine/update";
+import { fetchClientGames, parseClientHistory, sameGame } from "../engine/clientHistory";
 import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, sourcesForMode, type DataSourceId, type SourceResolution } from "../engine/dataSource";
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
@@ -1049,12 +1049,8 @@ export const actions = {
   async importClientHistory(max = 100): Promise<number> {
     const data = state.data;
     if (!data) throw new Error("Game data is still loading.");
-    const found: MatchRecord[] = [];
-    for (let beg = 0; beg < max; beg += 20) {
-      const raw = await bridge.lcuMatchHistory(beg, Math.min(beg + 19, max - 1));
-      found.push(...parseClientHistory(raw, data.championsByKey));
-      if (clientGames(raw).length < 20) break;
-    }
+    // The backend serves indexes 0..199.
+    const found = await fetchClientGames(bridge.lcuMatchHistory, Math.min(max, 200), (raw) => parseClientHistory(raw, data.championsByKey));
     const fresh = found.filter((r) => !state.history.some((m) => m.id === r.id || sameGame(m, r)));
     if (fresh.length) await actions.importHistory(fresh);
     if (!state.settings.showClientGames) await actions.updateSettings({ showClientGames: true });
@@ -1589,8 +1585,7 @@ async function checkForUpdate(force = false): Promise<"latest" | "available" | "
       changes = (cmp?.commits ?? []).map((c) => c.commit?.message ?? "").reverse();
     }
     const offer = pickUpdate({ release, changes, appVersion: BUILD.version });
-    const skipped = !!offer && offer.version === state.settings.skipUpdate;
-    set({ update: skipped ? null : (offer ?? null) });
+    set({ update: shownUpdate(offer, state.settings.skipUpdate, force) });
     return offer ? "available" : "latest";
   } catch {
     return "error"; // offline or GitHub unreachable: no notice

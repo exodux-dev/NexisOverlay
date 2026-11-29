@@ -9,6 +9,10 @@ interface LcuParticipant {
   championId?: number;
   stats?: Record<string, unknown>;
 }
+interface LcuIdentity {
+  participantId?: number;
+  player?: { accountId?: number; currentAccountId?: number; puuid?: string };
+}
 interface LcuGame {
   gameId?: number;
   gameCreation?: number;
@@ -16,6 +20,7 @@ interface LcuGame {
   gameDuration?: number;
   gameMode?: string;
   participants?: LcuParticipant[];
+  participantIdentities?: LcuIdentity[];
 }
 
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -26,14 +31,32 @@ export function clientGames(raw: unknown): LcuGame[] {
   return Array.isArray(g) ? (g as LcuGame[]) : [];
 }
 
-/** LCU games → History records. Games without a known champion or result are skipped. */
+/**
+ * Your entry in a game. The current summoner's history normally lists only you; when a game lists
+ * everyone, you're the participant whose identity matches the response's account (else unknown).
+ */
+function myParticipant(g: LcuGame, who: { accountId?: number; puuid?: string }): LcuParticipant | undefined {
+  const ps = g.participants ?? [];
+  if (ps.length <= 1) return ps[0];
+  const me = (g.participantIdentities ?? []).find((i) => {
+    const pl = i.player;
+    if (!pl) return false;
+    if (who.puuid && pl.puuid) return pl.puuid === who.puuid;
+    return who.accountId !== undefined && (pl.accountId === who.accountId || pl.currentAccountId === who.accountId);
+  });
+  return me?.participantId !== undefined ? ps.find((p) => p.participantId === me.participantId) : undefined;
+}
+
+/** LCU games → History records. Games without a known champion or result, and remakes, are skipped. */
 export function parseClientHistory(raw: unknown, championsByKey: Map<number, Champion>): MatchRecord[] {
   const out: MatchRecord[] = [];
+  const who = (raw && typeof raw === "object" ? raw : {}) as { accountId?: number; puuid?: string };
   for (const g of clientGames(raw)) {
-    // The current summoner's history lists only you as a participant.
-    const p = g.participants?.[0];
+    const p = myParticipant(g, who);
     const champ = p?.championId ? championsByKey.get(p.championId) : undefined;
     const st = p?.stats;
+    // Remakes (ended by the early vote) say nothing about the game.
+    if (st?.gameEndedInEarlySurrender === true) continue;
     const created = g.gameCreation ? new Date(g.gameCreation) : g.gameCreationDate ? new Date(g.gameCreationDate) : undefined;
     if (!g.gameId || !champ || !st || typeof st.win !== "boolean" || !created || Number.isNaN(created.getTime())) continue;
     const items = [0, 1, 2, 3, 4, 5, 6].map((i) => n(st[`item${i}`])).filter((id) => id > 0);
@@ -56,6 +79,37 @@ export function parseClientHistory(raw: unknown, championsByKey: Map<number, Cha
     });
   }
   return out;
+}
+
+/**
+ * Up to `max` client games, newest first, fetched page by page (`fetchPage(beg, end)`, at most 20
+ * per call). The next page starts after the games actually returned, so paging works whether the
+ * client treats `end` as inclusive or not; it stops at an empty or clearly short page. If the client
+ * stops answering part way (closed mid-import), the games already fetched are kept; an error on the
+ * first page is thrown. A game listed twice (a new game shifted the pages) is kept once.
+ */
+export async function fetchClientGames(
+  fetchPage: (beg: number, end: number) => Promise<unknown>,
+  max: number,
+  parse: (raw: unknown) => MatchRecord[],
+): Promise<MatchRecord[]> {
+  const out = new Map<string, MatchRecord>();
+  let beg = 0;
+  while (beg < max) {
+    const end = Math.min(beg + 19, max - 1);
+    let raw: unknown;
+    try {
+      raw = await fetchPage(beg, end);
+    } catch (e) {
+      if (beg === 0) throw e;
+      break;
+    }
+    for (const r of parse(raw)) if (!out.has(r.id)) out.set(r.id, r);
+    const got = clientGames(raw).length;
+    if (got === 0 || got < end - beg) break;
+    beg += got;
+  }
+  return [...out.values()];
 }
 
 /** The same game recorded twice (once live by Nexis, once from the client)? */
