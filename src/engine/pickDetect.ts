@@ -1,54 +1,55 @@
 // Infers which augment you picked from the background OCR scans alone (no mouse / input reading).
 // After a 3-card offer, the game closes or dims the cards you didn't take. Your pick is the card
 // that is still read alone either
-//  - in three scans in a row (it lingers on screen), or
-//  - right before the whole augment screen closes (ARAM: Mayhem: the picked card flies away fast).
-// A hover tooltip can hide the other cards too, but then the full offer comes back instead of the
-// screen closing, so it isn't taken as a pick. A screen that closes without any single card seen
-// leaves the pick unknown — the reminder covers that case.
+//  - for PICK_MS in a row (it lingers on screen), or
+//  - right before the whole augment screen closes and stays closed for CLOSED_MS (ARAM: Mayhem:
+//    the picked card flies away fast).
+// A hover tooltip can hide the other cards for a moment, but then the full offer comes back, so
+// it isn't taken as a pick. Everything is measured in time, not scans, because scans run faster
+// while cards are on screen. A screen that closes with no single card seen leaves the pick
+// unknown — the reminder covers that case.
 
 export interface PickTracker {
   /** The current offer (3+ names), once seen. */
   offer: string[];
-  /** A single remaining card of the offer, and in how many scans in a row it was alone. */
+  /** A single remaining card of the offer, and since when (ms) it has been alone. */
   single?: string;
-  singleCount: number;
-  /** Scans in a row with no card of the offer: the offer is forgotten after a few. */
-  empty: number;
+  singleSince?: number;
+  /** Since when (ms) no card of the offer has been read (undefined while cards are read). */
+  emptySince?: number;
   /** The last card seen alone since the offer was last read in full (the likely pick). */
   last?: string;
 }
 
-export const NEW_TRACKER: PickTracker = { offer: [], singleCount: 0, empty: 0 };
+export const NEW_TRACKER: PickTracker = { offer: [] };
 
-/** Scans in a row that must show only the picked card. */
-export const PICK_SCANS = 3;
+/** A single card alone this long is the pick (a hover tooltip doesn't last that long). */
+export const PICK_MS = 1500;
+/** The screen closed on a single card and stayed closed this long: that card is the pick. */
+export const CLOSED_MS = 1000;
+/** No card this long: the offer is forgotten. */
+const FORGET_MS = 3000;
 
-/** Scans with no card before the offer is dropped (~3 s at one scan every 0.6 s). */
-const FORGET_AFTER = 5;
-
-/** Scans with no card after a single card that mean the screen closed on it (your pick). */
-export const CLOSED_SCANS = 2;
-
-export function stepPick(t: PickTracker, names: string[]): { tracker: PickTracker; picked?: string } {
+export function stepPick(t: PickTracker, names: string[], now: number): { tracker: PickTracker; picked?: string } {
   const inOffer = names.filter((n) => t.offer.includes(n));
   if (names.length >= 3) {
     // A (new or re-read) full offer; a reroll swaps the cards and starts over.
     const same = names.length === t.offer.length && names.every((n) => t.offer.includes(n));
-    return { tracker: same ? { ...t, single: undefined, singleCount: 0, empty: 0, last: undefined } : { offer: [...names], singleCount: 0, empty: 0 } };
+    return { tracker: same ? { offer: t.offer } : { offer: [...names] } };
   }
   if (!t.offer.length) return { tracker: t };
   if (inOffer.length === 1 && names.length === 1) {
     const name = inOffer[0];
-    const count = t.single === name ? t.singleCount + 1 : 1;
-    if (count >= PICK_SCANS) return { tracker: NEW_TRACKER, picked: name };
-    return { tracker: { ...t, single: name, singleCount: count, empty: 0, last: name } };
+    const since = t.single === name && t.singleSince !== undefined ? t.singleSince : now;
+    if (now - since >= PICK_MS) return { tracker: NEW_TRACKER, picked: name };
+    return { tracker: { offer: t.offer, single: name, singleSince: since, last: name } };
   }
   if (!inOffer.length) {
-    const empty = t.empty + 1;
-    if (t.last && empty >= CLOSED_SCANS) return { tracker: NEW_TRACKER, picked: t.last };
-    return { tracker: empty >= FORGET_AFTER ? NEW_TRACKER : { ...t, single: undefined, singleCount: 0, empty } };
+    const since = t.emptySince ?? now;
+    if (t.last && now - since >= CLOSED_MS) return { tracker: NEW_TRACKER, picked: t.last };
+    if (now - since >= FORGET_MS) return { tracker: NEW_TRACKER };
+    return { tracker: { offer: t.offer, emptySince: since, last: t.last } };
   }
   // Two cards still readable: in between, nothing decided yet.
-  return { tracker: { ...t, single: undefined, singleCount: 0, empty: 0 } };
+  return { tracker: { offer: t.offer, last: t.last } };
 }

@@ -108,7 +108,7 @@ function UpdatePill() {
             {staged
               ? tx("Downloaded. It installs itself when you restart or quit Nexis. Your settings and history stay as they are.")
               : installable
-                ? tx("Nexis downloads it in the background and installs it on the next restart.")
+                ? tx("Update now downloads it and restarts Nexis. Your settings and history stay as they are.")
                 : update.kind === "release"
                   ? "Download the zip, close Nexis and replace Nexis Overlay.exe. Your data folder stays as it is."
                   : "On the build page, download NexisOverlay-portable under Artifacts (sign in to GitHub), close Nexis and replace Nexis Overlay.exe. Your data folder stays as it is."}
@@ -120,6 +120,10 @@ function UpdatePill() {
             {staged ? (
               <button type="button" className="btn btn-sm btn-primary" onClick={() => void actions.restartToUpdate()}>
                 {tx("Restart now")}
+              </button>
+            ) : installable ? (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void actions.installUpdate()}>
+                {tx("Update now")}
               </button>
             ) : (
               <button type="button" className="btn btn-sm btn-primary" onClick={() => void openUrl(update.url)}>

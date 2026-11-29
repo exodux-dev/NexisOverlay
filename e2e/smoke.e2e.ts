@@ -336,9 +336,11 @@ test("detects the augment pick from the screen and shows it on the HUD", async (
   const page = await start();
   await emit(page, "live-game", liveGame());
   await emit(page, "augment-scan", scanOf(offer));
+  // Mayhem: the picked card is read alone, then the screen closes and stays closed (~1 s).
   await emit(page, "augment-scan", scanOf(["Clown College"]));
-  await emit(page, "augment-scan", scanOf(["Clown College"]));
-  await emit(page, "augment-scan", scanOf(["Clown College"]));
+  await emit(page, "augment-scan", scanOf([]));
+  await page.waitForTimeout(1100);
+  await emit(page, "augment-scan", scanOf([]));
   await expect.poll(() => storeValue<string[]>(page, "(s) => s.myAugments")).toContain("Clown College");
   // HUD window: receives the synced list (sync-augments) and shows "✓ Picked".
   const hud = await context.newPage();

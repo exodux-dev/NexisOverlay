@@ -11,6 +11,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "2026-11-27.2",
     title: "A much smaller HUD",
     items: [
+      "Fixed: hovering an augment card could be taken as your pick; picks are now judged by time, not scan count.",
+      "Updates are safer: a failed install keeps Nexis running instead of closing it, the new version waits for the old one to close, and an old leftover download is never installed.",
+      "Fixed: a HUD you had set up yourself (or the Full look) suddenly showed the stats table; it keeps its look now.",
+      "Fixed: Save image's “show in folder” opened the wrong folder when your Windows user name has a space.",
       "Fixed: items Nexis doesn't know (some mode-only items) showed as a broken tile in the post-game build and History.",
       "The stats HUD skips CS/min in ARAM: Mayhem and Arena, where League barely counts CS.",
       "The in-game HUD is now a tiny stats table by default: your CS/min, gold/min, kill participation, KDA and level next to the game average, plus your next buy and the skill to level. Standard is a slim item panel; the old panel is the Full look.",

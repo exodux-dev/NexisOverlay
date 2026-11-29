@@ -71,7 +71,12 @@ jobs:
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $tag = "v$v"
-          if ("${{ github.ref }}".StartsWith("refs/tags/v")) { $tag = "${{ github.ref_name }}" }
+          if ("${{ github.ref }}".StartsWith("refs/tags/v") -and "${{ github.ref_name }}" -ne $tag) {
+            # The in-app updater compares the release tag with the app's own version: a mismatch
+            # would offer the same build forever.
+            Write-Error "Tag ${{ github.ref_name }} doesn't match package.json version $v (expected $tag)."
+            exit 1
+          }
           $notes = Test-Path "docs/releases/$tag.md"
           gh release view $tag --repo "${{ github.repository }}" *> $null
           $exists = ($LASTEXITCODE -eq 0)

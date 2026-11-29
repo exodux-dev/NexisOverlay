@@ -267,3 +267,14 @@ describe("slim Standard", () => {
     expect(custom.hud.showAugments).toBe(true);
   });
 });
+
+describe("existing HUDs keep their look", () => {
+  it("a Full or customized HUD saved before the stats table doesn't gain it", async () => {
+    const { normalizeSettings } = await import("../app/store");
+    const full = { showNextItem: true, showSkillOrder: true, showBuildPath: true, showThreats: true, showAugments: true, showPower: false, showHint: true, showTips: true, compact: false, collapsed: false };
+    const s = normalizeSettings({ hud: full, hudV2: true, hudV3: true }, true);
+    expect(s.hud).toMatchObject({ showStats: false, slim: false, showBuildPath: true });
+    const fresh = normalizeSettings({}, true);
+    expect(fresh.hud).toMatchObject({ showStats: true, compact: true });
+  });
+});

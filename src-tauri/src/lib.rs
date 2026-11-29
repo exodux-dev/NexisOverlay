@@ -703,8 +703,12 @@ fn reveal_image(app: AppHandle, path: String) -> Result<(), String> {
     if p.parent() != Some(pictures_dir(&app).as_path()) || p.extension().and_then(|e| e.to_str()) != Some("png") {
         return Err("not a saved Nexis picture".into());
     }
+    // Explorer wants /select,"path" as one raw argument (normal quoting breaks paths with spaces).
     #[cfg(windows)]
-    let r = std::process::Command::new("explorer").arg(format!("/select,{}", p.display())).spawn();
+    let r = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", p.display())).spawn()
+    };
     #[cfg(not(windows))]
     let r = std::process::Command::new("xdg-open").arg(p.parent().unwrap_or(&p)).spawn();
     r.map(|_| ()).map_err(|e| e.to_string())
@@ -792,6 +796,7 @@ fn quit_app(app: AppHandle) {
 // ---------------------------------------------------------------- entry
 
 pub fn run() {
+    update::wait_for_previous();
     let mut context = tauri::generate_context!();
     let portable = portable_data_dir();
     if let Some(dir) = &portable {
@@ -958,10 +963,10 @@ pub fn run() {
         ])
         .build(context)
         .expect("error while running Nexis Overlay")
-        .run(|_app, event| {
-            // A downloaded update replaces the exe as Nexis quits (see update.rs).
+        .run(|app, event| {
+            // A downloaded (newer) update replaces the exe as Nexis quits (see update.rs).
             if let tauri::RunEvent::Exit = event {
-                update::apply_staged();
+                let _ = update::apply_staged(&app.package_info().version.to_string());
             }
         });
 }

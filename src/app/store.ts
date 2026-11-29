@@ -284,6 +284,10 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
   // The tiny stats table (Minimal) became the default look: a HUD on Standard moves to it once.
   if (migrate && !(r as { hudV4?: boolean }).hudV4) {
     (s as Settings & { hudV4?: boolean }).hudV4 = true;
+    // A HUD saved before the slim look / stats table existed keeps its look: those switches
+    // default to on for new installs only (a HUD still on Standard moves to the table below).
+    const stored = r.hud as Record<string, unknown> | undefined;
+    if (stored && !("slim" in stored) && !("showStats" in stored) && activeHudPreset(s.hud) !== "standard") s.hud = normalizeHud({ ...s.hud, slim: false, showStats: false });
     if (activeHudPreset(s.hud) === "standard") s.hud = normalizeHud({ ...s.hud, ...hudPreset("minimal") });
   }
   // The navy + gold "League" look stopped being the default: move it to the new default once
@@ -947,8 +951,13 @@ export const actions = {
     if (!u?.exeUrl) return false;
     await stageUpdate(u);
     if (!state.update?.staged) return false;
-    await bridge.restartToUpdate();
-    return true;
+    try {
+      await bridge.restartToUpdate();
+      return true;
+    } catch (e) {
+      console.warn("Update swap failed", e);
+      return false;
+    }
   },
   /** Never offer this release again (a newer one is offered as usual). */
   skipUpdate(version: string) {
@@ -1292,6 +1301,10 @@ function onLiveGame(raw: AllGameDataRaw) {
     intelPlan = null;
     timelineRec = null;
     pickTracker = NEW_TRACKER;
+    if (offerActive) {
+      offerActive = false;
+      if (currentView === "main") void bridge.setOfferActive(false);
+    }
     toastedBuild.clear();
     set({ myAugments: [], offered: [], scan: { status: "idle" }, demo: false, intel: [] });
   }
@@ -1363,7 +1376,8 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     // Background detection: update the in-game badges quietly.
     const matches = payload.ok && payload.scan ? matchAugments(payload.scan.lines, AUGMENTS) : [];
     // Pick detection from the scans alone (the card left on screen after you choose).
-    const step = stepPick(pickTracker, matches.map((m) => m.augment.name));
+    // A failed scan says nothing about the cards: don't count it as "no cards" for pick detection.
+    const step = payload.ok ? stepPick(pickTracker, matches.map((m) => m.augment.name), Date.now()) : { tracker: pickTracker, picked: undefined };
     pickTracker = step.tracker;
     // Fast scans while an offer is open (cards on screen or the pick still being decided).
     const active = pickTracker.offer.length > 0;
@@ -1586,7 +1600,8 @@ async function stageUpdate(offer: UpdateOffer) {
   if (staging || !offer.exeUrl) return;
   staging = true;
   try {
-    if (!(await bridge.updateStaged())) await bridge.stageUpdate(offer.exeUrl);
+    // Reuse a download only if it's this very version (an older leftover is replaced).
+    if ((await bridge.updateStaged()) !== offer.version) await bridge.stageUpdate(offer.exeUrl, offer.version ?? "");
     if (state.update?.exeUrl === offer.exeUrl) set({ update: { ...offer, staged: true } });
   } catch (e) {
     console.warn("Update download failed", e);

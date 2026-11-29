@@ -48,7 +48,14 @@ function signed(n: number, digits = 0): string {
  * Picture of the post-game panel exactly as shown (the whole thing, not just what's scrolled into
  * view), without the close button and the footer buttons.
  */
-async function panelPng(card: HTMLElement): Promise<Blob> {
+let capturing: Promise<Blob> | null = null;
+/** One capture at a time (a second quick click waits for the first, so styles are restored right). */
+function panelPng(card: HTMLElement): Promise<Blob> {
+  if (!capturing) capturing = capturePanel(card).finally(() => (capturing = null));
+  return capturing;
+}
+
+async function capturePanel(card: HTMLElement): Promise<Blob> {
   const body = card.querySelector<HTMLElement>(".pg-body");
   const saved = { card: card.style.cssText, body: body?.style.cssText ?? "" };
   card.style.maxHeight = "none";

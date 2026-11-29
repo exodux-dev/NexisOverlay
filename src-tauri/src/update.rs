@@ -35,26 +35,68 @@ pub fn cleanup_old() {
     }
 }
 
-/// Swap a staged update in (exe -> .old, .new -> exe). Returns true when it did.
-pub fn apply_staged() -> bool {
-    let Some((exe, new, old)) = paths() else { return false };
+fn version_file(new: &std::path::Path) -> PathBuf {
+    let mut p = new.as_os_str().to_owned();
+    p.push(".version");
+    PathBuf::from(p)
+}
+
+/// "1.10.0" > "1.9.2"? (major.minor.patch, a leading "v" is ignored)
+fn newer(candidate: &str, current: &str) -> bool {
+    let parse = |v: &str| -> Vec<u64> { v.trim_start_matches('v').split('.').map(|x| x.parse().unwrap_or(0)).collect() };
+    let (a, b) = (parse(candidate), parse(current));
+    for i in 0..3 {
+        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+/// Version of the downloaded update, when one is waiting.
+fn staged_version() -> Option<String> {
+    let (_, new, _) = paths()?;
     if !new.exists() {
-        return false;
+        return None;
+    }
+    std::fs::read_to_string(version_file(&new)).ok().map(|v| v.trim().to_string())
+}
+
+fn discard_staged() {
+    if let Some((_, new, _)) = paths() {
+        let _ = std::fs::remove_file(version_file(&new));
+        let _ = std::fs::remove_file(new);
+    }
+}
+
+/// Swap a staged update in (exe -> .old, .new -> exe), only when it is newer than `current`
+/// (a stale or older download is thrown away). Ok(true) when the swap happened.
+pub fn apply_staged(current: &str) -> Result<bool, String> {
+    let Some((exe, new, old)) = paths() else { return Ok(false) };
+    if !new.exists() {
+        return Ok(false);
+    }
+    match staged_version() {
+        Some(v) if newer(&v, current) => {}
+        _ => {
+            discard_staged();
+            return Ok(false);
+        }
     }
     let _ = std::fs::remove_file(&old);
-    if std::fs::rename(&exe, &old).is_err() {
-        return false;
-    }
-    if std::fs::rename(&new, &exe).is_err() {
+    std::fs::rename(&exe, &old).map_err(|e| format!("couldn't move the current Nexis aside: {e}"))?;
+    if let Err(e) = std::fs::rename(&new, &exe) {
         let _ = std::fs::rename(&old, &exe); // put the current one back
-        return false;
+        return Err(format!("couldn't put the new Nexis in place: {e}"));
     }
-    true
+    let _ = std::fs::remove_file(version_file(&new));
+    Ok(true)
 }
 
 /// Download the new exe from a release asset URL and stage it next to this one.
 #[tauri::command]
-pub async fn stage_update(state: State<'_, AppState>, url: String) -> Result<(), String> {
+pub async fn stage_update(state: State<'_, AppState>, url: String, version: String) -> Result<(), String> {
     if !host_ok(&url) {
         return Err("updates only come from GitHub releases".into());
     }
@@ -73,24 +115,54 @@ pub async fn stage_update(state: State<'_, AppState>, url: String) -> Result<(),
     let tmp = new.with_extension("part");
     tokio::fs::write(&tmp, &bytes).await.map_err(|e| e.to_string())?;
     tokio::fs::rename(&tmp, &new).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(version_file(&new), version.trim_start_matches('v')).await.map_err(|e| e.to_string())?;
     Ok(())
 }
 
-/// An update is downloaded and waiting for a restart.
+/// The version of the update that's downloaded and waiting for a restart, if any.
 #[tauri::command]
-pub fn update_staged() -> bool {
-    paths().is_some_and(|(_, new, _)| new.exists())
+pub fn update_staged() -> Option<String> {
+    staged_version()
 }
 
-/// Swap in the staged update and start the new version.
+/// Swap in the staged update and start the new version (it waits for this one to exit).
+/// If the swap fails, Nexis keeps running and the error is returned.
 #[tauri::command]
-pub fn restart_to_update(app: AppHandle) {
-    if apply_staged() {
-        if let Some((exe, _, _)) = paths() {
-            let _ = std::process::Command::new(exe).spawn();
+pub fn restart_to_update(app: AppHandle) -> Result<(), String> {
+    let current = app.package_info().version.to_string();
+    if !apply_staged(&current)? {
+        return Err("no newer update is ready".into());
+    }
+    let (exe, _, _) = paths().ok_or("can't find Nexis' own folder")?;
+    std::process::Command::new(exe)
+        .args(["--after-update", &std::process::id().to_string()])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
+/// Started by `restart_to_update`: wait (up to 10 s) for the previous Nexis to exit first, so
+/// its hotkeys and tray icon are gone before this one registers its own.
+pub fn wait_for_previous() {
+    let args: Vec<String> = std::env::args().collect();
+    let Some(pid) = args.iter().position(|a| a == "--after-update").and_then(|i| args.get(i + 1)).and_then(|p| p.parse::<u32>().ok()) else {
+        return;
+    };
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+        if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            let _ = WaitForSingleObject(h, 10_000);
+            let _ = CloseHandle(h);
         }
     }
-    app.exit(0);
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +176,14 @@ mod tests {
         assert!(!host_ok("http://github.com/x"));
         assert!(!host_ok("https://evil.com/x.exe"));
         assert!(!host_ok("https://github.com.evil.com/x.exe"));
+    }
+
+    #[test]
+    fn versions() {
+        assert!(newer("1.2.0", "1.1.0"));
+        assert!(newer("v1.10.0", "1.9.9"));
+        assert!(!newer("1.1.0", "1.1.0"));
+        assert!(!newer("1.0.9", "1.1.0"));
     }
 
     #[test]
