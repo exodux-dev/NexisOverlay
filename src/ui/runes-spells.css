@@ -19,42 +19,28 @@
   --rs-well: rgba(var(--ink-rgb), 0.035);
 }
 
+/* Each block looks like a regular Card: same surface, border, radius and padding. */
 .rs-block {
   position: relative;
   min-width: 0;
-  padding: calc(10px * var(--density, 1)) calc(12px * var(--density, 1));
-  border: 1px solid var(--rs-frame-lo);
-  border-top-color: var(--rs-frame);
-  border-radius: var(--radius);
-  background: var(--rs-well);
-}
-/* Gold hairline accent along the top edge. */
-.rs-block::before {
-  content: "";
-  position: absolute;
-  inset: -1px 18% auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--rs-frame-hi), transparent);
-  opacity: 0.7;
-  pointer-events: none;
+  padding: calc(14px * var(--d, 1)) calc(16px * var(--d, 1)) calc(16px * var(--d, 1));
+  border: 1px solid var(--fr-line, var(--border));
+  border-radius: var(--fr-r, var(--r-card));
+  background: var(--fr-surface, var(--panel));
+  box-shadow: var(--fr-shadow, none);
 }
 
+/* Header row matches .card-head; the title is a .card-title (sentence case + icon). */
 .rs-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: calc(8px * var(--density, 1));
+  gap: 10px;
+  min-height: 26px;
+  margin-bottom: calc(12px * var(--d, 1));
 }
 .rs-title {
-  margin: 0;
-  font-family: var(--font-display, var(--font));
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--rs-title);
-  white-space: nowrap;
+  flex: none;
 }
 
 .rs-rates {
@@ -136,7 +122,7 @@
   position: relative;
   margin: 0 -6px;
   padding: 5px 6px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--fr-r-sm, var(--r-sm, 8px));
   border: 1px solid transparent;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
@@ -204,7 +190,7 @@
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid transparent;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--fr-r-sm, var(--r-sm, 8px));
   transition: background 0.15s, border-color 0.15s;
 }
 .rs-page-row.rs-pickable {
@@ -259,16 +245,11 @@
   font-size: 13px;
   font-weight: 650;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .rs-page-trees {
   font-size: 11.5px;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .rs-page-row .rs-rates {
   flex: none;
@@ -334,13 +315,13 @@
   min-width: 0;
   border-radius: var(--r-sm, 8px);
 }
+/* Rune names wrap onto a second line rather than being cut off. */
 .rs-line-name {
   min-width: 0;
   font-size: 12.5px;
+  line-height: 1.25;
   color: var(--text-2, var(--text));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .rs-line-key .rs-line-name {
   font-size: 13.5px;
@@ -377,10 +358,8 @@
   gap: 7px;
   min-width: 0;
   font-size: 11.5px;
+  line-height: 1.25;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .rs-shard .gicon {
   flex: none;
@@ -421,24 +400,47 @@
   column-gap: 14px;
 }
 
+/* Room for three tree columns (primary | secondary | shards) in the block itself. */
+@container (min-width: 520px) {
+  .rs-sheet {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rs-sheet .rs-col-shards {
+    grid-column: auto;
+  }
+  .rs-sheet .rs-col-shards .rs-shards {
+    flex-direction: column;
+  }
+}
+
 /* ---------- Build tab: runes and spells across the full width */
 .rs-wide {
   container: rs-wide / inline-size;
   min-width: 0;
 }
-@container rs-wide (min-width: 720px) {
+/* Below 1150px the spells sit under the runes (pairs side by side), so the rune sheet keeps
+   its width and the spells block has no empty space below the last pair. */
+.rs-wide .rs-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container rs-wide (min-width: 1150px) {
   .rs-wide .rs-card {
     grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
     align-items: stretch;
   }
 }
-@container rs-wide (min-width: 1150px) {
-  /* Pages on the left, the selected page (primary | secondary | shards) beside them. */
+
+/* Runes block wide enough: pages on the left, the selected page (primary | secondary | shards)
+   beside them. */
+@container (min-width: 800px) {
   .rs-wide .rs-body {
     display: grid;
     grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1.6fr);
     gap: 16px;
     align-items: start;
+  }
+  .rs-wide .rs-pages {
+    margin-bottom: 0;
   }
   .rs-wide .rs-single {
     margin: 0;
@@ -457,34 +459,29 @@
     flex-direction: column;
   }
 }
-/* Medium: pages above the sheet, still three tree columns. */
-@container rs-wide (min-width: 600px) and (max-width: 1149.98px) {
-  .rs-wide .rs-sheet {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .rs-wide .rs-sheet .rs-col-shards {
-    grid-column: auto;
-  }
-  .rs-wide .rs-sheet .rs-col-shards .rs-shards {
-    flex-direction: column;
-  }
-}
 
 /* ---------- Build tab: summoner spells, easy to read at a glance */
 .rs-wide .rs-block:has(.rs-spells) {
   display: flex;
   flex-direction: column;
 }
+/* Pairs wrap side by side when the block is wide (a lone last pair stretches, no hole);
+   one per line in the narrow spells column. */
 .rs-wide .rs-spells {
-  flex: 1;
-  justify-content: flex-start;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 8px;
+}
+.rs-wide .rs-spells > .rs-spell-row {
+  flex: 1 1 260px;
 }
 .rs-wide .rs-spell-row,
 .rs-wide .rs-spell-row + .rs-spell-row {
+  margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--fr-r-sm, 10px);
 }
 .rs-wide .rs-spell-row.is-on {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
@@ -500,9 +497,8 @@
   font-size: 12.5px;
   font-weight: 650;
   color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 /* Spell rows: names and pick rate stacked beside the icons, win rate on the right, so names
    never get cut off in the narrow column. */

@@ -6,53 +6,74 @@
   display: flex;
   flex-direction: column;
   gap: calc(12px * var(--d));
-  padding: calc(12px * var(--d)) 16px calc(14px * var(--d));
-  border-radius: var(--r-card);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--frame-bright, var(--accent)) 6%, transparent), transparent 55%), var(--box-bg, rgba(var(--panel-rgb), 0.38));
-  border: 1px solid var(--frame-subtle, var(--border));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--frame-bright, var(--accent)) 22%, transparent);
+  padding: calc(14px * var(--d)) calc(16px * var(--d)) calc(16px * var(--d));
+  /* Same surface as every other card on the tab. */
+  border-radius: var(--fr-r, var(--r-card));
+  background: var(--fr-surface, var(--panel));
+  border: 1px solid var(--fr-line, var(--border));
+  box-shadow: var(--fr-shadow, none);
 }
+/* Header matches .card-head; the title is a standard .card-title. */
 .csh-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.csh-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-display, inherit);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--title, var(--text));
-}
-.csh-title svg {
-  color: var(--frame-bright, var(--accent));
+  min-height: 26px;
 }
 .csh-meta {
   font-size: 11.5px;
   color: var(--muted);
 }
+/* Up to ~1100px: "Your pick" on top (champion beside the recommendation), the list below at
+   full width. Wider: a narrow "Your pick" column and the list in two columns, so neither
+   side runs much longer than the other. */
 .csh-body {
   display: grid;
-  grid-template-columns: minmax(230px, 0.8fr) 1.6fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(16px * var(--d));
   align-items: start;
 }
-@container (max-width: 640px) {
+.csh-mine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 20px;
+  row-gap: 10px;
+  align-items: center;
+}
+.csh-mine > :not(.csh-me) {
+  grid-column: 2;
+}
+.csh-mine > .eyebrow {
+  grid-column: 1 / -1;
+}
+@container (max-width: 560px) {
+  .csh-mine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .csh-mine > :not(.csh-me) {
+    grid-column: 1;
+  }
+}
+@container (min-width: 1100px) {
   .csh-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+  }
+  .csh-mine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .csh-mine > :not(.csh-me) {
+    grid-column: 1;
+  }
+  .csh-body .csh-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
   }
 }
 
 /* ---------- your pick */
 .csh-mine {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   min-width: 0;
 }
 .csh-mine .eyebrow,
@@ -158,6 +179,7 @@
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--text-2);
+  text-wrap: pretty;
 }
 .csh-rec b {
   color: var(--text);

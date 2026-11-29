@@ -40,13 +40,13 @@ test("mode switch changes the stats provider", async ({ start }) => {
   const page = await start();
   await act(page, "setExploreChampion", "Ahri");
   await act(page, "setTab", "build");
-  // "Data: <provider>" pill on the Build order card.
-  const source = page.locator(".order-card .card-head");
+  // "Using <provider>" chip in the data source bar above the build.
+  const source = page.locator(".view-build .data-source-bar");
   for (const [mode, label] of [
-    ["mayhem", "Data: HexMayhem"],
-    ["aram", "Data: OP.GG"],
-    ["sr", "Data: OP.GG"],
-    ["arena", "Data: OP.GG"],
+    ["mayhem", "Using HexMayhem"],
+    ["aram", "Using OP.GG"],
+    ["sr", "Using OP.GG"],
+    ["arena", "Using OP.GG"],
   ] as const) {
     await modeSelect(page).selectOption(mode);
     await expect(source).toContainText(label);

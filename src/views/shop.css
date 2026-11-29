@@ -373,6 +373,7 @@
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--text-2);
+  text-wrap: pretty;
 }
 .shop-tips svg {
   flex: none;

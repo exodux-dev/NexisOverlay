@@ -5,6 +5,7 @@ import { RuneTooltip, SHARDS, ShardTooltip, SummonerTooltip, shardIcon } from ".
 import { pct } from "./format";
 import { OptionsHelp } from "./OptionsHelp";
 import { Tip } from "./Tip";
+import { Icon } from "./icons";
 import "./runes-spells.css";
 
 export const gamesText = (n: number) =>
@@ -80,7 +81,8 @@ export function RunesSpells({
       {page && (
         <div className="rs-block">
           <div className="rs-head">
-            <h3 className="rs-title">
+            <h3 className="card-title rs-title">
+              <Icon name="spark" size={15} />
               Runes
               {pages.length > 1 && <OptionsHelp top4={stats?.mode === "arena"} note="Rune pages are listed most played first; the first page is the default." />}
             </h3>
@@ -190,7 +192,8 @@ export function RunesSpells({
       {pairs.length > 0 && (
         <div className="rs-block">
           <div className="rs-head">
-            <h3 className="rs-title">
+            <h3 className="card-title rs-title">
+              <Icon name="power" size={15} />
               Summoner spells
               {pairs.length > 1 && <OptionsHelp top4={stats?.mode === "arena"} note="Spell pairs are listed most played first; the first pair is the default." />}
             </h3>
