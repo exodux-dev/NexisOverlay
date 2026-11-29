@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Children, Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t as tx } from "../i18n";
 import { yourBestPicks } from "../engine/yourPicks";
 import { historyForMode } from "../engine/mode";
@@ -22,7 +22,7 @@ import type { BuildChoice } from "../engine/options";
 import { ChampSelectHelper } from "./ChampSelectHelper";
 import { MatchupsCard } from "./Matchups";
 import { ShopCard } from "./ShopCard";
-import { Card, Empty, LEVEL_LABEL, LEVEL_TONE, Meter, Pill, Segmented, SkeletonCard } from "../ui/controls";
+import { Card, Empty, LEVEL_LABEL, LEVEL_TONE, Meter, Segmented, SkeletonCard } from "../ui/controls";
 import { ARCHETYPE_LABEL, gold } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
 import { AbilityTip } from "../ui/GameTips";
@@ -32,10 +32,11 @@ import { Tip } from "../ui/Tip";
 import { ArenaPlacement } from "../ui/arenaText";
 
 const KIND_LABEL: Record<ItemRec["kind"], string> = { core: "Core", situational: "Situational", flex: "Flex", boots: "Boots" };
-const SOURCE_PILL: Record<BuildPlan["source"], { label: string; tone: "teal" | "gold" | "muted"; title: string }> = {
-  stats: { label: "Global stats", tone: "teal", title: "Aggregated from the stats dataset (Riot API)" },
-  personal: { label: "Your games", tone: "gold", title: "Tuned to your recorded games" },
-  template: { label: "Baseline", tone: "muted", title: "Curated baseline build — add a stats source in Settings for win rates" },
+/** Hover text for the build's source line (the "Using …" chip above names the source). */
+const SOURCE_TITLE: Record<BuildPlan["source"], string> = {
+  stats: "Aggregated from the stats dataset (Riot API)",
+  personal: "Tuned to your recorded games",
+  template: "Curated baseline build — add a stats source in Settings for win rates",
 };
 
 // ------------------------------------------------------------------ build order
@@ -51,12 +52,14 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
   const d = useDerived();
   const provider = d.statsProvider;
   const arena = d.gameMode === "arena";
-  const src =
+  const srcTitle =
     plan.source === "stats" && provider === "hexmayhem"
-      ? { label: "HexMayhem", tone: "teal" as const, title: "Public ARAM: Mayhem stats from hexmayhem.com" }
+      ? "Public ARAM: Mayhem stats from hexmayhem.com"
       : plan.source === "stats" && provider === "opgg"
-        ? { label: "OP.GG", tone: "teal" as const, title: arena ? "Public Arena stats from op.gg — rates are top-4 finishes" : "Public champion stats from op.gg" }
-        : SOURCE_PILL[plan.source];
+        ? arena
+          ? "Public Arena stats from op.gg — rates are top-4 finishes"
+          : "Public champion stats from op.gg"
+        : SOURCE_TITLE[plan.source];
   return (
     <Card
       title="Build order"
@@ -66,13 +69,12 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
         <>
           <ShareBuildButtons d={d} />
           <ImportToLeagueButton />
-          <Pill tone={src.tone} title={src.title} dot>
-            Data: {src.label}
-          </Pill>
         </>
       }
     >
-      <div className="order-source">{plan.sourceLabel}</div>
+      <div className="order-source" title={srcTitle}>
+        {plan.sourceLabel}
+      </div>
       {arena && <ArenaPlacement stats={d.championStats} className="order-arena small" showTop4={false} />}
       <ol className="order">
         {plan.order.map((rec, i) => {
@@ -141,8 +143,13 @@ function Situational({ plan }: { plan: BuildPlan }) {
                   <div className="sit-top">
                     <span className="sit-name">{rec.item.name}</span>
                     {rec.counter && <span className="counter-chip">{COUNTER_LABEL[rec.counter]}</span>}
-                    {rec.winRate && <WinRate wr={rec.winRate} />}
                   </div>
+                  {/* Stats on their own line so every row has the same shape, whatever the tag length. */}
+                  {rec.winRate && (
+                    <div className="sit-wr">
+                      <WinRate wr={rec.winRate} />
+                    </div>
+                  )}
                   {rec.reasons.map((r, i) => (
                     <div key={i} className="sit-reason">
                       {r}
@@ -315,11 +322,12 @@ function TeamIcons({ players, me }: { players: PlayerState[]; me?: PlayerState }
 function MatchupBar({ d }: { d: Derived }) {
   const game = d.game!;
   return (
-    <div className="context-bar">
-      <TeamIcons players={game.allies} me={game.me} />
-      <span className="vs">VS</span>
-      <TeamIcons players={game.enemies} />
-      <div className="tb-spacer" />
+    <div className="context-bar matchup-bar">
+      <div className="matchup-teams">
+        <TeamIcons players={game.allies} me={game.me} />
+        <span className="vs">VS</span>
+        <TeamIcons players={game.enemies} />
+      </div>
       {d.mode === "demo" && <span className="demo-flag-pill">{tx("Demo game \u00b7 turn off at the bottom left")}</span>}
     </div>
   );
@@ -544,6 +552,67 @@ function SkillStrip({ d }: { d: Derived }) {
 
 // ------------------------------------------------------------------ view
 
+/**
+ * Cards in two columns without holes: each card goes to the currently shorter column (in order),
+ * so neither column ends far above the other. Placement is written straight onto a 1px-row grid
+ * (no re-render, cards never remount) and redone whenever a card or the container resizes.
+ */
+function BalancedColumns({ children, minCol = 320 }: { children: ReactNode; minCol?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const layout = () => {
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+      const cols = el.clientWidth >= minCol * 2 + gap ? 2 : 1;
+      el.dataset.cols = String(cols);
+      const tops = Array<number>(cols).fill(0);
+      for (const it of Array.from(el.children) as HTMLElement[]) {
+        const h = Math.ceil(it.getBoundingClientRect().height);
+        if (!h) continue;
+        const c = tops.indexOf(Math.min(...tops));
+        const col = String(c + 1);
+        const row = `${tops[c] + 1} / span ${h}`;
+        // Only touch styles that change, so a layout pass doesn't trigger another one.
+        if (it.style.gridColumn !== col) it.style.gridColumn = col;
+        if (it.style.gridRow !== row) it.style.gridRow = row;
+        tops[c] += h + gap;
+      }
+    };
+    // Re-layout on the next frame (not inside the observer callback: no ResizeObserver loop).
+    let frame = 0;
+    const schedule = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          layout();
+        });
+    };
+    const ro = new ResizeObserver(schedule);
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(el);
+      for (const it of Array.from(el.children)) ro.observe(it);
+      layout();
+    };
+    const mo = new MutationObserver(watch);
+    mo.observe(el, { childList: true });
+    watch();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [minCol]);
+  return (
+    <div ref={ref} className="build-bottom build-flow">
+      {Children.map(children, (child) => (
+        <div className="flow-item">{child}</div>
+      ))}
+    </div>
+  );
+}
+
 function ChampSelectHelperBox({ d }: { d: Derived }) {
   const cs = useApp((s) => s.champSelect);
   const rows = useApp((s) => s.tierLists[d.gameMode]?.rows);
@@ -658,18 +727,14 @@ export function BuildView({ d }: { d: Derived }) {
               <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} />
             </div>
           )}
-          <div className="build-bottom">
-            <div className="stack">
-              <Situational plan={plan} />
-              <MatchupsCard d={d} />
-              <DuoCard d={d} />
-            </div>
-            <div className="stack">
-              <Boots plan={plan} d={d} />
-              <Starter plan={plan} startGold={d.gameMode === "sr" ? 500 : startGold} d={d} />
-              <Swaps plan={plan} />
-            </div>
-          </div>
+          <BalancedColumns>
+            <Situational plan={plan} />
+            <MatchupsCard d={d} />
+            <DuoCard d={d} />
+            <Boots plan={plan} d={d} />
+            <Starter plan={plan} startGold={d.gameMode === "sr" ? 500 : startGold} d={d} />
+            <Swaps plan={plan} />
+          </BalancedColumns>
         </>
       )}
     </div>

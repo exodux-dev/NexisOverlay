@@ -136,10 +136,10 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
   return (
     <section className={`csh ${isSr ? "csh-sr" : "csh-aram"}`} aria-label="Pick helper">
       <header className="csh-head">
-        <span className="csh-title">
-          <Icon name="spark" size={15} />
+        <h3 className="card-title csh-title">
+          <Icon name="user" size={15} />
           Pick helper
-        </span>
+        </h3>
         <span className="csh-meta">
           {TIER_MODE_LABEL[mode]}
           {posLabel ? ` · ${posLabel}` : ""} · {src.name}

@@ -205,14 +205,16 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 2px;
   font-size: 12.5px;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.25;
 }
+/* Item names wrap (badge follows) instead of being cut off in narrow columns. */
 .bo-name-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .bo-badge {
   flex: none;
@@ -312,4 +314,96 @@
 .bo-help-note {
   color: var(--muted);
   font-size: 11px;
+}
+
+/* ==================================================================
+   Build tab layout (Build.tsx)
+   ================================================================== */
+
+/* Cards below the runes (BalancedColumns in Build.tsx): a 1px-row grid; the script puts each
+   card in the shorter column and sets its row span to its height, so columns stay even. */
+.build-bottom.build-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1px;
+  row-gap: 0;
+  column-gap: calc(14px * var(--d));
+  align-items: start;
+}
+.build-bottom.build-flow[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.flow-item {
+  min-width: 0;
+}
+.flow-item:empty {
+  display: none;
+}
+
+/* Situational counters: stats always on their own line, so rows keep the same shape. */
+.sit-wr {
+  margin: 0 0 3px;
+  font-size: 12px;
+}
+
+/* Live / demo: the champion strip sits centered in its bar; the demo note stays at the end. */
+.context-bar.matchup-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 10px;
+}
+.matchup-teams {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: calc(16px * var(--d));
+  flex: 1 1 auto;
+}
+.matchup-bar .demo-flag-pill {
+  flex: none;
+}
+
+/* Explore: search + "All champions" left, enemy team on the right; stacked when narrow. */
+.view-build .explore.explore-v2 {
+  align-items: stretch;
+}
+.view-build .explore-v2 .explore-pick {
+  justify-content: flex-start;
+  max-width: 640px;
+}
+.view-build .explore-v2 .explore-pick > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.view-build .explore-v2 .explore-enemies {
+  align-items: flex-start;
+}
+@container (min-width: 1000px) {
+  .view-build .explore.explore-v2 {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .view-build .explore-v2 .explore-pick {
+    flex: 1 1 520px;
+  }
+  .view-build .explore-v2 .explore-enemies {
+    flex: none;
+    align-items: flex-end;
+  }
+}
+
+/* Build order header: Share / Paste code / Import to League as one button group. */
+.order-card .card-extra .btn {
+  height: 30px;
+}
+
+/* No lonely last word in short descriptions. */
+.style-blurb,
+.order-foot,
+.sit-reason {
+  text-wrap: pretty;
 }

@@ -32,10 +32,10 @@ export function ShareBuildButtons({ d }: { d: Derived }) {
 
   return (
     <>
-      <button type="button" className="btn btn-sm btn-ghost" onClick={() => void share()} title="Copy a code with this build's picks to share">
+      <button type="button" className="btn btn-sm" onClick={() => void share()} title="Copy a code with this build's picks to share">
         Share
       </button>
-      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPasting((v) => !v)} aria-expanded={pasting} title="Import a build code from a friend">
+      <button type="button" className="btn btn-sm" onClick={() => setPasting((v) => !v)} aria-expanded={pasting} title="Import a build code from a friend">
         Paste code
       </button>
       {pasting && (
