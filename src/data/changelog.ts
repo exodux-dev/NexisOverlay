@@ -8,6 +8,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-29.3",
+    title: "Your past games, better runes",
+    items: [
+      "History → Manage history → Import past games: your recent games from the League client's match history. Show or hide them with the Imported games switch.",
+      "History: filter by champion, and export / backup / import / clear in one menu. Clearing asks you to confirm first.",
+      "Build tab: rune pages, the chosen page (both trees and stat shards) and summoner spells side by side across the full width.",
+      "Top bar: the game mode is big and color-coded so you always know which mode you're on; playstyle is a dropdown.",
+      "Update shows only when a newer release is out, and opens the latest release page.",
+      "Fixed: History tables scrolled sideways in some window sizes, and CS/min hid behind the item icons.",
+    ],
+  },
+  {
     id: "2026-11-29.2",
     title: "Steadier in game",
     items: [
