@@ -48,8 +48,12 @@ export default function Layer() {
     <div className="nl-root" aria-hidden="true" key={lang}>
       <CaptureMask />
       <AugmentBadges />
-      <PickReminder />
-      <PickedNotice />
+      {/* One row at the top center: never stacks down into the badges (720p is tight). */}
+      <div className="nl-top-notices">
+        <PickReminder />
+        <PickedNotice />
+        <RerollNotice />
+      </div>
       <LevelUpArrow />
       <CalibrationPreview />
       <MiniHud />
@@ -133,19 +137,8 @@ function AugmentBadges() {
 
   if (!shown) return null;
   const anchor = badgeAnchor(region, badgeOffset, placement);
-  // Static evaluation of the offer on screen: Mayhem lets you reroll augment offers.
-  const advice = rerollAdvice(shown.cards.map((c) => c.score).filter((x): x is AugmentScore => !!x));
   return (
     <div key={shown.key} className={`nl-badges ${visible ? "nl-in" : "nl-out"}`}>
-      {advice?.reroll && (
-        <TopNotice order={1}>
-          <div className="nl-reroll">
-            <RerollIcon />
-            {t("Consider a reroll")}
-            <small>{advice.reason.replace(/ — consider rerolling\.$| — a reroll will likely do better\.$/, "")}</small>
-          </div>
-        </TopNotice>
-      )}
       {shown.cards.map(({ card, score }, i) => (
         <Badge
           key={card.augment.name}
@@ -161,12 +154,43 @@ function AugmentBadges() {
 
 // ------------------------------------------------------------------ top notices
 
-/** Reroll hint + pick reminder: stacked at the top center, away from the cards and their buttons. */
-function TopNotice({ children, order = 0 }: { children: ReactNode; order?: number }) {
+/** Reroll hint + pick reminder: side by side at the top center, away from the cards and their buttons. */
+function TopNotice({ children }: { children: ReactNode }) {
+  return <div className="nl-top-notice">{children}</div>;
+}
+
+/** "Consider a reroll" while a weak offer is on screen (static evaluation: Mayhem lets you reroll). */
+function RerollNotice() {
+  const cards = useApp((s) => s.cards);
+  const { offeredRanked } = useDerived();
+  const advice = useMemo(() => {
+    if (!cards.length) return null;
+    const byName = new Map(offeredRanked.map((r) => [r.augment.name, r]));
+    return rerollAdvice(cards.map((c) => byName.get(c.augment.name)).filter((x): x is AugmentScore => !!x));
+  }, [cards, offeredRanked]);
+  // Keep the last hint on screen while it fades out with the badges.
+  const [shown, setShown] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
+  const reason = advice?.reroll ? advice.reason : null;
+  useEffect(() => {
+    if (reason) {
+      setShown(reason);
+      setVisible(true);
+      return;
+    }
+    setVisible(false);
+    const id = window.setTimeout(() => setShown(null), FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [reason]);
+  if (!shown) return null;
   return (
-    <div className="nl-top-notice" style={{ top: `calc(0.6vh + ${order * 2.4}em)` }}>
-      {children}
-    </div>
+    <TopNotice>
+      <div className={`nl-reroll ${visible ? "nl-in" : "nl-out"}`}>
+        <RerollIcon />
+        {t("Consider a reroll")}
+        <small>{shown.replace(/ — consider rerolling\.$| — a reroll will likely do better\.$/, "")}</small>
+      </div>
+    </TopNotice>
   );
 }
 
@@ -326,14 +350,14 @@ function Badge({ name, score, best, style }: { name: string; score?: AugmentScor
     <>
       {(score.winRate.rate * 100).toFixed(1)}% {score.winRate.metric === "top4" ? "Top 4" : "WR"}{" "}
       <small>
-        {score.winRate.pickRate !== undefined && <>· {(score.winRate.pickRate * 100).toFixed(1)}% pick </>}·{" "}
-        {fmtGames(score.winRate.games)} {score.winRate.source === "personal" ? "of your games" : "games"}
+        {score.winRate.pickRate !== undefined && <>· {(score.winRate.pickRate * 100).toFixed(1)}% {t("pick")} </>}·{" "}
+        {fmtGames(score.winRate.games)} {t(score.winRate.source === "personal" ? "of your games" : "games")}
       </small>
     </>
   ) : score ? (
-    `Score ${Math.round(score.score * 100)}`
+    `${t("Score")} ${Math.round(score.score * 100)}`
   ) : (
-    "Not rated"
+    t("Not rated")
   );
   const reason = score?.reasons[0];
   return (

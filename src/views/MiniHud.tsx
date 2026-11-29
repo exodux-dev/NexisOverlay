@@ -1029,7 +1029,7 @@ function Head({ model }: { model: HudModel }) {
       )}
       <span className="nl-brand">NEXIS</span>
       {model.phaseLabel && showTips && (
-        <span className="nl-phase">{model.phaseLabel}</span>
+        <span className="nl-phase">{t(model.phaseLabel)}</span>
       )}
       {model.gold !== undefined && (
         <span className="nl-head-gold">
@@ -1053,14 +1053,14 @@ function Pill({ model }: { model: HudModel }) {
         ? { src: next.item.icon, name: next.item.name }
         : undefined;
   const text = buy
-    ? "Buy"
+    ? t("Buy")
     : save
       ? `−${fmtGold(save.need)}`
       : next
         ? next.affordable
-          ? "Buy"
+          ? t("Buy")
           : next.goldUnknown
-            ? "Next"
+            ? t("Next")
             : `−${fmtGold(next.missingGold)}`
         : "Nexis";
   const ok = buy ? buy.affordable !== false : !!next?.affordable && !save;
@@ -1142,7 +1142,7 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
                   <span className="nl-buy-name">{save.name}</span>
                 </span>
                 <span className="nl-cost" title={slim ? `${save.need.toLocaleString("en-US")} gold to go` : undefined}>
-                  {slim ? `−${save.need.toLocaleString("en-US")}` : `${save.need.toLocaleString("en-US")} more`}
+                  {slim ? `−${save.need.toLocaleString("en-US")}` : `${save.need.toLocaleString("en-US")} ${t("more")}`}
                 </span>
               </div>
               {progress !== undefined && (
@@ -1184,10 +1184,10 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
         <div className="nl-next-name">{next.item.name}</div>
         <div className={`nl-gold ${next.affordable ? "nl-ok" : ""}`}>
           {next.affordable
-            ? `${next.item.cost.toLocaleString("en-US")}g · you can afford it`
+            ? `${next.item.cost.toLocaleString("en-US")}g · ${t("you can afford it")}`
             : next.goldUnknown
-              ? "Next shop round"
-              : `${next.missingGold.toLocaleString("en-US")}g missing${next.component ? ` · ${next.component.name} first` : ""}`}
+              ? t("Next shop round")
+              : `${next.missingGold.toLocaleString("en-US")}g ${t("missing")}${next.component ? ` · ${next.component.name} ${t("first")}` : ""}`}
         </div>
       </div>
     </div>
@@ -1376,8 +1376,8 @@ function ThreatWidget({ m, c }: { m: HudModel; c: boolean }) {
               title={`${t.label} — consider ${THREAT_ANSWER[t.key]}`}
             >
               <i />
-              {SHORT_THREAT[t.key]}
-              {!c && <small>{THREAT_ANSWER[t.key]}</small>}
+              {tx(SHORT_THREAT[t.key])}
+              {!c && <small>{tx(THREAT_ANSWER[t.key])}</small>}
             </span>
           ))}
         </div>
