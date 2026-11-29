@@ -2,7 +2,7 @@
 // what each enemy is building toward. Scoreboard information only (see engine/power.ts).
 
 import { t as tx } from "../i18n";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { CATEGORY_LABEL, LANE_LABEL, shortGold, signedGold, teamDiffText, type EnemyBuild, type LaneMatchup, type PlayerPower, type TeamPower } from "../engine/power";
 import type { BuildCategory } from "../engine/power";
 import { Card } from "../ui/controls";
@@ -174,7 +174,7 @@ function BuildRow({ b }: { b: EnemyBuild }) {
   );
 }
 
-export function TeamPowerCard({ power }: { power: TeamPower }) {
+export const TeamPowerCard = memo(function TeamPowerCard({ power }: { power: TeamPower }) {
   const { ally, enemy, diff } = power;
   const t = tone(diff.itemGold, EVEN_GOLD);
   const maxLane = Math.max(1000, ...power.lanes.map((l) => Math.abs(l.itemGold)));
@@ -244,4 +244,4 @@ export function TeamPowerCard({ power }: { power: TeamPower }) {
       </div>
     </Card>
   );
-}
+});

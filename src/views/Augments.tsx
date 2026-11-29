@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { t as tx } from "../i18n";
 import { augmentTargets, RARITY_ORDER } from "../engine/augmentPlan";
 import { DataSourceBar } from "../ui/DataSourceBar";
@@ -168,7 +168,7 @@ function RerollBanner({ offered }: { offered: AugmentScore[] }) {
 const RARITY_NAME = { prismatic: "Prismatic", gold: "Gold", silver: "Silver" } as const;
 
 /** "Look for next": the best augments still to take, per rarity (offers come one rarity at a time). */
-function LookForNext({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
+const LookForNext = memo(function LookForNext({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
   const targets = useMemo(() => augmentTargets(ranked, ctx), [ranked, ctx]);
   if (!RARITY_ORDER.some((r) => targets[r].length)) return null;
   return (
@@ -204,7 +204,7 @@ function LookForNext({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
       </div>
     </Card>
   );
-}
+});
 
 function CombosCard({ ctx, championName }: { ctx: SynCtx; championName: string }) {
   const items = useApp((s) => s.data?.items);
@@ -325,7 +325,7 @@ type RarityFilter = "all" | AugmentRarity;
 const TIER_COLLAPSE_AT = 30;
 const TIER_PREVIEW = 18;
 
-function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
+const TierList = memo(function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
   const offered = useApp((s) => s.offered);
   const mine = useApp((s) => s.myAugments);
   const [rarity, setRarity] = useState<RarityFilter>("all");
@@ -444,7 +444,7 @@ function TierList({ ranked, ctx }: { ranked: AugmentScore[]; ctx: SynCtx }) {
       )}
     </Card>
   );
-}
+});
 
 const MODE_LABEL: Record<Derived["mode"], string> = {
   live: "Auto-detected · in game",

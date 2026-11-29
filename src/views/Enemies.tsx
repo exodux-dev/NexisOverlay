@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { t as tx } from "../i18n";
 import { gamePlan } from "../engine/gamePlan";
 import { RolesCard } from "../ui/RoleEditor";
@@ -63,7 +63,7 @@ function DamageSplit({ d }: { d: Derived }) {
   );
 }
 
-function MeterTile({ m, data }: { m: ThreatMeter; data: StaticData }) {
+const MeterTile = memo(function MeterTile({ m, data }: { m: ThreatMeter; data: StaticData }) {
   const lvl = threatLevel(m.value);
   const champs = sourceChampions(data, m.sources);
   return (
@@ -99,9 +99,9 @@ function MeterTile({ m, data }: { m: ThreatMeter; data: StaticData }) {
       </div>
     </div>
   );
-}
+});
 
-function EnemyCard({ p, data }: { p: PlayerState; data: StaticData }) {
+const EnemyCard = memo(function EnemyCard({ p, data }: { p: PlayerState; data: StaticData }) {
   const c = p.champion;
   return (
     <article className="enemy">
@@ -129,7 +129,7 @@ function EnemyCard({ p, data }: { p: PlayerState; data: StaticData }) {
       </div>
     </article>
   );
-}
+});
 
 // ------------------------------------------------------------------ intel (scoreboard only)
 

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type ComponentType } from "react";
+import { Suspense, lazy, memo, useEffect, useState, type ComponentType } from "react";
 import { useDiscordStatus } from "./app/discordStatus";
 import { setLanguage } from "./i18n";
 import { actions, getState, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
@@ -32,8 +32,9 @@ const Guide = guideLoader ? lazy(guideLoader) : null;
 const loadHistory = () => import("./views/History");
 const loadSettings = () => import("./views/Settings");
 const loadPostGame = () => import("./views/PostGame");
-const HistoryView = lazy(() => loadHistory().then((m) => ({ default: m.HistoryView })));
-const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
+// memo: they take no props, so a live-game snapshot re-rendering App doesn't re-render them.
+const HistoryView = memo(lazy(() => loadHistory().then((m) => ({ default: m.HistoryView }))));
+const SettingsView = memo(lazy(() => loadSettings().then((m) => ({ default: m.SettingsView }))));
 const PostGameSummary = lazy(() => loadPostGame().then((m) => ({ default: m.PostGameSummary })));
 
 /** Warm the lazy chunks after startup so opening a tab never waits on a fetch. */
