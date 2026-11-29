@@ -8,6 +8,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-29.4",
+    title: "Nexis in your language",
+    items: [
+      "Español and Português (BR) everywhere: every screen, the in-game HUD, and the tips and reasons Nexis writes for you.",
+      "Faster: the in-game HUD loads about a third less code, and cards no longer redraw on every game update.",
+      "Keyboard: menus work with the arrow keys, dialogs keep focus inside, and Esc closes only what's open.",
+      "Import past games fetches all of them, skips remakes and keeps what it got if the League client closes.",
+      "In-game HUD: long item names wrap, the stats table lines up, and augment notices no longer cover the badges.",
+      "Light theme: rune tree names and tier counts are easier to read.",
+    ],
+  },
+  {
     id: "2026-11-29.3",
     title: "Your past games, better runes",
     items: [
