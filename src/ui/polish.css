@@ -1287,3 +1287,8 @@
 .topbar:has(.update-panel) {
   z-index: 50;
 }
+/* Settings tabs wrap onto a second line in a narrow window instead of scrolling sideways. */
+.nx-main .settings-tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}

@@ -504,3 +504,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Spell rows: names and pick rate stacked beside the icons, win rate on the right, so names
+   never get cut off in the narrow column. */
+.rs-wide .rs-spell-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icons name wr" "icons pr pr";
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: center;
+}
+.rs-wide .rs-spell-row .rs-spell-icons {
+  grid-area: icons;
+}
+.rs-wide .rs-spell-row .rs-spell-names {
+  grid-area: name;
+}
+.rs-wide .rs-spell-row .rs-rates {
+  display: contents;
+}
+.rs-wide .rs-spell-row .rs-wr {
+  grid-area: wr;
+  justify-self: end;
+}
+.rs-wide .rs-spell-row .rs-pr {
+  grid-area: pr;
+  align-self: start;
+}
