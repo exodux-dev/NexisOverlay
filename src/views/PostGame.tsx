@@ -94,10 +94,10 @@ async function shareRecap(card: HTMLElement | null, record: MatchRecord, data: S
       return;
     }
     const name = `nexis-${record.champion.toLowerCase()}-${record.date.slice(0, 10)}-${record.date.slice(11, 16).replace(":", "")}.png`;
-    const saved = await bridge.saveImage(name, png).catch(() => undefined);
+    const saved = await bridge.saveExport(name, png).catch(() => undefined);
     if (saved) {
       toast("Image saved", "good", { id: "recap", detail: saved });
-      void bridge.revealImage(saved).catch(() => {});
+      void bridge.revealExport(saved).catch(() => {});
       return;
     }
     const url = URL.createObjectURL(png);

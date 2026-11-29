@@ -1,5 +1,6 @@
 // Match history: your personal profile (u.gg / op.gg style) built from games Nexis recorded on this PC.
 
+import * as bridge from "../bridge";
 import { avgCsPerMin, csAt10, gameCsPerMin } from "../engine/farm";
 import { t as tx } from "../i18n";
 import { championMatchScore } from "../engine/championSearch";
@@ -52,13 +53,27 @@ function modeLabel(gameMode: string): string {
   return m ? MODE_LABEL[m] : gameMode ? gameMode.charAt(0) + gameMode.slice(1).toLowerCase() : "Unknown mode";
 }
 
-/** Save text as a file in Downloads; falls back to the clipboard when downloads are blocked. */
+/**
+ * Save text as a file: in the desktop app into data\\exports in Nexis' own folder (and show it in
+ * Explorer); in a browser as a download. Falls back to the clipboard when neither works.
+ */
 function downloadText(text: string, file: string, mime: string, what: string) {
   const copy = () =>
     navigator.clipboard.writeText(text).then(
-      () => toast(`${what} copied to clipboard`, "good", { detail: `Downloads are unavailable here: paste it into a ${file.split(".").pop()} file.` }),
-      () => toast("Couldn't export history", "bad", { detail: "Downloads and the clipboard are both unavailable here." }),
+      () => toast(`${what} copied to clipboard`, "good", { detail: `Saving is unavailable here: paste it into a ${file.split(".").pop()} file.` }),
+      () => toast("Couldn't export history", "bad", { detail: "Saving and the clipboard are both unavailable here." }),
     );
+  if (bridge.isTauri) {
+    void bridge
+      .saveExport(file, new Blob([text], { type: mime }))
+      .then((saved) => {
+        if (!saved) throw new Error("not saved");
+        toast(`Exported ${what}`, "good", { detail: saved });
+        void bridge.revealExport(saved).catch(() => {});
+      })
+      .catch(() => void copy());
+    return;
+  }
   try {
     const url = URL.createObjectURL(new Blob([text], { type: mime }));
     const a = document.createElement("a");

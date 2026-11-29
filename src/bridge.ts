@@ -98,17 +98,17 @@ export async function setAugmentMode(enabled: boolean): Promise<void> {
   if (isTauri) await tauriInvoke("set_augment_mode", { enabled });
 }
 
-/** Save a PNG to Pictures\\Nexis (desktop); returns the saved path, or undefined in a browser. */
-export async function saveImage(name: string, png: Blob): Promise<string | undefined> {
+/** Save an exported file (PNG / CSV / JSON) to data\\exports in Nexis' folder; returns the path, or undefined in a browser. */
+export async function saveExport(name: string, file: Blob): Promise<string | undefined> {
   if (!isTauri) return undefined;
-  const buf = new Uint8Array(await png.arrayBuffer());
+  const buf = new Uint8Array(await file.arrayBuffer());
   let bin = "";
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return tauriInvoke<string>("save_image", { name, pngBase64: btoa(bin) });
+  return tauriInvoke<string>("save_export", { name, dataBase64: btoa(bin) });
 }
-/** Show a saved picture in Explorer. */
-export async function revealImage(path: string): Promise<void> {
-  if (isTauri) await tauriInvoke("reveal_image", { path });
+/** Show an exported file in Explorer. */
+export async function revealExport(path: string): Promise<void> {
+  if (isTauri) await tauriInvoke("reveal_export", { path });
 }
 
 /** In-place update: download a newer release's exe next to this one (swapped in on restart). */
