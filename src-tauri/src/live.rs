@@ -20,6 +20,8 @@ const DORMANT_AFTER: Duration = Duration::from_secs(60);
 /// An unchanged snapshot is still re-sent this often, so a window that (re)loaded meanwhile
 /// (its listener registers only after the static data loaded) catches up.
 const RESEND_UNCHANGED: Duration = Duration::from_secs(6);
+/// Polls in a row without a snapshot before the game counts as ended (~6 s at the in-game rate).
+const MISSES_BEFORE_END: u32 = 4;
 
 /// Shared client for the game / League client local APIs. Building a TLS client is not free, so
 /// it's built once and cloned (a clone shares the connection pool).
@@ -64,6 +66,9 @@ pub async fn run(app: AppHandle) {
     // Last time the game or the League client answered (for the dormant poll interval).
     let mut last_seen = Instant::now();
     let mut last_phase = String::new();
+    // Polls in a row without a game snapshot. A single slow or failed poll (game hitch, load
+    // spike) mustn't end the game: that would reset the app's game state mid-game.
+    let mut misses: u32 = 0;
 
     loop {
         let (snapshot, answered, error): (Option<Value>, bool, Option<String>) = match client.get(LIVE_URL).send().await {
@@ -76,14 +81,11 @@ pub async fn run(app: AppHandle) {
             Err(e) => (None, false, (!e.is_connect()).then(|| e.to_string())),
         };
         // During the loading screen the API answers but has no active player yet.
-        let in_game = snapshot
+        let in_game_now = snapshot
             .as_ref()
             .map(|v| v.get("activePlayer").map(|a| a.get("championStats").is_some()).unwrap_or(false))
             .unwrap_or(false);
 
-        crate::diag::live_poll(answered, in_game, error);
-        let state = app.state::<AppState>();
-        state.in_game.store(in_game, Ordering::Relaxed);
 
         // During the loading screen the API already lists all 10 players (champions, Riot IDs):
         // forward that too so the app can show your champion and scout players before spawn.
@@ -93,7 +95,20 @@ pub async fn run(app: AppHandle) {
             .and_then(|p| p.as_array())
             .map(|a| !a.is_empty())
             .unwrap_or(false);
-        let emitting = in_game || has_players;
+        let emitting_now = in_game_now || has_players;
+        if emitting_now {
+            misses = 0;
+        } else if was_emitting {
+            misses += 1;
+        }
+        // Grace: keep treating the game as running for a few missed polls (~6 s in game).
+        let grace = !emitting_now && was_emitting && misses < MISSES_BEFORE_END;
+        let in_game = if grace { was_in_game } else { in_game_now };
+        let emitting = emitting_now;
+
+        crate::diag::live_poll(answered, in_game_now, error);
+        let state = app.state::<AppState>();
+        state.in_game.store(in_game, Ordering::Relaxed);
         if snapshot.is_some() {
             last_seen = Instant::now();
         }
@@ -106,12 +121,13 @@ pub async fn run(app: AppHandle) {
                 let _ = app.emit("live-game", &v);
                 last_emitted = Some((v, Instant::now()));
             }
-        } else if was_emitting {
+        } else if was_emitting && !grace {
             // Also covers loading screens that never turned into a game (dodge, crash, spectate).
             let _ = app.emit("live-game-ended", ());
             last_emitted = None;
+            misses = 0;
         }
-        was_emitting = emitting;
+        was_emitting = emitting || grace;
         if in_game != was_in_game {
             crate::sync_hud_visibility(&app);
             // Don't leave the overlay over the screen when you spawn.

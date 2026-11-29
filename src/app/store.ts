@@ -1350,6 +1350,11 @@ async function recordMatch(snap: GameSnapshot) {
     gameMode: snap.gameMode,
     ...(timelineRec?.timeline.samples.length ? { timeline: timelineRec.timeline } : {}),
   };
+  // Never record the same game twice (e.g. the end screen still answering after a lost poll).
+  const dup = state.history.some(
+    (m) => m.champion === rec.champion && m.gameMode === rec.gameMode && Math.abs(m.durationSec - rec.durationSec) <= 5 && m.kills === rec.kills && m.deaths === rec.deaths && m.assists === rec.assists && Date.now() - Date.parse(m.date) < 30 * 60_000,
+  );
+  if (dup) return;
   const history = [...state.history, rec];
   set({ history, postGame: state.settings.showPostGame ? rec : null });
   await bridge.saveHistory(history);

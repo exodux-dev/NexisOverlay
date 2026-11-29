@@ -166,7 +166,11 @@ async function draw(rec: MatchRecord, history: MatchRecord[], data: StaticData |
   y += Math.ceil(f.tiles.length / 2) * (th + 20) + 8;
 
   // Build icons
-  const items = (data ? rec.items.filter((id) => data.items.has(id)) : []).slice(0, 6);
+  // Your build: real items only (no trinket, wards or potions).
+  const items = (data ? rec.items.filter((id) => {
+    const it = data.items.get(id);
+    return !!it && !it.tags.includes("Trinket") && !it.tags.includes("Consumable");
+  }) : []).slice(0, 6);
   if (items.length && withImages) {
     const imgs = await Promise.all(items.map((id) => loadImage(data?.items.get(id)?.icon)));
     const s = 74;

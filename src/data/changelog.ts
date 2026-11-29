@@ -8,6 +8,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-29.2",
+    title: "Steadier in game",
+    items: [
+      "Fixed: a short game hitch (over 2.5 s without an answer from League) reset Nexis' game state mid-game, losing your marked augments and the post-game timeline. Nexis now waits about 6 seconds before treating a game as over.",
+      "Fixed: a game could be saved to your history twice.",
+      "Wrapped picture: your record on an old game counts only the games up to it; the build row leaves out wards and potions.",
+      "Stats HUD: kill participation isn't pulled down early in the game when the enemy has no kills yet.",
+    ],
+  },
+  {
     id: "2026-11-27.2",
     title: "A tiny HUD, one-click updates",
     items: [

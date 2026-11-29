@@ -56,7 +56,8 @@ export function wrappedFacts(rec: MatchRecord, history: MatchRecord[], data?: St
   const best = compareToUsual(rec, history, data).find((r) => r.better && (farmMode || (r.key !== "csMin" && r.key !== "cs10")));
   if (best) highlight = `${best.label}: ${best.value} — ${best.diff} vs your usual`;
   else {
-    const games = history.filter((m) => m.champion === rec.champion);
+    // Your record on the champion up to this game, in this mode (History can show old games).
+    const games = history.filter((m) => m.champion === rec.champion && m.date <= rec.date && matchMode(m) === mode);
     if (!games.some((m) => m.id === rec.id)) games.push(rec);
     const wins = games.filter((m) => m.result === "Win").length;
     if (games.length > 1) highlight = `Game ${games.length} on this champion · ${wins}W ${games.length - wins}L`;

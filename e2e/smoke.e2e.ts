@@ -128,6 +128,21 @@ test("game end shows the post-game summary with timeline", async ({ start }) => 
   await expect(dialog.locator(".gtl-plot svg[role=img]")).toBeVisible();
   const samples = await storeValue<number>(page, "(s) => s.history.at(-1)?.timeline?.samples.length ?? 0");
   expect(samples).toBeGreaterThan(5);
+  // A lost poll, then the end screen answering again: the game isn't recorded twice.
+  const count = await storeValue<number>(page, "(s) => s.history.length");
+  await emit(page, "live-game-ended", null);
+  await page.evaluate((base) => {
+    const g = structuredClone(base) as unknown as { allPlayers: Array<{ items: unknown[]; level: number; scores: Record<string, number> }>; gameData: { gameTime: number }; events: unknown };
+    g.gameData.gameTime = 1300;
+    const me = g.allPlayers[0];
+    me.items = [6655, 3020, 4645, 3089].map((itemID) => ({ itemID, displayName: String(itemID) }));
+    me.level = 14;
+    me.scores = { kills: Math.floor(1300 / 180), deaths: Math.floor(1300 / 400), assists: Math.floor(1300 / 150), creepScore: 65, wardScore: 0 };
+    g.events = { Events: [{ EventName: "GameEnd", Result: "Win" }] };
+    window.dispatchEvent(new CustomEvent("nexis:live-game", { detail: g }));
+  }, liveGame());
+  await page.waitForTimeout(500);
+  expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(count);
   // Shareable recap image (PNG).
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Save image" }).click();

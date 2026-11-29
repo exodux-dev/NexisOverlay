@@ -63,7 +63,8 @@ export function liveStats(game: GameSnapshot | null | undefined, data?: StaticDa
     const kp = (p: PlayerState, kills: number) => (kills > 0 ? (p.kills + p.assists) / kills : 0);
     const ek = teamKills(game.enemies);
     const m = kp(me, tk);
-    const a = avg([...game.allies.map((p) => kp(p, tk)), ...game.enemies.map((p) => kp(p, ek))]);
+    // A team with no kills yet has no kill participation to average (it isn't 0%).
+    const a = avg([...game.allies.map((p) => kp(p, tk)), ...(ek > 0 ? game.enemies.map((p) => kp(p, ek)) : [])]);
     rows.push({ key: "kp", label: "KP", mine: m, avg: a, mineText: `${Math.round(m * 100)}%`, avgText: `${Math.round(a * 100)}%`, tone: tone(m, a, 0.05) });
   }
 

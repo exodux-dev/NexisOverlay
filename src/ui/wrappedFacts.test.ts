@@ -43,3 +43,11 @@ describe("wrappedFacts", () => {
     expect(wrappedFacts(rec(), old).highlight).toBe("Game 3 on this champion · 2W 1L");
   });
 });
+
+describe("wrappedFacts on an old game", () => {
+  it("counts only games up to that one, in the same mode", () => {
+    const g = (id: string, date: string, gameMode = "CLASSIC") => rec({ id, date, gameMode });
+    const all = [g("a", "2026-11-01T00:00:00Z"), g("b", "2026-11-02T00:00:00Z"), g("c", "2026-11-05T00:00:00Z"), g("d", "2026-11-06T00:00:00Z"), g("e", "2026-11-03T00:00:00Z", "KIWI")];
+    expect(wrappedFacts(all[1], all).highlight).toBe("Game 2 on this champion · 2W 0L");
+  });
+});
