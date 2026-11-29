@@ -1,5 +1,6 @@
 import { Children, Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tf, t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { yourBestPicks } from "../engine/yourPicks";
 import { historyForMode } from "../engine/mode";
 import { DataSourceBar } from "../ui/DataSourceBar";
@@ -73,7 +74,7 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
       }
     >
       <div className="order-source" title={tx(srcTitle)}>
-        {plan.sourceLabel}
+        {te(plan.sourceLabel)}
       </div>
       {arena && <ArenaPlacement stats={d.championStats} className="order-arena small" showTop4={false} />}
       <ol className="order">
@@ -108,7 +109,7 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
       <CoreOptions plan={plan} onChoose={chooser(d)} top4={arena} />
       <div className="order-foot">
         <span className="ps-chip">{tx(playstyleLabel(plan.playstyle))}</span>
-        <span className="dim">{plan.playstyleReason}</span>
+        <span className="dim">{te(plan.playstyleReason)}</span>
       </div>
     </Card>
   );
@@ -142,7 +143,7 @@ function Situational({ plan }: { plan: BuildPlan }) {
                 <div className="sit-body">
                   <div className="sit-top">
                     <span className="sit-name">{rec.item.name}</span>
-                    {rec.counter && <span className="counter-chip">{tx(COUNTER_LABEL[rec.counter])}</span>}
+                    {rec.counter && <span className="counter-chip">{te(COUNTER_LABEL[rec.counter])}</span>}
                   </div>
                   {/* Stats on their own line so every row has the same shape, whatever the tag length. */}
                   {rec.winRate && (
@@ -152,7 +153,7 @@ function Situational({ plan }: { plan: BuildPlan }) {
                   )}
                   {rec.reasons.map((r, i) => (
                     <div key={i} className="sit-reason">
-                      {r}
+                      {te(r)}
                     </div>
                   ))}
                 </div>
@@ -185,7 +186,7 @@ function Boots({ plan, d }: { plan: BuildPlan; d: Derived }) {
             {b.item.name}
             {b.owned && <Icon name="check" size={14} className="ok" />}
           </div>
-          <div className="dim small">{b.reasons[0]}</div>
+          <div className="dim small">{te(b.reasons[0])}</div>
         </div>
       </div>
       <BootsOptions plan={plan} onChoose={chooser(d)} top4={d.gameMode === "arena"} />
@@ -199,7 +200,7 @@ function Boots({ plan, d }: { plan: BuildPlan; d: Derived }) {
                   <GameIcon src={a.item.icon} name={a.item.name} size={28} />
                 </Tip>
                 <span className="alt-name">{a.item.name}</span>
-                <span className="dim small alt-reason">{a.reason}</span>
+                <span className="dim small alt-reason">{te(a.reason)}</span>
               </li>
             ))}
           </ul>
@@ -297,7 +298,7 @@ function Swaps({ plan }: { plan: BuildPlan }) {
               <div>
                 {tx("Sell")} <strong>{s.sell.name}</strong> {tx("for")} <strong>{s.buy.item.name}</strong>
               </div>
-              <div className="dim small">{s.buy.reasons[0]}</div>
+              <div className="dim small">{te(s.buy.reasons[0])}</div>
             </div>
           </li>
         ))}
@@ -494,7 +495,7 @@ function StyleBar({ d }: { d: Derived }) {
         }))}
       />
       {rec && recVariant ? (
-        <Tip content={<div className="tt"><strong>{rec.title}</strong><span className="tt-note">{rec.text}</span></div>}>
+        <Tip content={<div className="tt"><strong>{te(rec.title)}</strong><span className="tt-note">{te(rec.text)}</span></div>}>
           <button
             type="button"
             className={`style-rec ${recVariant.id === v.id ? "is-on" : ""}`}
@@ -531,7 +532,7 @@ function SkillStrip({ d }: { d: Derived }) {
   return (
     // The whole strip opens the guide on click; the keys are focusable for their ability cards
     // and the "Guide" button is the keyboard route to the guide.
-    <div className="skill-strip" onClick={() => actions.setTab("guide")} title={sp.note ?? tx("Open the full skill guide")}>
+    <div className="skill-strip" onClick={() => actions.setTab("guide")} title={sp.note ? te(sp.note) : tx("Open the full skill guide")}>
       <span className="eyebrow">{tx("Skill order")}</span>
       <span className="skill-max">
         {sp.max.map((k: string, i: number) => (

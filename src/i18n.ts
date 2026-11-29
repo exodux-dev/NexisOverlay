@@ -5,6 +5,7 @@
 // names stay as Riot publishes them in English.
 import type { ReactNode } from "react";
 import { DICT_BUILD } from "./i18nBuild";
+import { DICT_ENGINE } from "./i18nEngine";
 
 export type Lang = "en" | "es" | "pt";
 export const LANGUAGES: Array<{ value: Lang; label: string }> = [
@@ -41,7 +42,9 @@ export function tn(n: ReactNode): ReactNode {
 }
 
 // [Spanish, Portuguese (BR)]
-const DICT: Record<string, [string, string]> = { ...DICT_BUILD,
+const DICT: Record<string, [string, string]> = {
+  ...DICT_ENGINE,
+  ...DICT_BUILD,
   // Sidebar / tabs
   Home: ["Inicio", "Início"],
   Build: ["Build", "Build"],

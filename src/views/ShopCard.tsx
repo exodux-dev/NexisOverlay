@@ -2,6 +2,7 @@
 // Replaces the old "Next buy" card: buy-now list, "save for" progress and short shop tips.
 
 import { tf, t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { useApp, type Derived } from "../app/store";
 import type { BuildPlan, ItemRec } from "../engine/build";
 import type { GamePhase, ShopAdvice, ShopBuy } from "../engine/phase";
@@ -40,7 +41,7 @@ function PhaseTrack({ shop, mode }: { shop: ShopAdvice; mode: Derived["gameMode"
     <div className={`shop-phase phase-${shop.phase}`}>
       <span className="shop-phase-pill">
         <span className="shop-phase-dot" />
-        {tx(shop.phaseLabel)}
+        {te(shop.phaseLabel)}
       </span>
       {shop.phase !== "pregame" && (
         <ol className="shop-track" aria-label={tx("Game phase")}>
@@ -84,7 +85,7 @@ function BuyRow({ b, item, best }: { b: ShopBuy; item?: Item; best: boolean }) {
       </Tip>
       <span className="shop-buy-body">
         <span className="shop-buy-name">{b.name}</span>
-        <span className="shop-buy-reason">{b.reason}</span>
+        <span className="shop-buy-reason">{te(b.reason)}</span>
       </span>
       <span className="shop-buy-cost">
         <Icon name="coin" size={12} />
@@ -271,7 +272,7 @@ export function ShopCard({ d }: { d: Derived }) {
               {shop.tips.map((t) => (
                 <li key={t}>
                   <Icon name="spark" size={12} />
-                  <span>{t}</span>
+                  <span>{te(t)}</span>
                 </li>
               ))}
             </ul>

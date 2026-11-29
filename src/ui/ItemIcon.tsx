@@ -1,6 +1,7 @@
 // Item portrait + rich hover card (what the item does + why we recommend it).
 
 import { t as tx } from "../i18n";
+import { te } from "../i18nText";
 import type { ReactNode } from "react";
 import type { ItemRec, WinInfo } from "../engine/build";
 import type { Item } from "../engine/types";
@@ -82,13 +83,13 @@ export function ItemTooltip({ item, rec, note, fallbackName }: { item?: Item; re
           </div>
           <ul className="tt-list">
             {rec.reasons.map((r, i) => (
-              <li key={i}>{r}</li>
+              <li key={i}>{te(r)}</li>
             ))}
           </ul>
           <div className="tt-wrline">{rec.winRate ? <WinRate wr={rec.winRate} /> : <span className="dim">{tx("No win-rate data yet")}</span>}</div>
         </div>
       )}
-      {note && <div className="tt-rec tt-note">{note}</div>}
+      {note && <div className="tt-rec tt-note">{typeof note === "string" ? te(note) : note}</div>}
     </div>
   );
 }

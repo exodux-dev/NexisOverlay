@@ -4,6 +4,7 @@ import type { IntelEvent, IntelKind } from "../engine/intel";
 import { visibleIntel } from "../engine/intel";
 import type { StaticData } from "../engine/types";
 import { t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { clock } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon, type IconName } from "./icons";
@@ -81,9 +82,9 @@ export function IntelFeed({ events, data, max = 30, empty }: { events: IntelEven
           <div className="ifeed-text">
             <span className="ifeed-title">
               {e.kind === "build" && <span className="ifeed-tag">{tx(KIND_LABEL.build)}</span>}
-              {e.kind === "build" ? e.title.replace(/^Build update:\s*/, "") : e.title}
+              {te(e.kind === "build" ? e.title.replace(/^Build update:\s*/, "") : e.title)}
             </span>
-            {e.detail && <span className="ifeed-detail">{e.detail}</span>}
+            {e.detail && <span className="ifeed-detail">{te(e.detail)}</span>}
           </div>
         </li>
       ))}

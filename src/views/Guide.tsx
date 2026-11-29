@@ -2,6 +2,7 @@
 // A pre-fight reference only — Nexis never prompts ability usage in real time (Riot third-party policy).
 
 import { tf, t as tx } from "../i18n";
+import { te } from "../i18nText";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { actions, useApp, useChampionSpells, useDerived, type Derived } from "../app/store";
 import { ChampionPicker } from "../ui/ChampionPicker";
@@ -327,7 +328,7 @@ function SkillOrder({ d, spells }: { d: Derived; spells: ChampionSpell[] }) {
       <div className="gd-skill-note">
         <Icon name="info" size={13} />
         <span>
-          {plan.note?.replace(/\b(\d{4,})(?= games)/g, (n) => gold(Number(n))) ?? tf("Max {order} · ultimate at 6, 11 and 16.", { order: plan.max.join(" → ") })}
+          {(plan.note ? te(plan.note.replace(/\b(\d{4,})(?= games)/g, (n) => gold(Number(n)))) : undefined) ?? tf("Max {order} · ultimate at 6, 11 and 16.", { order: plan.max.join(" → ") })}
           {level > 0 && <span className="gd-now-note"> · {tf("You are level {n}", { n: level })}</span>}
         </span>
       </div>
@@ -380,7 +381,7 @@ function KaynForms({ d, a }: { d: Derived; a: CoachAdvice }) {
                 </div>
                 {rec && <span className="gd-kayn-badge">{tx("Recommended")}</span>}
               </div>
-              {rec ? <p className="gd-kayn-text">{a.text}</p> : <p className="gd-kayn-text dim">{tx("Not favoured by this enemy team.")}</p>}
+              {rec ? <p className="gd-kayn-text">{te(a.text)}</p> : <p className="gd-kayn-text dim">{tx("Not favoured by this enemy team.")}</p>}
               {rec && <SwitchBtn d={d} a={a} />}
             </div>
           </Fragment>
@@ -413,9 +414,9 @@ function Coach({ d }: { d: Derived }) {
                     <Icon name={TONE_ICON[a.tone]} size={15} />
                   </span>
                   <div className="gd-adv-body">
-                    <div className="gd-adv-title">{a.title}</div>
+                    <div className="gd-adv-title">{te(a.title)}</div>
                     <div className="gd-adv-text">
-                      <Rich text={a.text} weapons={d.baseChampion?.id === "Aphelios"} />
+                      <Rich text={te(a.text)} weapons={d.baseChampion?.id === "Aphelios"} />
                     </div>
                     <SwitchBtn d={d} a={a} />
                   </div>

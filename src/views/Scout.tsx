@@ -2,6 +2,7 @@
 // players, from OP.GG public profiles (see engine/sources/opggProfile.ts).
 
 import { tf, t as tx } from "../i18n";
+import { te } from "../i18nText";
 import type { CSSProperties } from "react";
 import {
   positionLabel,
@@ -139,9 +140,9 @@ function Form({ profile, max = 10, size = "md" }: { profile: PlayerProfile; max?
 
 export function TagChip({ tag, size = "md", className }: { tag: ScoutTag; size?: "sm" | "md"; className?: string }) {
   return (
-    <Tip content={<div className="sc-tag-tip">{tag.detail}</div>} className={className}>
+    <Tip content={<div className="sc-tag-tip">{te(tag.detail)}</div>} className={className}>
       <span className={`sc-tag sc-tag-${tag.tone} sc-tag-${size}`} tabIndex={0}>
-        {tx(tag.label)}
+        {te(tag.label)}
       </span>
     </Tip>
   );
@@ -156,7 +157,7 @@ function MoreTags({ tags, className }: { tags: ScoutTag[]; className: string }) 
         <div className="sc-more-tip">
           {tags.map((t) => (
             <div key={t.label}>
-              <strong className={`sc-tone-${t.tone}`}>{tx(t.label)}</strong> — {t.detail}
+              <strong className={`sc-tone-${t.tone}`}>{te(t.label)}</strong> — {te(t.detail)}
             </div>
           ))}
         </div>

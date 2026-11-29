@@ -8,6 +8,7 @@
 
 import { t as tx } from "../i18n";
 import { setLanguage, t } from "../i18n";
+import { te } from "../i18nText";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { actions, devHooks, getState, registerDemo, useApp, useDerived } from "../app/store";
 import { rerollAdvice, type AugmentScore } from "../engine/augments";
@@ -188,7 +189,7 @@ function RerollNotice() {
       <div className={`nl-reroll ${visible ? "nl-in" : "nl-out"}`}>
         <RerollIcon />
         {t("Consider a reroll")}
-        <small>{shown.replace(/ — consider rerolling\.$| — a reroll will likely do better\.$/, "")}</small>
+        <small>{te(shown.replace(/ — consider rerolling\.$| — a reroll will likely do better\.$/, ""))}</small>
       </div>
     </TopNotice>
   );
@@ -375,7 +376,7 @@ function Badge({ name, score, best, style }: { name: string; score?: AugmentScor
           <div className="nl-stat">
             {stat}
           </div>
-          {reason && <div className="nl-reason">{reason}</div>}
+          {reason && <div className="nl-reason">{te(reason)}</div>}
         </div>
       </div>
     </div>
