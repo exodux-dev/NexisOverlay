@@ -1,0 +1,198 @@
+/* Settings view: layout and control consistency (loaded after theme / polish / fresh). */
+
+/* ------------------------------------------------------------------ tab bar */
+
+/* When the tabs wrap (narrow windows), the search box gets its own full-width row. */
+@media (max-width: 1100px) {
+  .view-settings .settings-search {
+    flex: 1 1 100%;
+    width: auto;
+    margin: 2px 0 8px;
+  }
+}
+
+/* ------------------------------------------------------------------ card columns */
+
+/* Two independent column stacks (masonry-like): short cards no longer leave holes next to tall
+   ones. Full-width cards (.span-2) break the flow and span both columns. */
+.view-settings .settings-grid {
+  display: block;
+  columns: 2;
+  column-gap: calc(14px * var(--d));
+}
+.view-settings .settings-grid > * {
+  break-inside: avoid;
+  margin: 0 0 calc(14px * var(--d));
+}
+.view-settings .settings-grid > .span-2 {
+  column-span: all;
+}
+/* A column's last bottom margin is dropped at the column end: space the full-width card itself. */
+.view-settings .settings-grid > :not(.span-2) + .span-2 {
+  margin-top: calc(14px * var(--d));
+}
+@media (max-width: 1040px) {
+  .view-settings .settings-grid {
+    columns: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ fields */
+
+/* A control with its description: label, control, then the hint on its own line. */
+.view-settings .field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.view-settings .field > .field-hint {
+  align-self: stretch;
+}
+/* Label + hint on the left, control on the right; the control drops under the text when the
+   column is too narrow for both. */
+.view-settings .field-row {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.view-settings .field-row > .field-text {
+  flex: 1 1 260px;
+}
+.view-settings .field-row > :not(.field-text) {
+  flex: none;
+}
+
+/* Language picker (themed dropdown) sized like the other settings controls. */
+.view-settings .settings-dd .dd-trigger {
+  min-width: 150px;
+  height: 30px;
+  justify-content: space-between;
+}
+
+/* Inputs: long values end cleanly instead of being cut mid-character. */
+.view-settings .input {
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------------ buttons */
+
+/* One secondary style for every non-primary action in Settings: bordered, normal text contrast,
+   flush with the content edge. */
+.view-settings .btn-ghost:not(.btn-xs),
+.view-settings .btn.ext-link {
+  border-color: var(--fr-line-2);
+  background: var(--fr-surface-2);
+  color: var(--text);
+}
+.view-settings .btn-ghost:not(.btn-xs):hover:not(:disabled),
+.view-settings .btn.ext-link:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--fr-accent-soft);
+}
+.view-settings .btn:disabled {
+  opacity: 0.55;
+}
+.view-settings .reset-look,
+.view-settings .hudset-actions .btn,
+.view-settings .region-preview .btn {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
+/* ------------------------------------------------------------------ appearance: window presets */
+
+.view-settings .win-preset {
+  color: var(--text);
+  border-color: var(--border-2);
+}
+.view-settings .win-preset:disabled {
+  opacity: 0.8;
+}
+.view-settings .win-preset-size {
+  color: var(--text-2);
+}
+.view-settings .win-preset.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--teal-bg);
+}
+.view-settings .win-preset.active .win-preset-label {
+  color: var(--teal-2);
+}
+.view-settings .win-preset.active .win-preset-glyph {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ in-game overlay */
+
+.view-settings .hudset-extras {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--d));
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* ------------------------------------------------------------------ hotkeys */
+
+/* The backtick is a hairline glyph: draw it larger and name it so "Shift + `" doesn't look like an empty key. */
+.kbd.kbd-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.kbd-tick-glyph {
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 0;
+  position: relative;
+  top: 0.3em;
+}
+
+/* ------------------------------------------------------------------ diagnostics */
+
+/* Same label column in Status and Stats sources so the values line up. */
+.view-settings .diag-row,
+.view-settings .diag-rows-compact .diag-row {
+  grid-template-columns: 12px 180px minmax(0, 1fr);
+}
+/* Dot sits on the first text line, also on two-line rows. */
+.view-settings .diag-dot {
+  align-self: start;
+  margin-top: calc(0.5lh - 5px);
+}
+/* Event log: fixed time / source columns so the messages start at the same x. */
+.view-settings .diag-log li {
+  grid-template-columns: 11.5ch 7ch minmax(0, 1fr);
+}
+.view-settings .diag-log time {
+  white-space: nowrap;
+}
+/* Calibration: a capped preview next to the sliders. */
+.view-settings .diag-calib-grid {
+  grid-template-columns: minmax(0, 568px) minmax(240px, 1fr);
+}
+.view-settings .diag-shot {
+  width: min(100%, 568px);
+}
+@media (max-width: 760px) {
+  .view-settings .diag-calib-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .view-settings .diag-row,
+  .view-settings .diag-rows-compact .diag-row {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------------ about */
+
+.view-settings .credits li {
+  border-bottom-color: var(--border);
+}
+.view-settings .about-storage {
+  border-color: var(--border);
+}

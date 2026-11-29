@@ -21,6 +21,8 @@ import { Card, Kbd, Pill, Segmented, Toggle } from "../ui/controls";
 import { showOnboarding } from "../ui/Onboarding";
 import { toast } from "../ui/Toasts";
 import { WindowSettings } from "../ui/WindowControls";
+import { Dropdown } from "../ui/Dropdown";
+import "./settings.css";
 import { LogoMark } from "../ui/TopBar";
 import { PLAYSTYLES, displayPatch, gold } from "../ui/format";
 import { Icon, type IconName } from "../ui/icons";
@@ -515,10 +517,10 @@ function ScanRegion({ region }: { region: Settings["scanRegion"] }) {
     <Card title="Augment scan region" icon="scan" className="span-2">
       <div className="region">
         <div className="region-sliders">
-          <Slider label="Left" value={r.x} min={0} max={0.9} step={0.01} format={pct0} onChange={(v) => set("x", v)} />
-          <Slider label="Top" value={r.y} min={0} max={0.9} step={0.01} format={pct0} onChange={(v) => set("y", v)} />
-          <Slider label="Width" value={r.w} min={0.1} max={1} step={0.01} format={pct0} onChange={(v) => set("w", v)} />
-          <Slider label="Height" value={r.h} min={0.1} max={1} step={0.01} format={pct0} onChange={(v) => set("h", v)} />
+          <Slider label="Region left" value={r.x} min={0} max={0.9} step={0.01} format={pct0} onChange={(v) => set("x", v)} />
+          <Slider label="Region top" value={r.y} min={0} max={0.9} step={0.01} format={pct0} onChange={(v) => set("y", v)} />
+          <Slider label="Region width" value={r.w} min={0.1} max={1} step={0.01} format={pct0} onChange={(v) => set("w", v)} />
+          <Slider label="Region height" value={r.h} min={0.1} max={1} step={0.01} format={pct0} onChange={(v) => set("h", v)} />
         </div>
         <div className="region-preview" aria-label="Scan region preview">
           <div className="screen">
@@ -659,6 +661,7 @@ function HudLayoutCard() {
             onChange={setOpacity}
           />
           <div className="field">
+            <span className="field-label">{tr("When your mouse is over it")}</span>
             <Segmented<HudSettings["hoverMode"]>
               size="sm"
               label="When your mouse is over it"
@@ -720,31 +723,6 @@ function HudLayoutCard() {
               )}
             </div>
           )}
-          <Toggle checked={hud.showTips} onChange={(v) => updateHud({ showTips: v })} label="Show tips" sub="Shop tips, why each item is suggested and the game phase on the HUD" />
-          <Toggle checked={hud.collapsed} onChange={(v) => updateHud({ collapsed: v })} label="Collapse to a pill" sub="Just the next buy (and a skill point reminder) in a tiny pill" />
-          <Toggle checked={hud.compact} onChange={(v) => updateHud({ compact: v })} label="Compact" sub="Icons only — a narrow strip with no labels" />
-          <Toggle
-            checked={hud.deathShop}
-            onChange={(v) => updateHud({ deathShop: v })}
-            label="Shop view while dead"
-            sub="While you're dead the HUD opens up with the shop first (and your respawn time), then goes back to your layout"
-          />
-          <Toggle
-            checked={hud.pickReminder}
-            onChange={(v) => updateHud({ pickReminder: v })}
-            label="Augment pick reminder"
-            sub="When augment cards are detected, a reminder to mark your pick in Nexis shows for ~8 seconds"
-          />
-          <Toggle
-            checked={hud.showHint}
-            onChange={(v) => updateHud({ showHint: v })}
-            label="Full-view hint"
-            sub={
-              <>
-                A small <Kbd>{s.hotkeyToggle}</Kbd> reminder at the bottom of the HUD
-              </>
-            }
-          />
         </div>
         <div className="hudset-col">
           <div className="hudset-stage nl-tokens" aria-label="HUD preview">
@@ -775,6 +753,33 @@ function HudLayoutCard() {
                 </span>
               </div>
             ))}
+          </div>
+          <div className="hudset-extras">
+            <Toggle checked={hud.showTips} onChange={(v) => updateHud({ showTips: v })} label="Show tips" sub="Shop tips, why each item is suggested and the game phase on the HUD" />
+            <Toggle checked={hud.collapsed} onChange={(v) => updateHud({ collapsed: v })} label="Collapse to a pill" sub="Just the next buy (and a skill point reminder) in a tiny pill" />
+            <Toggle checked={hud.compact} onChange={(v) => updateHud({ compact: v })} label="Compact" sub="Icons only — a narrow strip with no labels" />
+            <Toggle
+              checked={hud.deathShop}
+              onChange={(v) => updateHud({ deathShop: v })}
+              label="Shop view while dead"
+              sub="While you're dead the HUD opens up with the shop first (and your respawn time), then goes back to your layout"
+            />
+            <Toggle
+              checked={hud.pickReminder}
+              onChange={(v) => updateHud({ pickReminder: v })}
+              label="Augment pick reminder"
+              sub="When augment cards are detected, a reminder to mark your pick in Nexis shows for ~8 seconds"
+            />
+            <Toggle
+              checked={hud.showHint}
+              onChange={(v) => updateHud({ showHint: v })}
+              label="Full-view hint"
+              sub={
+                <>
+                  A small <Kbd>{s.hotkeyToggle}</Kbd> reminder at the bottom of the HUD
+                </>
+              }
+            />
           </div>
           <div className="hudset-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void actions.updateSettings({ hud: { ...HUD_DEFAULTS, order: [...HUD_DEFAULTS.order] } })}>
@@ -879,6 +884,7 @@ function GeneralSection() {
     <>
       <Card title="Overlay behavior" icon="spark">
         <div className="field">
+          <span className="field-label">{tr("In champ select")}</span>
           <Segmented<"off" | "compact" | "full">
             size="sm"
             label="In champ select"
@@ -923,13 +929,15 @@ function GeneralSection() {
             <span className="field-label">{tr("Language")}</span>
             <span className="field-hint">{tr("Menus, cards and settings. Champion, item and augment names stay in English.")}</span>
           </div>
-          <select className="mode-select" aria-label="Language" value={s.language} onChange={(e) => update({ language: e.target.value as Lang })}>
-            {LANGUAGES.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+          <Dropdown<Lang>
+            className="settings-dd"
+            label="Language"
+            value={s.language}
+            align="right"
+            options={LANGUAGES}
+            onChange={(language) => update({ language })}
+            trigger={<span className="settings-dd-value">{LANGUAGES.find((l) => l.value === s.language)?.label ?? s.language}</span>}
+          />
         </div>
         <Toggle
           checked={s.alwaysOnTop}

@@ -125,8 +125,14 @@ export function Kbd({ children }: { children: string }) {
   return (
     <span className="kbd-group">
       {parts.map((p, i) => (
-        <kbd key={i} className="kbd">
-          {p}
+        <kbd key={i} className={p === "`" ? "kbd kbd-tick" : "kbd"} title={p === "`" ? "Backtick (the key left of 1)" : undefined}>
+          {p === "`" ? (
+            <>
+              <span className="kbd-tick-glyph">`</span> backtick
+            </>
+          ) : (
+            p
+          )}
         </kbd>
       ))}
     </span>
