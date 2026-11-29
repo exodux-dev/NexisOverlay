@@ -272,7 +272,6 @@ export function DiagnosticsSection() {
         extra={
           <div className="diag-actions">
             <button type="button" className="btn btn-sm" onClick={copy}>
-              <Icon name="check" size={13} />
               Copy diagnostics
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => void report()} title="Copies diagnostics and opens a GitHub issue to paste them into">
