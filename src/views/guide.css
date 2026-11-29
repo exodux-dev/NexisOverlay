@@ -3,7 +3,7 @@
 
 .view-guide {
   container-type: inline-size;
-  --gd-display: var(--font-display, "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif);
+  --gd-display: var(--font-display, var(--nx-display));
   --gd-gold: var(--accent);
   --gd-title: color-mix(in srgb, var(--accent) 55%, var(--text));
   --gd-frame: color-mix(in srgb, var(--accent) 45%, rgb(var(--bg-rgb)));

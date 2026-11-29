@@ -66,7 +66,7 @@
   --r-md: calc(var(--radius) * 0.8);
   --r-sm: calc(var(--radius) * 0.6);
   --d: var(--density);
-  --font: "Inter", "Inter var", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
+  --font: var(--nx-sans);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -115,7 +115,6 @@ html.nx-main body {
   line-height: 1.45;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "cv11", "ss01";
   user-select: none;
 }
 /* In a plain browser, fake a game scene behind the glass. */
@@ -3531,8 +3530,8 @@ img.gicon {
    ================================================================== */
 
 :root {
-  --font-display: "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Inter Variable", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--nx-display);
+  --font-body: var(--nx-sans);
   --font: var(--font-body);
   --frame: color-mix(in srgb, var(--accent) 45%, rgb(var(--bg-rgb)));
   --frame-bright: var(--accent);
@@ -3578,6 +3577,8 @@ img.gicon {
 html.nx-main body {
   font-family: var(--font-body);
   font-size: 13.5px;
+  /* Manrope's regular is a touch light for small UI text: 500 reads cleaner. */
+  font-weight: 500;
   font-feature-settings: normal;
 }
 .nx-main input,
