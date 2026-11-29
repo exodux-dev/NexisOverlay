@@ -285,7 +285,8 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                 <span className="pg-row-label">{tx("Your build")}</span>
                 <span className="pg-items">
                   {Array.from({ length: 6 }, (_, i) => {
-                    const id = record.items[i];
+                    // Only items this patch's data knows (mode-only items like Mayhem's have no icon).
+                    const id = (data ? record.items.filter((x) => data.items.has(x)) : record.items)[i];
                     const it = id !== undefined ? data?.items.get(id) : undefined;
                     if (id === undefined) return <span key={i} className="pg-slot-empty" />;
                     const rec = recommendedNames.has(norm(it?.name));

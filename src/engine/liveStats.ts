@@ -37,7 +37,9 @@ export function liveStats(game: GameSnapshot | null | undefined, data?: StaticDa
   const rows: StatRow[] = [];
   const t = game.gameTime ?? 0;
 
-  if (t >= MIN_TIME && typeof me.creepScore === "number") {
+  // ARAM: Mayhem and Arena barely count CS (League shows ~0–2 at 8 min), so no CS/min row there.
+  const farmMode = !/^(KIWI|CHERRY|ARENA)/i.test(game.gameMode ?? "");
+  if (farmMode && t >= MIN_TIME && typeof me.creepScore === "number") {
     const per = (p: PlayerState) => (p.creepScore ?? 0) / (t / 60);
     const withCs = others.filter((p) => typeof p.creepScore === "number");
     if (withCs.length) {

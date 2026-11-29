@@ -11,6 +11,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     id: "2026-11-27.2",
     title: "A much smaller HUD",
     items: [
+      "Fixed: items Nexis doesn't know (some mode-only items) showed as a broken tile in the post-game build and History.",
+      "The stats HUD skips CS/min in ARAM: Mayhem and Arena, where League barely counts CS.",
       "The in-game HUD is now a tiny stats table by default: your CS/min, gold/min, kill participation, KDA and level next to the game average, plus your next buy and the skill to level. Standard is a slim item panel; the old panel is the Full look.",
       "Fixed: Save image on the post-game summary now saves a picture of the summary itself (all of it, not just what's on screen) to Pictures\\Nexis and shows it in Explorer. Copy image copies the same picture.",
       "Updates in one click: when a new version is out Nexis asks (Update now / Later / Skip this version), downloads it and restarts into it. Or turn on Settings → About → Install updates automatically.",

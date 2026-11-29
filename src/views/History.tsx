@@ -152,10 +152,11 @@ function AugChip({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
 }
 
 function ItemSlots({ data, ids, size }: { data: StaticData; ids: number[]; size: number }) {
+  const known = ids.filter((id) => data.items.has(id));
   return (
     <span className="hi-slots">
       {Array.from({ length: 6 }, (_, i) => {
-        const it = ids[i] !== undefined ? data.items.get(ids[i]) : undefined;
+        const it = known[i] !== undefined ? data.items.get(known[i]) : undefined;
         if (!it) return <span key={i} className="hi-slot-empty" style={{ width: size, height: size }} />;
         return <ItemIcon key={i} item={it} size={size} />;
       })}
@@ -687,7 +688,7 @@ function MatchRow({ m, data, open, onToggle, onSummary }: { m: MatchRecord; data
             <span className="stat-label">{tx("Final build")}</span>
             <span className="hi-md-items">
               {m.items.length === 0 && <span className="hi-sub">{tx("No items recorded")}</span>}
-              {m.items.map((id, i) => {
+              {m.items.filter((id) => data.items.has(id)).map((id, i) => {
                 const it = data.items.get(id);
                 return (
                   <span key={`${id}-${i}`} className="hi-md-item">

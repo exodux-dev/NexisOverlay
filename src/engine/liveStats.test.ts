@@ -35,3 +35,10 @@ describe("liveStats", () => {
     expect(rows.find((r) => r.key === "kda")?.tone).toBe("even");
   });
 });
+
+describe("liveStats modes", () => {
+  it("skips CS/min in ARAM: Mayhem and Arena (they barely count CS)", () => {
+    const g = { ...game({ creepScore: 2 }, [{ creepScore: 1 }], [{ creepScore: 3 }]), gameMode: "KIWI" };
+    expect(liveStats(g).some((r) => r.key === "csm")).toBe(false);
+  });
+});
