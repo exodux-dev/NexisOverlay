@@ -2,7 +2,7 @@
 // how the highlighted pick-helper candidate changes it — and a two-team comparison on the Players tab.
 
 import { t as tx } from "../i18n";
-import { useMemo, type ReactNode } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { AXIS_HINT, AXIS_LABEL, analyzeComp, compareComps, pickImpact, type CompAxis, type CompNote, type CompProfile } from "../engine/comp";
 import type { GameModeKind } from "../engine/mode";
 import type { Champion } from "../engine/types";
@@ -300,7 +300,7 @@ function TeamIcons({ champs, side }: { champs: Champion[]; side: "ally" | "enemy
 }
 
 /** Players tab: your team vs the enemy team, side by side. */
-export function TeamCompVersusCard({ mode, allies, enemies }: { mode: GameModeKind; allies: Champion[]; enemies: Champion[] }) {
+export const TeamCompVersusCard = memo(function TeamCompVersusCard({ mode, allies, enemies }: { mode: GameModeKind; allies: Champion[]; enemies: Champion[] }) {
   const ally = useMemo(() => analyzeComp(allies, mode), [allies, mode]);
   const enemy = useMemo(() => analyzeComp(enemies, mode), [enemies, mode]);
   const vs = useMemo(() => compareComps(ally, enemy), [ally, enemy]);
@@ -365,4 +365,4 @@ export function TeamCompVersusCard({ mode, allies, enemies }: { mode: GameModeKi
       </div>
     </Card>
   );
-}
+});

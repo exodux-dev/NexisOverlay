@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type ComponentType } from "react";
+import { Suspense, lazy, memo, useEffect, useState, type ComponentType } from "react";
 import { useDiscordStatus } from "./app/discordStatus";
 import { setLanguage } from "./i18n";
 import { actions, getState, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
@@ -6,7 +6,6 @@ import { opggPosition } from "./engine/sources/opgg";
 import * as bridge from "./bridge";
 import { ChampSelectMini } from "./views/ChampSelectMini";
 import { CommandPalette } from "./ui/CommandPalette";
-import { PostGameSummary } from "./views/PostGame";
 import { TierListView } from "./views/TierList";
 import { Spinner } from "./ui/controls";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -22,14 +21,40 @@ import { ResizeGrips, useEscToHide } from "./ui/WindowControls";
 import { AugmentsView } from "./views/Augments";
 import { BuildView } from "./views/Build";
 import { EnemiesView } from "./views/Enemies";
-import { HistoryView } from "./views/History";
 import { HomeView } from "./views/Home";
-import { SettingsView } from "./views/Settings";
 
 // The Guide view is developed separately; glob-import it so the app still builds if it's absent.
 const guideModules = import.meta.glob<{ default: ComponentType }>("./views/Guide.tsx");
 const guideLoader = guideModules["./views/Guide.tsx"];
 const Guide = guideLoader ? lazy(guideLoader) : null;
+
+// Views not needed at startup load on demand (and are preloaded once the app is idle, below).
+const loadHistory = () => import("./views/History");
+const loadSettings = () => import("./views/Settings");
+const loadPostGame = () => import("./views/PostGame");
+// memo: they take no props, so a live-game snapshot re-rendering App doesn't re-render them.
+const HistoryView = memo(lazy(() => loadHistory().then((m) => ({ default: m.HistoryView }))));
+const SettingsView = memo(lazy(() => loadSettings().then((m) => ({ default: m.SettingsView }))));
+const PostGameSummary = lazy(() => loadPostGame().then((m) => ({ default: m.PostGameSummary })));
+
+/** Warm the lazy chunks after startup so opening a tab never waits on a fetch. */
+function usePreloadViews(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const run = () => {
+      void loadHistory().catch(() => {});
+      void loadSettings().catch(() => {});
+      void loadPostGame().catch(() => {});
+    };
+    const ric = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) {
+      const id = ric(run, { timeout: 2000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(run, 500);
+    return () => window.clearTimeout(id);
+  }, [ready]);
+}
 
 function GuideView() {
   if (!Guide) return <div className="view dim">The guide isn't available in this build.</div>;
@@ -167,6 +192,7 @@ export default function App() {
     if (status === "ready") void bridge.setAlwaysOnTop(onTop || miniOn).catch(() => {});
   }, [onTop, miniOn, status]);
   useLeaveHomeForGame(status === "ready", derived.mode);
+  usePreloadViews(status === "ready");
 
   const ready = status === "ready";
   const postGame = useApp((s) => s.postGame);
@@ -190,7 +216,9 @@ export default function App() {
           <Nav />
           <main className="content" key={tab}>
             <ErrorBoundary label={tab}>
-              <View tab={tab} d={derived} />
+              <Suspense fallback={null}>
+                <View tab={tab} d={derived} />
+              </Suspense>
             </ErrorBoundary>
           </main>
         </div>
@@ -199,14 +227,16 @@ export default function App() {
       {ready && <WhatsNew />}
       <TitleTips />
       {ready && postGame && (
-        <PostGameSummary
-          record={postGame}
-          onClose={actions.dismissPostGame}
-          onOpenHistory={() => {
-            actions.dismissPostGame();
-            actions.setTab("history");
-          }}
-        />
+        <Suspense fallback={null}>
+          <PostGameSummary
+            record={postGame}
+            onClose={actions.dismissPostGame}
+            onOpenHistory={() => {
+              actions.dismissPostGame();
+              actions.setTab("history");
+            }}
+          />
+        </Suspense>
       )}
       <Toasts />
       {ready && <UpdatePrompt />}
