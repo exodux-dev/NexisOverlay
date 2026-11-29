@@ -6,6 +6,7 @@ import * as bridge from "../bridge";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
+import { t } from "../i18n";
 import { ItemTooltip } from "../ui/ItemIcon";
 import "./champselect-mini.css";
 
@@ -24,18 +25,18 @@ export function ChampSelectMini({ d }: { d: Derived | null }) {
       <header className="csm-head">
         {champ ? <GameIcon src={champ.icon} name={champ.name} size={34} round /> : <span className="csm-ph" />}
         <div className="csm-who">
-          <div className="csm-name">{champ?.name ?? "Pick a champion"}</div>
+          <div className="csm-name">{champ?.name ?? t("Pick a champion")}</div>
           <div className="csm-sub">
-            {d?.gameMode ? <span>{d.gameMode === "sr" ? "Rift" : d.gameMode === "mayhem" ? "Mayhem" : d.gameMode === "aram" ? "ARAM" : "Arena"}</span> : null}
+            {d?.gameMode ? <span>{d.gameMode === "sr" ? t("Rift") : d.gameMode === "mayhem" ? "Mayhem" : d.gameMode === "aram" ? "ARAM" : "Arena"}</span> : null}
             {wr !== undefined && <span className="csm-wr">{wr.toFixed(1)}%</span>}
           </div>
         </div>
-        <button type="button" className="csm-btn" title="Close" aria-label="Close" onClick={() => void bridge.hideOverlay()}>
+        <button type="button" className="csm-btn" title={t("Close")} aria-label={t("Close")} onClick={() => void bridge.hideOverlay()}>
           <Icon name="close" size={14} />
         </button>
       </header>
       {order.length > 0 && (
-        <div className="csm-order" aria-label="Build order">
+        <div className="csm-order" aria-label={t("Build order")}>
           {order.slice(0, 6).map((rec, i) => (
             <Tip key={`${rec.item.id}-${i}`} content={<ItemTooltip item={rec.item} rec={rec} />}>
               <span className="csm-item" tabIndex={0}>
@@ -47,7 +48,7 @@ export function ChampSelectMini({ d }: { d: Derived | null }) {
       )}
       {max.length > 0 && (
         <div className="csm-skills">
-          <span className="csm-label">Max</span>
+          <span className="csm-label">{t("MAX")}</span>
           {max.map((k, i) => (
             <span key={k} className="csm-key-wrap">
               {i > 0 && <span className="csm-chev">›</span>}
@@ -57,7 +58,7 @@ export function ChampSelectMini({ d }: { d: Derived | null }) {
         </div>
       )}
       <button type="button" className="csm-expand" onClick={() => void bridge.setMiniMode(false)}>
-        <Icon name="spark" size={13} /> Expand
+        <Icon name="spark" size={13} /> {t("Expand")}
       </button>
     </div>
   );
