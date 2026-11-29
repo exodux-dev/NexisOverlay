@@ -304,7 +304,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--tree);
+  color: color-mix(in srgb, var(--tree) var(--hue-text-k, 100%), var(--text));
   border-bottom: 1px solid color-mix(in srgb, var(--tree) 35%, transparent);
   white-space: nowrap;
 }

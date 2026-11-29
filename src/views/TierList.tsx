@@ -360,7 +360,7 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
           <div className="tl-tools">
             <label className="search search-sm tl-search">
               <Icon name="search" size={14} />
-              <input value={q} placeholder="Search champions…" onChange={(e) => setQ(e.target.value)} aria-label="Search champions" />
+              <input value={q} placeholder={tx("Search champions…")} onChange={(e) => setQ(e.target.value)} aria-label="Search champions" />
               {q && (
                 <button type="button" className="tl-clear" onClick={() => setQ("")} aria-label="Clear search">
                   <Icon name="close" size={12} />

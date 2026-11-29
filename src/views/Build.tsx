@@ -357,15 +357,15 @@ function ExplorePanel({ d }: { d: Derived }) {
     <div className="explore explore-v2">
       <div className="explore-pick">
         <ChampionSearch champions={data.champions} current={me} onPick={(c) => actions.setExploreChampion(c.id)} label="Search champions for a build" slashFocus />
-        <button type="button" className="btn explore-all" onClick={() => setPick({ kind: "me" })} title="Browse every champion">
+        <button type="button" className="btn explore-all" onClick={() => setPick({ kind: "me" })} title={tx("Browse every champion")}>
           <Icon name="grid" size={15} />
-          All champions
+          {tx("All champions")}
         </button>
         {me && <FavStar id={me.id} name={me.name} size={18} className="explore-fav" />}
       </div>
       <div className="explore-block explore-enemies">
         <div className="eyebrow">
-          Enemy team <span className="dim">({enemies.length}/5)</span>
+          {tx("Enemy team")} <span className="dim">({enemies.length}/5)</span>
         </div>
         <div className="enemy-slots">
           {Array.from({ length: 5 }, (_, i) => {
@@ -378,7 +378,7 @@ function ExplorePanel({ d }: { d: Derived }) {
                   className="enemy-slot empty-slot"
                   onClick={() => setPick({ kind: "enemy", index: enemies.length })}
                   aria-label="Add enemy"
-                  title="Add enemy"
+                  title={tx("Add enemy")}
                 >
                   <Icon name="plus" size={16} />
                 </button>

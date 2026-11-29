@@ -84,7 +84,7 @@ function ModeSelect({ d }: { d: Derived }) {
             <Icon name={MODE_ICON[d.gameMode]} size={14} />
           </span>
           <span className="tb-mode-text">
-            <span className="tb-mode-kicker">Mode · {how}</span>
+            <span className="tb-mode-kicker">{`${tx("Mode")} · ${tx(how)}`}</span>
             <span className="tb-mode-name">{MODE_LABEL[d.gameMode]}</span>
           </span>
         </>
@@ -108,8 +108,8 @@ function PlaystyleSelect() {
       title={current?.hint}
       trigger={
         <>
-          <span className="tb-style-label">Playstyle</span>
-          <span className="tb-style-value">{current?.label ?? value}</span>
+          <span className="tb-style-label">{tx("Playstyle")}</span>
+          <span className="tb-style-value">{tx(current?.label ?? value)}</span>
         </>
       }
     />
@@ -123,7 +123,7 @@ function UpdatePill() {
   if (!update) return null;
   return (
     <span className="update-wrap">
-      <button type="button" className="update-pill" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={`Nexis ${update.version} is available`}>
+      <button type="button" className="update-pill" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={`Nexis ${update.version} ${tx("is available")}`}>
         <span className="update-dot" />
         {tx("Update")}
       </button>
@@ -166,7 +166,7 @@ export function TopBar({ derived }: { derived: Derived | null }) {
       {mode && (
         <span className={`mode-chip ${MODE[mode].cls}`}>
           <span className="mode-dot" />
-          {MODE[mode].label}
+          {tx(MODE[mode].label)}
         </span>
       )}
       {derived && <ModeSelect d={derived} />}
@@ -183,11 +183,11 @@ export function TopBar({ derived }: { derived: Derived | null }) {
       )}
       {inGame && game && (
         <div className="tb-stats">
-          <span className="tb-stat" title="Game time">
+          <span className="tb-stat" title={tx("Game time")}>
             <Icon name="history" size={14} />
             {clock(game.gameTime)}
           </span>
-          <span className="tb-stat tb-gold" title="Current gold">
+          <span className="tb-stat tb-gold" title={tx("Current gold")}>
             <Icon name="coin" size={14} />
             {gold(game.gold)}
           </span>
@@ -197,11 +197,11 @@ export function TopBar({ derived }: { derived: Derived | null }) {
       {derived && <PlaystyleSelect />}
       <UpdatePill />
       <WindowMenu />
-      <span className="tb-hint" title="Show / hide the overlay">
+      <span className="tb-hint" title={tx("Show / hide the overlay")}>
         <span className="tb-hint-label">{tx("Show / hide")}</span>
         <Kbd>{settings.hotkeyToggle}</Kbd>
       </span>
-      <button type="button" className="icon-btn tb-close" onClick={actions.hide} title="Hide overlay" aria-label="Hide overlay">
+      <button type="button" className="icon-btn tb-close" onClick={actions.hide} title={tx("Hide overlay")} aria-label="Hide overlay">
         <Icon name="close" size={16} />
       </button>
     </header>

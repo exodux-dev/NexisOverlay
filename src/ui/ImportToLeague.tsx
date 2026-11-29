@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { actions, useApp } from "../app/store";
 import { lcuStatus } from "../bridge";
+import { t as tx } from "../i18n";
 import { Spinner } from "./controls";
 import { Icon } from "./icons";
 import { Tip } from "./Tip";
@@ -71,7 +72,7 @@ export function ImportToLeagueButton() {
         data-testid="import-league"
       >
         {busy ? <Spinner size={13} /> : <Icon name="external" size={13} />}
-        {busy ? "Importing…" : "Import to League"}
+        {busy ? tx("Importing…") : tx("Import to League")}
       </button>
     </Tip>
   );
