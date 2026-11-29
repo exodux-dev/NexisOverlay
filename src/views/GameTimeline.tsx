@@ -5,7 +5,7 @@
 
 import { t as tx } from "../i18n";
 import { useId, useMemo, useState, type PointerEvent } from "react";
-import { summarizeTimeline, type GameTimeline, type TimelineSample } from "../engine/timeline";
+import { kdaRatio, summarizeTimeline, type GameTimeline, type TimelineSample } from "../engine/timeline";
 import type { StaticData } from "../engine/types";
 import { clock, gold } from "../ui/format";
 import { ItemIcon } from "../ui/ItemIcon";
@@ -164,16 +164,40 @@ function Spark({ pts, label, value }: { pts: Array<{ t: number; v: number }>; la
   );
 }
 
-export function GameTimelinePanel({ timeline, data, compact = false }: { timeline: GameTimeline; data: StaticData | null; compact?: boolean }) {
+/** The game's final score (the match record): the trend tiles end on it, so they match the header. */
+export interface TimelineFinal {
+  kills: number;
+  deaths: number;
+  assists: number;
+  durationSec: number;
+  cs?: number;
+}
+
+/** Ends a trend on the final value: replaces a sample at the end time, or appends one after it. */
+function withFinal(pts: Array<{ t: number; v: number }>, t: number, v: number): Array<{ t: number; v: number }> {
+  if (Number.isNaN(v)) return pts;
+  const lastT = pts[pts.length - 1]?.t;
+  if (lastT !== undefined && lastT >= t) return [...pts.slice(0, -1), { t: lastT, v }];
+  return [...pts, { t, v }];
+}
+
+export function GameTimelinePanel({ timeline, data, compact = false, final }: { timeline: GameTimeline; data: StaticData | null; compact?: boolean; final?: TimelineFinal }) {
   const sum = useMemo(() => summarizeTimeline(timeline, data), [timeline, data]);
   const headId = useId();
   const last = timeline.samples[timeline.samples.length - 1];
-  const csMin = sum.csPerMin[sum.csPerMin.length - 1]?.v;
-  const kda = sum.kda[sum.kda.length - 1]?.v;
+  // Samples are taken every ~30 s, so the last one can lag the final score: end on the record's.
+  const kdaPts = useMemo(() => (final && final.durationSec > 0 ? withFinal(sum.kda, final.durationSec, kdaRatio(final.kills, final.deaths, final.assists)) : sum.kda), [sum.kda, final]);
+  const csPts = useMemo(
+    () => (final && final.cs !== undefined && final.durationSec >= 60 ? withFinal(sum.csPerMin, final.durationSec, final.cs / (final.durationSec / 60)) : sum.csPerMin),
+    [sum.csPerMin, final],
+  );
+  const csMin = csPts[csPts.length - 1]?.v;
+  const kda = kdaPts[kdaPts.length - 1]?.v;
   const spike = sum.timings.find((x) => x.legendaryNo === 3);
   return (
     <div className={`gtl ${compact ? "gtl-compact" : ""}`}>
-      <div className="gtl-row">
+      <div className="gtl-top">
+      <div className="gtl-row gtl-timings">
         <div className="gtl-row-head">
           <span className="gtl-label" id={headId}>
             Item timings
@@ -205,6 +229,13 @@ export function GameTimelinePanel({ timeline, data, compact = false }: { timelin
           </ol>
         )}
       </div>
+        {(csPts.length > 0 || kdaPts.length > 0) && (
+          <div className="gtl-trends">
+            <Spark pts={csPts} label="CS / min" value={csMin === undefined ? "—" : csMin.toFixed(1)} />
+            <Spark pts={kdaPts} label="KDA" value={kda === undefined ? "—" : final && final.deaths === 0 ? "Perfect" : kda.toFixed(2)} />
+          </div>
+        )}
+      </div>
       {timeline.samples.length > 1 && (
         <div className="gtl-row">
           <div className="gtl-row-head">
@@ -217,12 +248,6 @@ export function GameTimelinePanel({ timeline, data, compact = false }: { timelin
             )}
           </div>
           <GoldChart samples={timeline.samples} levels={timeline.levels} itemTimes={sum.timings.filter((x) => x.legendaryNo).map((x) => x.t)} />
-        </div>
-      )}
-      {(sum.csPerMin.length > 0 || sum.kda.length > 0) && (
-        <div className="gtl-trends">
-          <Spark pts={sum.csPerMin} label="CS / min" value={csMin === undefined ? "—" : csMin.toFixed(1)} />
-          <Spark pts={sum.kda} label="KDA" value={kda === undefined ? "—" : kda.toFixed(2)} />
         </div>
       )}
     </div>

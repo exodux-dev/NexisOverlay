@@ -55,6 +55,24 @@
   white-space: nowrap;
 }
 
+/* Item timings and the CS/min + KDA tiles share a row; the tiles wrap below when the timings
+   need the width (many items, long headline). */
+.gtl-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px 16px;
+  min-width: 0;
+}
+.gtl-timings {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+.gtl-top > .gtl-trends {
+  flex: 1 0 300px;
+  max-width: 100%;
+}
+
 /* item timings */
 .gtl-items {
   display: flex;
@@ -304,6 +322,8 @@
   }
 }
 /* History detail is wide: keep the chart's text at a readable scale. */
+.gtl-compact .gtl-top,
+.gtl-compact > .gtl-row,
 .gtl-compact .gtl-plot,
 .gtl-compact .gtl-trends {
   max-width: 720px;
