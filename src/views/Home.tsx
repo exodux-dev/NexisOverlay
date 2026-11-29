@@ -200,7 +200,10 @@ function Hero({ d, data, patch, featured, recent }: { d: Derived; data: StaticDa
         <div className="home-hero-top">
           <div className="home-hero-meta">
             <span className="home-patch">
-              <span className="home-patch-k" title={patch && patch !== displayPatch(data.version) ? `Stats are from patch ${patch}; the game is on ${displayPatch(data.version)}` : undefined}>
+              <span
+                className="home-patch-k"
+                title={patch && patch !== displayPatch(data.version) ? tf("Stats are from patch {patch}; the game is on {game}", { patch, game: displayPatch(data.version) ?? "" }) : undefined}
+              >
                 {patch && patch !== displayPatch(data.version) ? tx("Stats patch") : tx("Patch")}
               </span>
               <span className="home-patch-v">{patch ?? "—"}</span>
@@ -213,15 +216,15 @@ function Hero({ d, data, patch, featured, recent }: { d: Derived; data: StaticDa
             <span className="home-mode-how">{tx(how)}</span>
             <h1 className="home-mode-name">{MODE_LABEL[d.gameMode]}</h1>
           </div>
-          <Segmented size="sm" label="Game mode" options={MODE_OPTIONS} value={pref} onChange={(m) => void actions.setMode(m)} />
+          <Segmented size="sm" label={tx("Game mode")} options={MODE_OPTIONS} value={pref} onChange={(m) => void actions.setMode(m)} />
         </div>
         <ChampionSearch data={data} />
         {recent.length > 0 && (
-          <div className="home-recent" aria-label="Recent champions">
+          <div className="home-recent" aria-label={tx("Recent champions")}>
             <span className="home-recent-k">{tx("Jump back in")}</span>
             <div className="home-recent-chips">
               {recent.map((c) => (
-                <button key={c.id} type="button" className="home-chip" onClick={() => openBuild(c.id)} title={`Open ${c.name}'s build`}>
+                <button key={c.id} type="button" className="home-chip" onClick={() => openBuild(c.id)} title={tf("Open {name}'s build", { name: c.name })}>
                   <GameIcon src={c.icon} name={c.name} size={22} round />
                   <span>{c.name}</span>
                 </button>
@@ -242,7 +245,7 @@ function TierLine({ row, mode, loading }: { row?: ChampionTierRow; mode: GameMod
       <span className="home-tierline">
         <TierBadge tier={row.tier} size="sm" />
         <span className={`home-wr ${wrTone(row.winRate)}`}>{fmtPct(row.winRate)}</span>
-        <span className="home-wr-k">{rateLabel(mode, "WR")}</span>
+        <span className="home-wr-k">{tx(rateLabel(mode, "WR"))}</span>
       </span>
     );
   if (loading) return <Skeleton w={64} h={14} />;
@@ -253,7 +256,7 @@ function TierLine({ row, mode, loading }: { row?: ChampionTierRow; mode: GameMod
 function TierMoveBadge({ m, since }: { m: Mover; since: string }) {
   const up = m.tierDelta > 0;
   return (
-    <span className={`home-move-badge ${up ? "is-up" : "is-down"}`} title={`${up ? "Up" : "Down"} from ${m.oldTier} to ${m.newTier} tier since patch ${since}`}>
+    <span className={`home-move-badge ${up ? "is-up" : "is-down"}`} title={tf(up ? "Up from {old} to {new} tier since patch {patch}" : "Down from {old} to {new} tier since patch {patch}", { old: m.oldTier, new: m.newTier, patch: since })}>
       <span aria-hidden="true">{up ? "▲" : "▼"}</span> {m.oldTier}→{m.newTier}
     </span>
   );
@@ -310,7 +313,7 @@ function Favorites({
             const move = tierChange(prev, row);
             return (
               <div key={c.id} className="home-fav">
-                <button type="button" className="home-fav-main" onClick={() => openBuild(c.id)} title={`Open ${c.name}'s build`}>
+                <button type="button" className="home-fav-main" onClick={() => openBuild(c.id)} title={tf("Open {name}'s build", { name: c.name })}>
                   <span className="home-fav-ico">
                     <GameIcon src={c.icon} name={c.name} size={44} />
                     {move && prev && <TierMoveBadge m={move} since={prev.patch} />}
@@ -328,7 +331,7 @@ function Favorites({
       )}
       {adding && (
         <ChampionPicker
-          title="Add a favorite"
+          title={tx("Add a favorite")}
           champions={data.champions}
           exclude={favs}
           onClose={() => setAdding(false)}
@@ -350,7 +353,12 @@ function PoolCoach({ data, mode, rows, position }: { data: StaticData; mode: Gam
   const picks = useMemo(() => poolSuggestions({ data, history: historyForMode(history, mode), rows, mode, position }), [data, history, mode, rows, position]);
   if (!picks.length) return null;
   return (
-    <Card title="Grow your pool" icon="spark" className="home-pool" extra={<span className="home-sub">{MODE_LABEL[mode]}{position ? ` · ${POSITION_LABEL[position]}` : ""}</span>}>
+    <Card title="Grow your pool" icon="spark" className="home-pool" extra={
+        <span className="home-sub">
+          {MODE_LABEL[mode]}
+          {position ? ` · ${tx(POSITION_LABEL[position])}` : ""}
+        </span>
+      }>
       <ul className="pool-list">
         {picks.map((p) => (
           <li key={p.champion.id}>
@@ -361,14 +369,14 @@ function PoolCoach({ data, mode, rows, position }: { data: StaticData; mode: Gam
                 actions.setExploreChampion(p.champion.id);
                 actions.setTab("build");
               }}
-              title={`Open the ${p.champion.name} build`}
+              title={tf("Open the {name} build", { name: p.champion.name })}
             >
               <GameIcon src={p.champion.icon} name={p.champion.name} size={36} round />
               <span className="pool-text">
                 <strong>{p.champion.name}</strong>
                 <span>
-                  {(p.row.winRate * 100).toFixed(1)}% WR this patch
-                  {p.like ? ` · plays like your ${p.like.name}` : ""}
+                  {tf("{wr}% WR this patch", { wr: (p.row.winRate * 100).toFixed(1) })}
+                  {p.like ? ` · ${tf("plays like your {name}", { name: p.like.name })}` : ""}
                 </span>
               </span>
             </button>
@@ -388,7 +396,7 @@ function FormCard({ data, mode }: { data: StaticData; mode: GameModeKind }) {
   const champ = (id: string) => findChampion(data, id);
   const link = (
     <button type="button" className="home-link" onClick={() => actions.setTab("history")}>
-      History <Icon name="chevron" size={13} />
+      {tx("History")} <Icon name="chevron" size={13} />
     </button>
   );
 
@@ -439,14 +447,21 @@ function FormCard({ data, mode }: { data: StaticData; mode: GameModeKind }) {
           </svg>
           <span className="home-ring-text">
             <span className={`home-ring-pct ${wrTone(wr)}`}>{winRate(wr)}</span>
-            <span className="home-ring-k">{rateLabel(mode, "Win rate")}</span>
+            <span className="home-ring-k">{tx(rateLabel(mode, "Win rate"))}</span>
           </span>
         </div>
         <div className="home-form-stats">
           <div className="home-stat">
             <span className="home-stat-k">{tx("Record")}</span>
             <span className="home-stat-v">
-              <span className="tone-win">{f.wins}W</span> <span className="tone-loss">{f.losses}L</span>
+              <span className="tone-win">
+                {f.wins}
+                {tx("W||wins")}
+              </span>{" "}
+              <span className="tone-loss">
+                {f.losses}
+                {tx("L||losses")}
+              </span>
             </span>
           </div>
           <div className="home-stat">
@@ -457,37 +472,38 @@ function FormCard({ data, mode }: { data: StaticData; mode: GameModeKind }) {
             </span>
           </div>
           {mp && f.mostPlayed && (
-            <button type="button" className="home-stat home-stat-btn" onClick={() => openBuild(mp.id)} title={`Open ${mp.name}'s build`}>
+            <button type="button" className="home-stat home-stat-btn" onClick={() => openBuild(mp.id)} title={tf("Open {name}'s build", { name: mp.name })}>
               <span className="home-stat-k">{tx("Most played")}</span>
               <span className="home-stat-champ">
                 <GameIcon src={mp.icon} name={mp.name} size={22} round />
                 <span className="home-stat-v">{mp.name}</span>
               </span>
               <span className="home-stat-sub">
-                {f.mostPlayed.games} {f.mostPlayed.games === 1 ? "game" : "games"} · {f.mostPlayed.wins}W
+                {f.mostPlayed.games} {tx(f.mostPlayed.games === 1 ? "game" : "games")} · {f.mostPlayed.wins}
+                {tx("W||wins")}
               </span>
             </button>
           )}
         </div>
       </div>
-      <div className="home-strip" aria-label={`Last ${f.games} games`}>
+      <div className="home-strip" aria-label={tf("Last {n} games", { n: f.games })}>
         {f.results.map((r) => {
           const c = champ(r.champion);
           return (
-            <span key={r.id} className={`home-strip-g ${r.win ? "is-win" : "is-loss"}`} title={`${r.win ? "Win" : "Loss"} · ${c?.name ?? r.champion} · ${r.kda} · ${relativeDate(r.date)}`}>
+            <span key={r.id} className={`home-strip-g ${r.win ? "is-win" : "is-loss"}`} title={`${tx(r.win ? "Win" : "Loss")} · ${c?.name ?? r.champion} · ${r.kda} · ${relativeDate(r.date)}`}>
               <GameIcon src={c?.icon} name={c?.name ?? r.champion} size={26} />
-              <span className="home-strip-r">{r.win ? "W" : "L"}</span>
+              <span className="home-strip-r">{tx(r.win ? "W||wins" : "L||losses")}</span>
             </span>
           );
         })}
       </div>
       <div className="home-form-foot">
         <span>
-          Last {f.games} {scoped ? MODE_LABEL[mode] : ""} {f.games === 1 ? "game" : "games"}
+          {scoped ? tf(f.games === 1 ? "Last {n} {mode} game" : "Last {n} {mode} games", { n: f.games, mode: MODE_LABEL[mode] }) : tf(f.games === 1 ? "Last {n} game" : "Last {n} games", { n: f.games })}
         </span>
         {f.streak && f.streak.count >= 2 && (
           <span className={f.streak.win ? "tone-win" : "tone-loss"}>
-            {f.streak.count} {f.streak.win ? "win" : "loss"} streak
+            {tf(f.streak.win ? "{n} win streak" : "{n} loss streak", { n: f.streak.count })}
           </span>
         )}
       </div>
@@ -508,7 +524,11 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
       className="home-card home-top"
       extra={
         <>
-          {mode === "sr" && position && <span className="home-role">{POSITION_LABEL[position]} · your last role</span>}
+          {mode === "sr" && position && (
+            <span className="home-role">
+              {tx(POSITION_LABEL[position])} · {tx("your last role")}
+            </span>
+          )}
           <button type="button" className="home-link" onClick={() => actions.setTab("tiers")}>
             {tx("Tier list")} <Icon name="chevron" size={13} />
           </button>
@@ -522,11 +542,11 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
           title="Live stats are off"
           action={
             <button type="button" className="btn btn-sm" onClick={() => actions.setTab("settings")}>
-              Settings
+              {tx("Settings")}
             </button>
           }
         >
-          Turn them on in Settings → Data to see this patch's strongest champions.
+          {tx("Turn them on in Settings → Data to see this patch's strongest champions.")}
         </Empty>
       ) : picks.length === 0 && status === "loading" ? (
         <div className="home-top-list">
@@ -547,11 +567,11 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
           action={
             <button type="button" className="btn btn-sm" onClick={() => void actions.loadTierList(mode, true)}>
               <Icon name="refresh" size={13} />
-              Retry
+              {tx("Retry")}
             </button>
           }
         >
-          {status === "error" ? "Check your internet connection — the stats site didn't answer." : "No champions listed for this mode yet."}
+          {tx(status === "error" ? "Check your internet connection — the stats site didn't answer." : "No champions listed for this mode yet.")}
         </Empty>
       ) : (
         <div className="home-top-list">
@@ -559,7 +579,7 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
             <span>#</span>
             <span />
             <span>{tx("Champion")}</span>
-            <span className="num">{rateLabel(mode, "Win")}</span>
+            <span className="num">{tx(mode === "arena" ? rateLabel(mode) : "Win||table header")}</span>
             <span className="num home-top-pr">{tx("Pick")}</span>
           </div>
           {picks.map((r, i) => {
@@ -569,11 +589,11 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
               <div key={`${r.championKey}-${r.position ?? ""}`} className="home-top-row">
                 <span className="home-top-rank">{i + 1}</span>
                 <TierBadge tier={r.tier} size="sm" />
-                <button type="button" className="home-top-main" onClick={() => openBuild(r.championKey)} title={`Open ${name}'s build`}>
+                <button type="button" className="home-top-main" onClick={() => openBuild(r.championKey)} title={tf("Open {name}'s build", { name })}>
                   <GameIcon src={c?.icon} name={name} size={34} />
                   <span className="home-top-name">
                     <span>{name}</span>
-                    <span className="home-top-sub">{r.position ? POSITION_LABEL[r.position] : c ? ARCHETYPE_LABEL[c.archetype] : ""}</span>
+                    <span className="home-top-sub">{r.position ? tx(POSITION_LABEL[r.position]) : c ? tx(ARCHETYPE_LABEL[c.archetype]) : ""}</span>
                   </span>
                 </button>
                 <span className={`num home-top-wr ${wrTone(r.winRate)}`}>{fmtPct(r.winRate)}</span>
@@ -602,7 +622,7 @@ function MoverRow({ m, data }: { m: Mover; data: StaticData }) {
   const name = c?.name ?? m.id;
   const up = m.wrDelta >= 0;
   return (
-    <button type="button" className="home-mover" onClick={() => openBuild(m.id)} title={`Open ${name}'s build`}>
+    <button type="button" className="home-mover" onClick={() => openBuild(m.id)} title={tf("Open {name}'s build", { name })}>
       <GameIcon src={c?.icon} name={name} size={30} />
       <span className="home-mover-name">
         <span>{name}</span>
@@ -610,7 +630,7 @@ function MoverRow({ m, data }: { m: Mover; data: StaticData }) {
           {fmtPct(m.oldWr)} → {fmtPct(m.newWr)}
         </span>
       </span>
-      <span className="home-mover-tiers" aria-label={m.tierDelta ? `Tier ${m.oldTier} to ${m.newTier}` : `Tier ${m.newTier}, unchanged`}>
+      <span className="home-mover-tiers" aria-label={m.tierDelta ? tf("Tier {old} to {new}", { old: m.oldTier, new: m.newTier }) : tf("Tier {new}, unchanged", { new: m.newTier })}>
         {m.tierDelta !== 0 ? (
           <>
             <span className="home-mover-old">{m.oldTier}</span>
@@ -621,7 +641,7 @@ function MoverRow({ m, data }: { m: Mover; data: StaticData }) {
         ) : null}
         <TierBadge tier={m.newTier} size="sm" />
       </span>
-      <span className={`home-mover-delta num ${up ? "is-up" : "is-down"}`} title={`${fmtDelta(m.wrDelta)} pts since last patch`}>
+      <span className={`home-mover-delta num ${up ? "is-up" : "is-down"}`} title={tf("{delta} pts since last patch", { delta: fmtDelta(m.wrDelta) })}>
         {fmtDelta(m.wrDelta)}
       </span>
     </button>
@@ -635,10 +655,12 @@ function MoverList({ kind, list, data, mode }: { kind: "up" | "down"; list: Move
         <span className="home-movers-glyph" aria-hidden="true">
           {kind === "up" ? "▲" : "▼"}
         </span>
-        {kind === "up" ? "Risers" : "Fallers"}
-        <span className="home-movers-k">Δ {rateLabel(mode, "WR")} pts</span>
+        {tx(kind === "up" ? "Risers" : "Fallers")}
+        <span className="home-movers-k">
+          Δ {tx(rateLabel(mode, "WR"))} {tx("pts")}
+        </span>
       </div>
-      {list.length ? list.map((m) => <MoverRow key={`${m.id}-${m.position ?? ""}`} m={m} data={data} />) : <div className="home-movers-none">No big {kind === "up" ? "gains" : "drops"}</div>}
+      {list.length ? list.map((m) => <MoverRow key={`${m.id}-${m.position ?? ""}`} m={m} data={data} />) : <div className="home-movers-none">{tx(kind === "up" ? "No big gains" : "No big drops")}</div>}
     </div>
   );
 }
@@ -669,9 +691,9 @@ function PatchMovers({
       className="home-card home-movers"
       extra={
         prev && patch ? (
-          <span className="home-movers-patches" title={`Compared with the tier list Nexis saw on patch ${displayPatch(prev.patch)}`}>
+          <span className="home-movers-patches" title={tf("Compared with the tier list Nexis saw on patch {patch}", { patch: displayPatch(prev.patch) ?? "" })}>
             {displayPatch(prev.patch)} <span aria-hidden="true">→</span> {patch}
-            {mode === "sr" && position ? ` · ${POSITION_LABEL[position]}` : ""}
+            {mode === "sr" && position ? ` · ${tx(POSITION_LABEL[position])}` : ""}
           </span>
         ) : undefined
       }
@@ -684,7 +706,7 @@ function PatchMovers({
         </div>
       ) : !rows?.length ? (
         <Empty compact icon="tiers" title="No tier list yet">
-          Movers appear once this mode's tier list has loaded.
+          {tx("Movers appear once this mode's tier list has loaded.")}
         </Empty>
       ) : !prev ? (
         <Empty compact icon="info" title="No previous patch yet">
@@ -692,7 +714,7 @@ function PatchMovers({
         </Empty>
       ) : !any ? (
         <Empty compact icon="check" title="A quiet patch">
-          No champion changed tier or moved 1 pt in win rate since {displayPatch(prev.patch)}.
+          {tf("No champion changed tier or moved 1 pt in win rate since {patch}.", { patch: displayPatch(prev.patch) ?? "" })}
         </Empty>
       ) : (
         <div className="home-movers-grid">
@@ -728,9 +750,9 @@ function QuickActions({ mode }: { mode: GameModeKind }) {
     setBusy(true);
     try {
       await Promise.all([actions.refreshData(), actions.loadTierList(mode, true)]);
-      toast("Stats refreshed", "good");
+      toast(tx("Stats refreshed"), "good");
     } catch (e) {
-      toast("Couldn't refresh stats", "bad", { detail: String(e) });
+      toast(tx("Couldn't refresh stats"), "bad", { detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -754,7 +776,7 @@ function QuickActions({ mode }: { mode: GameModeKind }) {
           sub={hudKey ? tf("Or {key} in game", { key: hudKey }) : "Drag & resize the mini HUD"}
           onClick={() => {
             void setHudEdit(true, true);
-            if (!isTauri) toast("Layout editing runs in the desktop app", "info", { detail: "Open the HUD view (?view=hud) to try it in a browser." });
+            if (!isTauri) toast(tx("Layout editing runs in the desktop app"), "info", { detail: tx("Open the HUD view (?view=hud) to try it in a browser.") });
           }}
         />
         <QuickAction icon="refresh" title={busy ? "Refreshing…" : "Refresh stats"} sub="Re-download builds & tiers" onClick={() => void refresh()} />

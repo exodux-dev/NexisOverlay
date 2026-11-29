@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { actions, useApp } from "../app/store";
 import { lcuStatus } from "../bridge";
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { Spinner } from "./controls";
 import { Icon } from "./icons";
 import { Tip } from "./Tip";
@@ -41,12 +41,12 @@ export function ImportToLeagueButton() {
   const connected = useLeagueClientConnected();
   const [busy, setBusy] = useState(false);
   const enabled = li.runes || li.itemSets;
-  const what = [li.runes && "rune page", li.itemSets && "item set"].filter(Boolean).join(" + ");
+  const what = [li.runes && tx("rune page"), li.itemSets && tx("item set")].filter(Boolean).join(" + ");
 
   let tip: string;
-  if (!connected) tip = "Open the League client to import. Nexis writes a rune page and an item set to the client — never to the game.";
-  else if (!enabled) tip = "Off by default. Turn it on in Settings → General → League client.";
-  else tip = `Writes the ${what} for this champion into the League client (replaces only pages / sets named "Nexis: …").`;
+  if (!connected) tip = tx("Open the League client to import. Nexis writes a rune page and an item set to the client — never to the game.");
+  else if (!enabled) tip = tx("Off by default. Turn it on in Settings → General → League client.");
+  else tip = tf('Writes the {what} for this champion into the League client (replaces only pages / sets named "Nexis: …").', { what });
 
   const onClick = async () => {
     if (!enabled) {

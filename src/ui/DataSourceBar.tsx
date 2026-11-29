@@ -1,5 +1,5 @@
 import { actions, useApp, type Derived } from "../app/store";
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { opggPosition } from "../engine/sources/opgg";
 import { POSITION_LABEL } from "../engine/sources/tierlists";
 import { DATA_SOURCE_LABEL, missingBuildsWarning, type DataSourceId } from "../engine/dataSource";
@@ -32,14 +32,14 @@ export function DataSourceBar({ d }: { d: Derived }) {
       <span className="dim small">{tx("Data source")}</span>
       <Segmented<DataSourceId>
         size="sm"
-        label="Data source"
+        label={tx("Data source")}
         value={s.selected}
         onChange={(id) => void actions.setDataSource(d.gameMode, id)}
         options={s.available.map((id) => ({ value: id, label: DATA_SOURCE_LABEL[id], hint: HINT[id] }))}
       />
-      <Pill tone={s.active === "none" ? "muted" : "teal"} dot title="Source driving the build, runes, skill order and augment ranking">
-        Using {ACTIVE_LABEL[s.active]}
-        {st && st.games > 0 ? ` · ${games(st.games)} games · ${((st.wins / st.games) * 100).toFixed(1)}% ${metric}` : ""}
+      <Pill tone={s.active === "none" ? "muted" : "teal"} dot title={tx("Source driving the build, runes, skill order and augment ranking")}>
+        {tf("Using {source}", { source: tx(ACTIVE_LABEL[s.active]) })}
+        {st && st.games > 0 ? ` · ${games(st.games)} ${tx("games")} · ${((st.wins / st.games) * 100).toFixed(1)}% ${metric}` : ""}
       </Pill>
       {s.notice && (
         <Pill tone="gold" dot>
@@ -47,7 +47,7 @@ export function DataSourceBar({ d }: { d: Derived }) {
         </Pill>
       )}
       {!s.notice && missingBuildsWarning(s) && (
-        <Pill tone="red" dot title="Settings → Data → Refresh stats now; if it stays, send Diagnostics">
+        <Pill tone="red" dot title={tx("Settings → Data → Refresh stats now; if it stays, send Diagnostics")}>
           {missingBuildsWarning(s)}
         </Pill>
       )}
@@ -67,12 +67,12 @@ function RolePicker({ d }: { d: Derived }) {
       <span className="dim small">{tx("Role")}</span>
       <Segmented<"" | (typeof ROLES)[number]>
         size="sm"
-        label="Role"
+        label={tx("Role")}
         value={value}
         onChange={(r) => void actions.setSrRole(r)}
         options={[
-          { value: "", label: !value && auto ? `Auto · ${POSITION_LABEL[auto]}` : "Auto", hint: "Champ select's role, or the champion's main role" },
-          ...ROLES.map((r) => ({ value: r, label: POSITION_LABEL[r], hint: `Show the ${POSITION_LABEL[r]} build, runes and stats` })),
+          { value: "", label: !value && auto ? `${tx("Auto")} · ${tx(POSITION_LABEL[auto])}` : "Auto", hint: "Champ select's role, or the champion's main role" },
+          ...ROLES.map((r) => ({ value: r, label: POSITION_LABEL[r], hint: tf("Show the {role} build, runes and stats", { role: tx(POSITION_LABEL[r]) }) })),
         ]}
       />
     </>

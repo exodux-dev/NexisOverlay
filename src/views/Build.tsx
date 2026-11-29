@@ -1,5 +1,5 @@
 import { Children, Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { yourBestPicks } from "../engine/yourPicks";
 import { historyForMode } from "../engine/mode";
 import { DataSourceBar } from "../ui/DataSourceBar";
@@ -72,7 +72,7 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
         </>
       }
     >
-      <div className="order-source" title={srcTitle}>
+      <div className="order-source" title={tx(srcTitle)}>
         {plan.sourceLabel}
       </div>
       {arena && <ArenaPlacement stats={d.championStats} className="order-arena small" showTop4={false} />}
@@ -99,7 +99,7 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
                   </div>
                 </Tip>
                 <span className={`slot-name ${rec.item.name.split(" ").some((w) => w.length > 11) ? "slot-name-long" : ""}`}>{rec.item.name}</span>
-                <span className={`kind-badge kind-${rec.kind}`}>{isNext ? "Next" : KIND_LABEL[rec.kind]}</span>
+                <span className={`kind-badge kind-${rec.kind}`}>{tx(isNext ? "Next" : KIND_LABEL[rec.kind])}</span>
               </li>
             </Fragment>
           );
@@ -107,7 +107,7 @@ function BuildOrder({ plan }: { plan: BuildPlan }) {
       </ol>
       <CoreOptions plan={plan} onChoose={chooser(d)} top4={arena} />
       <div className="order-foot">
-        <span className="ps-chip">{playstyleLabel(plan.playstyle)}</span>
+        <span className="ps-chip">{tx(playstyleLabel(plan.playstyle))}</span>
         <span className="dim">{plan.playstyleReason}</span>
       </div>
     </Card>
@@ -142,7 +142,7 @@ function Situational({ plan }: { plan: BuildPlan }) {
                 <div className="sit-body">
                   <div className="sit-top">
                     <span className="sit-name">{rec.item.name}</span>
-                    {rec.counter && <span className="counter-chip">{COUNTER_LABEL[rec.counter]}</span>}
+                    {rec.counter && <span className="counter-chip">{tx(COUNTER_LABEL[rec.counter])}</span>}
                   </div>
                   {/* Stats on their own line so every row has the same shape, whatever the tag length. */}
                   {rec.winRate && (
@@ -157,7 +157,7 @@ function Situational({ plan }: { plan: BuildPlan }) {
                   ))}
                 </div>
                 <div className="sit-urgency">
-                  <span className={`lvl lvl-${lvl}`}>{LEVEL_LABEL[lvl]}</span>
+                  <span className={`lvl lvl-${lvl}`}>{tx(LEVEL_LABEL[lvl])}</span>
                   <Meter value={rec.urgency ?? 0} tone={LEVEL_TONE[lvl]} />
                 </div>
               </li>
@@ -220,7 +220,7 @@ function Starter({ plan, startGold, d }: { plan: BuildPlan; startGold: number; d
       icon="play"
       extra={
         <span className="dim small tnum">
-          {fromStats && d.gameMode === "arena" ? `${gold(total)}g · ${plan.starterPicked ? "your pick" : "most played"}` : `${gold(total)} / ${gold(startGold)}g`}
+          {fromStats && d.gameMode === "arena" ? `${gold(total)}g · ${tx(plan.starterPicked ? "your pick" : "most played")}` : `${gold(total)} / ${gold(startGold)}g`}
         </span>
       }
     >
@@ -237,12 +237,14 @@ function Starter({ plan, startGold, d }: { plan: BuildPlan; startGold: number; d
       <StarterOptions plan={plan} onChoose={chooser(d)} top4={d.gameMode === "arena"} />
       <div className="dim small">
         {!fromStats
-          ? `Components toward ${plan.order[0]?.item.name ?? "your first item"}.`
-          : plan.starterPicked
-            ? "Your pick — used for the shop advice and the item set."
-            : d.gameMode === "arena"
-              ? "What most players buy in the first shop round."
-              : "What most players start with."}
+          ? tf("Components toward {item}.", { item: plan.order[0]?.item.name ?? tx("your first item") })
+          : tx(
+              plan.starterPicked
+                ? "Your pick — used for the shop advice and the item set."
+                : d.gameMode === "arena"
+                  ? "What most players buy in the first shop round."
+                  : "What most players start with.",
+            )}
       </div>
     </Card>
   );
@@ -284,7 +286,7 @@ function Swaps({ plan }: { plan: BuildPlan }) {
       <ul className="swap-list">
         {plan.swaps.map((s) => (
           <li key={s.sell.id}>
-            <Tip content={<ItemTooltip item={s.sell} note="Sell" />}>
+            <Tip content={<ItemTooltip item={s.sell} note={tx("Sell")} />}>
               <GameIcon src={s.sell.icon} name={s.sell.name} size={32} className="swap-sell" />
             </Tip>
             <Icon name="chevron" size={14} className="dim" />
@@ -293,7 +295,7 @@ function Swaps({ plan }: { plan: BuildPlan }) {
             </Tip>
             <div className="swap-text">
               <div>
-                Sell <strong>{s.sell.name}</strong> for <strong>{s.buy.item.name}</strong>
+                {tx("Sell")} <strong>{s.sell.name}</strong> {tx("for")} <strong>{s.buy.item.name}</strong>
               </div>
               <div className="dim small">{s.buy.reasons[0]}</div>
             </div>
@@ -311,7 +313,7 @@ function TeamIcons({ players, me }: { players: PlayerState[]; me?: PlayerState }
   return (
     <div className="team-icons">
       {list.map((p, i) => (
-        <Tip key={`${p.championName}-${i}`} content={<span className="tt-plain">{p.isMe ? `${p.championName} (you)` : p.championName}</span>}>
+        <Tip key={`${p.championName}-${i}`} content={<span className="tt-plain">{p.isMe ? `${p.championName} (${tx("you")})` : p.championName}</span>}>
           <GameIcon src={p.champion?.icon} name={p.championName} size={34} round className={p.isMe ? "me-ring" : ""} />
         </Tip>
       ))}
@@ -356,7 +358,7 @@ function ExplorePanel({ d }: { d: Derived }) {
   return (
     <div className="explore explore-v2">
       <div className="explore-pick">
-        <ChampionSearch champions={data.champions} current={me} onPick={(c) => actions.setExploreChampion(c.id)} label="Search champions for a build" slashFocus />
+        <ChampionSearch champions={data.champions} current={me} onPick={(c) => actions.setExploreChampion(c.id)} label={tx("Search champions for a build")} slashFocus />
         <button type="button" className="btn explore-all" onClick={() => setPick({ kind: "me" })} title={tx("Browse every champion")}>
           <Icon name="grid" size={15} />
           {tx("All champions")}
@@ -377,7 +379,7 @@ function ExplorePanel({ d }: { d: Derived }) {
                   type="button"
                   className="enemy-slot empty-slot"
                   onClick={() => setPick({ kind: "enemy", index: enemies.length })}
-                  aria-label="Add enemy"
+                  aria-label={tx("Add enemy")}
                   title={tx("Add enemy")}
                 >
                   <Icon name="plus" size={16} />
@@ -385,13 +387,13 @@ function ExplorePanel({ d }: { d: Derived }) {
               );
             return (
               <div key={c.id} className="enemy-slot">
-                <button type="button" className="enemy-slot-btn" onClick={() => setPick({ kind: "enemy", index: i })} title={`Change ${c.name}`}>
+                <button type="button" className="enemy-slot-btn" onClick={() => setPick({ kind: "enemy", index: i })} title={tf("Change {name}", { name: c.name })}>
                   <GameIcon src={c.icon} name={c.name} size={44} />
                 </button>
                 <button
                   type="button"
                   className="enemy-remove"
-                  aria-label={`Remove ${c.name}`}
+                  aria-label={tf("Remove {name}", { name: c.name })}
                   onClick={() => actions.setExploreEnemies(explore.enemies.filter((_, j) => j !== i))}
                 >
                   <Icon name="close" size={10} strokeWidth={3} />
@@ -407,13 +409,13 @@ function ExplorePanel({ d }: { d: Derived }) {
             exclude={[...explore.enemies, ...(me ? [me.id] : [])]}
             onPick={(c) => actions.setExploreEnemies([...explore.enemies, c.id].slice(0, 5))}
             placeholder="Add an enemy…"
-            label="Add an enemy champion"
+            label={tx("Add an enemy champion")}
           />
         )}
       </div>
       {pick && (
         <ChampionPicker
-          title={pick.kind === "me" ? "Choose your champion" : "Choose an enemy"}
+          title={tx(pick.kind === "me" ? "Choose your champion" : "Choose an enemy")}
           champions={data.champions}
           exclude={pick.kind === "enemy" ? explore.enemies : []}
           onPick={onPick}
@@ -435,7 +437,7 @@ function ChampSelectPanel() {
           {cs.team.map((c) => (
             <div key={c.id} className={`cs-champ ${c.id === mine ? "cs-me" : ""}`}>
               <GameIcon src={c.icon} name={c.name} size={44} round />
-              <span>{c.id === mine ? "You" : c.name}</span>
+              <span>{c.id === mine ? tx("You") : c.name}</span>
             </div>
           ))}
         </div>
@@ -454,7 +456,7 @@ function ChampSelectPanel() {
       )}
       <div className="cs-note">
         <Icon name="info" size={15} />
-        Enemy team appears once the game loads — counters update automatically.
+        {tx("Enemy team appears once the game loads — counters update automatically.")}
       </div>
     </div>
   );
@@ -473,11 +475,11 @@ function StyleBar({ d }: { d: Derived }) {
       <div className="style-label">
         <span className="eyebrow">{tx("Build style")}</span>
         <span className="style-sub">
-          {base.name} · {ARCHETYPE_LABEL[(d.champion ?? base).archetype]}
+          {base.name} · {tx(ARCHETYPE_LABEL[(d.champion ?? base).archetype])}
         </span>
       </div>
       <Segmented<string>
-        label="Build style"
+        label={tx("Build style")}
         value={v.id}
         onChange={(id) => void actions.setBuildStyle(base.id, id)}
         options={d.variants.map((x) => ({
@@ -486,7 +488,7 @@ function StyleBar({ d }: { d: Derived }) {
           label: (
             <>
               {x.label}
-              {recVariant?.id === x.id && <span className="rec-dot" aria-label="recommended" />}
+              {recVariant?.id === x.id && <span className="rec-dot" aria-label={tx("recommended")} />}
             </>
           ),
         }))}
@@ -499,11 +501,11 @@ function StyleBar({ d }: { d: Derived }) {
             onClick={() => void actions.setBuildStyle(base.id, recVariant.id)}
           >
             <Icon name={recVariant.id === v.id ? "check" : "spark"} size={13} />
-            {recVariant.id === v.id ? "Recommended vs this comp" : `Recommended vs this comp: ${recVariant.label}`}
+            {recVariant.id === v.id ? tx("Recommended vs this comp") : `${tx("Recommended vs this comp")}: ${recVariant.label}`}
           </button>
         </Tip>
       ) : (
-        <span className="style-blurb">{v.blurb ?? `Items and augments ranked for a ${ARCHETYPE_LABEL[v.archetype].toLowerCase()} build.`}</span>
+        <span className="style-blurb">{v.blurb ?? tf("Items and augments ranked for a {style} build.", { style: tx(ARCHETYPE_LABEL[v.archetype]).toLowerCase() })}</span>
       )}
     </div>
   );
@@ -529,7 +531,7 @@ function SkillStrip({ d }: { d: Derived }) {
   return (
     // The whole strip opens the guide on click; the keys are focusable for their ability cards
     // and the "Guide" button is the keyboard route to the guide.
-    <div className="skill-strip" onClick={() => actions.setTab("guide")} title={sp.note ?? "Open the full skill guide"}>
+    <div className="skill-strip" onClick={() => actions.setTab("guide")} title={sp.note ?? tx("Open the full skill guide")}>
       <span className="eyebrow">{tx("Skill order")}</span>
       <span className="skill-max">
         {sp.max.map((k: string, i: number) => (
@@ -544,7 +546,7 @@ function SkillStrip({ d }: { d: Derived }) {
         {sp.start.slice(0, 3).map((k: string, i: number) => key(k, "skill-key-sm", i))}
       </span>
       <button type="button" className="skill-link" onClick={() => actions.setTab("guide")}>
-        Guide <Icon name="chevron" size={13} />
+        {tx("Guide")} <Icon name="chevron" size={13} />
       </button>
     </div>
   );
@@ -657,17 +659,17 @@ function YourBestPicks({ d }: { d: Derived }) {
   }, [cs, data, history, rows, d.gameMode, d.position]);
   if (!picks.length) return null;
   return (
-    <Card collapseId="build.bestPicks" title="Your best picks" icon="star" className="ybp-card" extra={<span className="dim small">From your games{d.gameMode === "sr" ? " · this role" : ""}</span>}>
+    <Card collapseId="build.bestPicks" title="Your best picks" icon="star" className="ybp-card" extra={<span className="dim small">{tx("From your games")}{d.gameMode === "sr" ? ` · ${tx("this role")}` : ""}</span>}>
       <ul className="ybp-list">
         {picks.map((p) => (
           <li key={p.champion.id}>
-            <button type="button" className="ybp-item" onClick={() => actions.setExploreChampion(p.champion.id)} title={`Show the ${p.champion.name} build`}>
+            <button type="button" className="ybp-item" onClick={() => actions.setExploreChampion(p.champion.id)} title={tf("Show the {name} build", { name: p.champion.name })}>
               <GameIcon src={p.champion.icon} name={p.champion.name} size={36} round />
               <span className="ybp-text">
                 <strong>{p.champion.name}</strong>
                 <span>
-                  You're {p.wins}–{p.games - p.wins}
-                  {p.row ? ` · ${(p.row.winRate * 100).toFixed(1)}% WR this patch` : ""}
+                  {tf("You're {record}", { record: `${p.wins}–${p.games - p.wins}` })}
+                  {p.row ? ` · ${tf("{wr}% WR this patch", { wr: (p.row.winRate * 100).toFixed(1) })}` : ""}
                 </span>
                 {p.fit && <span className="ybp-fit">{p.fit}</span>}
               </span>
@@ -709,8 +711,8 @@ export function BuildView({ d }: { d: Derived }) {
         </Card>
       ) : showSkeleton ? (
         <div className="build-skeleton" aria-busy="true">
-          <SkeletonCard title="Shop now" icon="coin" rows={2} label={`Loading ${d.baseChampion?.name ?? ""} stats…`} />
-          <SkeletonCard title="Build order" icon="build" rows={0} icons={6} label="Fetching live data" />
+          <SkeletonCard title="Shop now" icon="coin" rows={2} label={tf("Loading {name} stats…", { name: d.baseChampion?.name ?? "" })} />
+          <SkeletonCard title="Build order" icon="build" rows={0} icons={6} label={tx("Fetching live data")} />
           <div className="build-bottom">
             <SkeletonCard title="Situational counters" icon="shield" rows={3} label="" />
             <SkeletonCard title="Runes" rows={2} label="" />

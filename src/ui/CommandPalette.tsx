@@ -6,6 +6,7 @@ import { MODE_LABEL, THEME_PRESETS, actions, useApp, type GameModeKind, type Tab
 import { norm } from "../engine/text";
 import { GameIcon } from "./GameIcon";
 import { Icon, type IconName } from "./icons";
+import { tf, t as tx } from "../i18n";
 import "./command-palette.css";
 
 interface Command {
@@ -57,6 +58,8 @@ export function CommandPalette() {
   const list = useRef<HTMLDivElement>(null);
   const champions = useApp((s) => s.data?.champions ?? []);
   const demo = useApp((s) => s.demo);
+  // Labels are translated when the list is built; English labels stay searchable as keywords.
+  const lang = useApp((s) => s.settings.language);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -86,19 +89,35 @@ export function CommandPalette() {
       setOpen(false);
     };
     const out: Command[] = [];
-    for (const t of TABS) out.push({ id: `tab:${t.tab}`, group: "Go to", label: t.label, icon: t.icon, run: close(() => actions.setTab(t.tab)) });
+    for (const t of TABS) out.push({ id: `tab:${t.tab}`, group: "Go to", label: tx(t.label), keywords: t.label, icon: t.icon, run: close(() => actions.setTab(t.tab)) });
     const modes: Array<["auto" | GameModeKind, string]> = [
       ["auto", "Auto-detect mode"],
       ...(Object.keys(MODE_LABEL) as GameModeKind[]).map((m) => [m, MODE_LABEL[m]] as ["auto" | GameModeKind, string]),
     ];
     for (const [m, label] of modes)
-      out.push({ id: `mode:${m}`, group: "Mode", label: `Mode: ${label}`, icon: "spark", keywords: "queue game mode aram mayhem normal ranked rift", run: close(() => void actions.setMode(m)) });
-    out.push({ id: "act:refresh", group: "Actions", label: "Refresh stats now", icon: "history", keywords: "update data reload", run: close(() => void actions.refreshData()) });
-    out.push({ id: "act:demo", group: "Actions", label: demo ? "Turn off demo game" : "Try the demo game", icon: "play" as IconName, keywords: "sample example", run: close(() => actions.setDemo(!demo)) });
-    out.push({ id: "act:scan", group: "Actions", label: "Scan screen for augments", icon: "augments", keywords: "ocr detect", run: close(() => void actions.scan()) });
-    out.push({ id: "act:hide", group: "Actions", label: "Hide overlay", icon: "close", run: close(() => actions.hide()) });
+      out.push({
+        id: `mode:${m}`,
+        group: "Mode",
+        label: `${tx("Mode")}: ${tx(label)}`,
+        icon: "spark",
+        keywords: `queue game mode aram mayhem normal ranked rift ${label}`,
+        run: close(() => void actions.setMode(m)),
+      });
+    const act = (id: string, label: string, icon: IconName, keywords: string, run: () => void) =>
+      out.push({ id, group: "Actions", label: tx(label), icon, keywords: `${keywords} ${label}`, run: close(run) });
+    act("act:refresh", "Refresh stats now", "history", "update data reload", () => void actions.refreshData());
+    act("act:demo", demo ? "Turn off demo game" : "Try the demo game", "play", "sample example", () => actions.setDemo(!demo));
+    act("act:scan", "Scan screen for augments", "augments", "ocr detect", () => void actions.scan());
+    act("act:hide", "Hide overlay", "close", "", () => actions.hide());
     for (const [key, p] of Object.entries(THEME_PRESETS))
-      out.push({ id: `theme:${key}`, group: "Theme", label: `Theme: ${p.label}`, icon: "spark", keywords: "appearance color", run: close(() => void actions.updateTheme({ preset: key as ThemePreset })) });
+      out.push({
+        id: `theme:${key}`,
+        group: "Theme",
+        label: `${tx("Theme")}: ${p.label}`,
+        icon: "spark",
+        keywords: "appearance color theme",
+        run: close(() => void actions.updateTheme({ preset: key as ThemePreset })),
+      });
     for (const c of champions)
       out.push({
         id: `champ:${c.id}`,
@@ -106,7 +125,7 @@ export function CommandPalette() {
         label: c.name,
         image: c.icon,
         keywords: c.id,
-        hint: "Show build",
+        hint: tx("Show build"),
         run: close(() => {
           actions.setDemo(false);
           actions.setExploreChampion(c.id);
@@ -114,7 +133,8 @@ export function CommandPalette() {
         }),
       });
     return out;
-  }, [champions, demo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `lang` re-runs tx() on a language change
+  }, [champions, demo, lang]);
 
   const results = useMemo(() => {
     const nq = norm(q);
@@ -146,27 +166,27 @@ export function CommandPalette() {
   let lastGroup = "";
   return (
     <div className="cp-backdrop" onMouseDown={() => setOpen(false)}>
-      <div className="cp" role="dialog" aria-label="Command palette" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="cp" role="dialog" aria-label={tx("Command palette")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="cp-search">
           <Icon name="search" size={16} className="dim" />
           <input
             ref={input}
             value={q}
-            placeholder="Search champions, tabs, modes, actions…"
+            placeholder={tx("Search champions, tabs, modes, actions…")}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKeyDown}
-            aria-label="Search commands"
+            aria-label={tx("Search commands")}
           />
           <kbd className="cp-esc">Esc</kbd>
         </div>
         <div className="cp-list" ref={list} role="listbox">
-          {results.length === 0 && <div className="cp-empty">No matches for “{q}”</div>}
+          {results.length === 0 && <div className="cp-empty">{tf("No matches for “{q}”", { q })}</div>}
           {results.map((c, i) => {
             const header = c.group !== lastGroup ? c.group : null;
             lastGroup = c.group;
             return (
               <div key={c.id}>
-                {header && <div className="cp-group">{header}</div>}
+                {header && <div className="cp-group">{tx(header)}</div>}
                 <button
                   type="button"
                   role="option"
@@ -187,14 +207,14 @@ export function CommandPalette() {
         <div className="cp-foot">
           <span>
             <kbd>↑</kbd>
-            <kbd>↓</kbd> navigate
+            <kbd>↓</kbd> {tx("navigate")}
           </span>
           <span>
-            <kbd>Enter</kbd> run
+            <kbd>Enter</kbd> {tx("run")}
           </span>
           <span>
             <kbd>Ctrl</kbd>
-            <kbd>K</kbd> toggle
+            <kbd>K</kbd> {tx("toggle")}
           </span>
         </div>
       </div>

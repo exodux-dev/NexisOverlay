@@ -2,7 +2,7 @@
 // source, each with win rate / pick rate / games. Picking one is stored per champion + mode and
 // rebuilds the plan (build order, shop advice, "Import to League" item set) around it.
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { Fragment, type ReactNode } from "react";
 import type { BuildPlan } from "../engine/build";
 import { winRateOf, type BuildChoice } from "../engine/options";
@@ -26,8 +26,8 @@ function OptRates({ stat, top4 }: { stat: WinStat; top4?: boolean }) {
         <b>{pct(wr, 1)}</b> {top4 ? "Top 4" : "WR"}
       </span>
       <span className="bo-pr">
-        {stat.pickRate !== undefined && <>{pct(stat.pickRate, 1)} pick · </>}
-        {gamesText(stat.games)} games
+        {stat.pickRate !== undefined && <>{pct(stat.pickRate, 1)} {tx("pick")} · </>}
+        {gamesText(stat.games)} {tx("games")}
       </span>
     </span>
   );
@@ -92,12 +92,12 @@ export function CoreOptions({ plan, onChoose, top4 }: { plan: BuildPlan; onChoos
     <div className="bo-core">
       <div className="bo-subhead">
         <span className="bo-head-label">
-          Core builds
+          {tx("Core builds")}
           <OptionsHelp top4={top4} />
         </span>
         <span className="bo-hint">{tx("Pick one to base the build order on")}</span>
       </div>
-      <ul className="bo-core-list" role="radiogroup" aria-label="Core builds">
+      <ul className="bo-core-list" role="radiogroup" aria-label={tx("Core builds")}>
         {opts.map((o, i) => (
           <OptionRow
             key={o.items.map((it) => it.id).join("-")}
@@ -108,8 +108,8 @@ export function CoreOptions({ plan, onChoose, top4 }: { plan: BuildPlan; onChoos
           >
             <span className="bo-core-top">
               <span className="bo-rank">{i + 1}</span>
-              {o.tag === "popular" && <span className="bo-tag bo-tag-best" title="What most players build — the build the stats sites list first">Recommended</span>}
-              {o.tag === "best" && <span className="bo-tag" title={`Highest ${top4 ? "top-4" : "win"} rate among builds with at least 3% of games`}>Highest {top4 ? "top 4" : "win rate"}</span>}
+              {o.tag === "popular" && <span className="bo-tag bo-tag-best" title={tx("What most players build — the build the stats sites list first")}>{tx("Recommended")}</span>}
+              {o.tag === "best" && <span className="bo-tag" title={tx(top4 ? "Highest top-4 rate among builds with at least 3% of games" : "Highest win rate among builds with at least 3% of games")}>{tx(top4 ? "Highest top 4" : "Highest win rate")}</span>}
               {i === plan.coreIndex && <Icon name="check" size={13} strokeWidth={3} className="bo-check" />}
             </span>
             <Icons items={o.items} size={32} arrows />
@@ -137,22 +137,22 @@ export function StarterOptions({ plan, onChoose, top4 }: { plan: BuildPlan; onCh
     <>
       <div className="subhead bo-list-head">
         <span className="bo-head-label">
-          Most played
-          <OptionsHelp top4={top4} note="Starting items are listed most played first; the automatic starter is the most played one when it fits your start gold." />
+          {tx("Most played")}
+          <OptionsHelp top4={top4} note={tx("Starting items are listed most played first; the automatic starter is the most played one when it fits your start gold.")} />
         </span>
         {plan.starterPicked && onChoose && (
           <button
             type="button"
             className="bo-auto"
             onClick={() => onChoose({ starter: undefined })}
-            title={auto >= 0 ? `Auto: starting items ${auto + 1}` : "Auto: components toward your first item"}
+            title={auto >= 0 ? tf("Auto: starting items {n}", { n: auto + 1 }) : tx("Auto: components toward your first item")}
             data-testid="starter-auto"
           >
-            <Icon name="spark" size={11} /> Back to auto
+            <Icon name="spark" size={11} /> {tx("Back to auto")}
           </button>
         )}
       </div>
-      <ul className="bo-list" role="radiogroup" aria-label="Starting items">
+      <ul className="bo-list" role="radiogroup" aria-label={tx("Starting items")}>
         {opts.map((o, i) => {
           const on = i === plan.starterIndex;
           const picked = on && plan.starterPicked;
@@ -188,16 +188,16 @@ export function BootsOptions({ plan, onChoose, top4 }: { plan: BuildPlan; onChoo
     <>
       <div className="subhead bo-list-head">
         <span className="bo-head-label">
-          Most played
-          <OptionsHelp top4={top4} note="Boots are listed most played first; automatic boots adapt to the enemy team." />
+          {tx("Most played")}
+          <OptionsHelp top4={top4} note={tx("Boots are listed most played first; automatic boots adapt to the enemy team.")} />
         </span>
         {plan.bootsIndex >= 0 && onChoose && (
           <button type="button" className="bo-auto" onClick={() => onChoose({ boots: undefined })} data-testid="boots-auto">
-            <Icon name="spark" size={11} /> Back to auto
+            <Icon name="spark" size={11} /> {tx("Back to auto")}
           </button>
         )}
       </div>
-      <ul className="bo-list" role="radiogroup" aria-label="Boots">
+      <ul className="bo-list" role="radiogroup" aria-label={tx("Boots")}>
         {opts.map((o, i) => {
           const on = o.item.id === current;
           return (
@@ -211,7 +211,7 @@ export function BootsOptions({ plan, onChoose, top4 }: { plan: BuildPlan; onChoo
               <Icons items={[o.item]} size={26} />
               <span className="bo-name">
                 <span className="bo-name-text">{o.item.name}</span>
-                {on && <span className={`bo-badge ${plan.bootsIndex === i ? "bo-badge-pick" : ""}`}>{plan.bootsIndex === i ? "Pick" : "Auto"}</span>}
+                {on && <span className={`bo-badge ${plan.bootsIndex === i ? "bo-badge-pick" : ""}`}>{tx(plan.bootsIndex === i ? "Pick" : "Auto")}</span>}
               </span>
               <OptRates stat={o.stat} top4={top4} />
             </OptionRow>

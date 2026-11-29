@@ -3,7 +3,7 @@
 // redacted "Copy diagnostics" report, and augment-detection calibration (test scan with a
 // screenshot preview, scan region + badge offset with a live preview on the in-game layer).
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BUILD, DEFAULT_SETTINGS, REPO_URL, actions, getState, useApp, type Settings } from "../app/store";
 import {
@@ -239,10 +239,10 @@ export function DiagnosticsSection() {
     });
     try {
       await navigator.clipboard.writeText(text);
-      toast("Diagnostics copied", "good", { id: "diag", detail: "No names or Riot IDs included. Paste it into your bug report." });
+      toast(tx("Diagnostics copied"), "good", { id: "diag", detail: tx("No names or Riot IDs included. Paste it into your bug report.") });
       return true;
     } catch {
-      toast("Couldn't copy to the clipboard", "bad", { id: "diag" });
+      toast(tx("Couldn't copy to the clipboard"), "bad", { id: "diag" });
       return false;
     }
   };
@@ -272,18 +272,18 @@ export function DiagnosticsSection() {
         extra={
           <div className="diag-actions">
             <button type="button" className="btn btn-sm" onClick={copy}>
-              Copy diagnostics
+              {tx("Copy diagnostics")}
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void report()} title="Copies diagnostics and opens a GitHub issue to paste them into">
-              Report a problem
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void report()} title={tx("Copies diagnostics and opens a GitHub issue to paste them into")}>
+              {tx("Report a problem")}
             </button>
             {isTauri && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openDataDir().catch((e) => toast(`Couldn't open the folder: ${e}`, "bad"))}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openDataDir().catch((e) => toast(`${tx("Couldn't open the folder")}: ${e}`, "bad"))}>
                 <Icon name="folder" size={13} />
-                Open data folder
+                {tx("Open data folder")}
               </button>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={refresh} aria-label="Refresh">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={refresh} aria-label={tx("Refresh")}>
               <Icon name="refresh" size={13} />
             </button>
           </div>
@@ -294,10 +294,10 @@ export function DiagnosticsSection() {
           {rows.map((r) => (
             <li key={r.id} className="diag-row" data-diag={r.id}>
               <Dot level={r.level} />
-              <span className="diag-label">{r.label}</span>
+              <span className="diag-label">{tx(r.label)}</span>
               <span className="diag-value">
-                {r.value}
-                {r.hint && <span className="diag-hint">{r.hint}</span>}
+                {tx(r.value)}
+                {r.hint && <span className="diag-hint">{tx(r.hint)}</span>}
               </span>
             </li>
           ))}
@@ -336,10 +336,10 @@ function LogCard({ diag }: { diag: Diagnostics | null | undefined }) {
         </ol>
       ) : (
         <Empty compact icon="history" title={diag ? "Nothing logged yet" : "Desktop app only"}>
-          {diag ? "Connection changes, fetch errors and scans show up here as they happen." : "The event log is recorded by the desktop app, not the browser preview."}
+          {tx(diag ? "Connection changes, fetch errors and scans show up here as they happen." : "The event log is recorded by the desktop app, not the browser preview.")}
         </Empty>
       )}
-      {diag?.logFile && <p className="dim small no-margin">Also saved to {diag.logFile} (512 KB, rotated).</p>}
+      {diag?.logFile && <p className="dim small no-margin">{tf("Also saved to {file} (512 KB, rotated).", { file: diag.logFile })}</p>}
     </Card>
   );
 }
@@ -352,7 +352,7 @@ function MiniSlider({ label, value, min, max, step, format, onChange }: { label:
   return (
     <label className="slider">
       <span className="slider-top">
-        <span className="field-label">{label}</span>
+        <span className="field-label">{tx(label)}</span>
         <span className="slider-val tnum">{format(value)}</span>
       </span>
       <input
@@ -446,13 +446,14 @@ function CalibrationCard() {
   return (
     <Card title="Augment detection calibration" icon="scan" className="span-2 diag-card diag-calib">
       <p className="dim small no-margin">
-        Open an augment choice in game (or a screenshot of one, full screen), then run a test. Nexis captures your screen once, shows what it read, and keeps
-        nothing. Adjust the region until the augment names sit inside the box.
+        {tx(
+          "Open an augment choice in game (or a screenshot of one, full screen), then run a test. Nexis captures your screen once, shows what it read, and keeps nothing. Adjust the region until the augment names sit inside the box.",
+        )}
       </p>
       <div className="diag-calib-grid">
         <div className="diag-calib-view">
           <div className="diag-shot" style={scan?.screen ? { aspectRatio: `${scan.screen[0]} / ${scan.screen[1]}` } : undefined}>
-            {scan?.preview ? <img src={scan.preview} alt="Captured screen (downscaled)" /> : <div className="diag-shot-empty">{busy ? "Capturing…" : "No capture yet"}</div>}
+            {scan?.preview ? <img src={scan.preview} alt={tx("Captured screen (downscaled)")} /> : <div className="diag-shot-empty">{tx(busy ? "Capturing…" : "No capture yet")}</div>}
             <div className="diag-shot-region" style={{ left: pct(shown.x), top: pct(shown.y), width: pct(shown.w), height: pct(shown.h) }}>
               {scan?.lines.map((l, i) => (
                 <span
@@ -464,15 +465,15 @@ function CalibrationCard() {
               ))}
             </div>
             {result && (
-              <div className="diag-shot-current" style={{ left: pct(region.x), top: pct(region.y), width: pct(region.w), height: pct(region.h) }} title="Region after your changes" />
+              <div className="diag-shot-current" style={{ left: pct(region.x), top: pct(region.y), width: pct(region.w), height: pct(region.h) }} title={tx("Region after your changes")} />
             )}
           </div>
           <div className="diag-calib-buttons">
             <button type="button" className="btn btn-sm" onClick={test} disabled={busy}>
               <Icon name="scan" size={13} />
-              {busy ? "Scanning…" : "Test augment detection"}
+              {tx(busy ? "Scanning…" : "Test augment detection")}
             </button>
-            {result && <span className="dim small">{result.payload.ok && scan ? `${scan.lines.length} lines in ${scan.millis} ms · ${new Date(result.at).toLocaleTimeString()}` : ""}</span>}
+            {result && <span className="dim small">{result.payload.ok && scan ? `${tf("{n} lines in {ms} ms", { n: scan.lines.length, ms: scan.millis })} · ${new Date(result.at).toLocaleTimeString()}` : ""}</span>}
           </div>
           {result && !result.payload.ok && (
             <div className="settings-notice" role="alert">
@@ -491,7 +492,9 @@ function CalibrationCard() {
                     </span>
                   ))
                 ) : (
-                  <span className="dim small">None. {scan?.lines.length ? "Text was read but no augment name matched; check the region covers the card titles." : "No text read; the region may be off the cards."}</span>
+                  <span className="dim small">
+                    {tx("None.")} {tx(scan?.lines.length ? "Text was read but no augment name matched; check the region covers the card titles." : "No text read; the region may be off the cards.")}
+                  </span>
                 )}
               </div>
               {!!scan?.lines.length && (
@@ -537,7 +540,7 @@ function CalibrationCard() {
               onClick={() => void actions.updateSettings({ scanRegion: DEFAULT_SETTINGS.scanRegion, badgeOffset: DEFAULT_SETTINGS.badgeOffset })}
             >
               <Icon name="refresh" size={13} />
-              Reset region & offset
+              {tx("Reset region & offset")}
             </button>
           </div>
         </div>

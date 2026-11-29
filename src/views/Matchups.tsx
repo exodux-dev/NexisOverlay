@@ -1,6 +1,6 @@
 // Summoner's Rift matchups: your lane opponent and your best / worst matchups (OP.GG counters).
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { useApp, type Derived } from "../app/store";
 import { resolveChampionId } from "../engine/sources/tierlists";
 import type { Champion, StaticData } from "../engine/types";
@@ -37,7 +37,7 @@ function MatchupChip({ row, me }: { row: Row; me: Champion }) {
             {me.name} vs {row.champion.name}
           </strong>
           <div className="dim small">
-            {pct(row.winRate)} win rate for {me.name} · {row.games.toLocaleString()} games
+            {tf("{wr} win rate for {name}", { wr: pct(row.winRate), name: me.name })} · {row.games.toLocaleString()} {tx("games")}
           </div>
         </div>
       }
@@ -71,7 +71,7 @@ export function MatchupsCard({ d }: { d: Derived }) {
   const oppRow = opp ? rows.find((r) => r.champion.id === opp.id) : undefined;
 
   return (
-    <Card collapseId="build.matchups" title="Matchups" icon="enemies" extra={<span className="dim small">OP.GG · {me.name}'s win rate</span>} className="mu-card">
+    <Card collapseId="build.matchups" title="Matchups" icon="enemies" extra={<span className="dim small">OP.GG · {tf("{name}'s win rate", { name: me.name })}</span>} className="mu-card">
       {opp && (
         <div className={`mu-lane ${oppRow ? (oppRow.winRate >= 0.5 ? "mu-good" : "mu-bad") : ""}`}>
           <GameIcon src={opp.icon} name={opp.name} size={42} round />
@@ -81,7 +81,7 @@ export function MatchupsCard({ d }: { d: Derived }) {
           </div>
           {oppRow ? (
             <Pill tone={oppRow.winRate >= 0.5 ? "green" : "red"}>
-              {pct(oppRow.winRate)} · {oppRow.winRate >= 0.5 ? "favoured" : "tough lane"}
+              {pct(oppRow.winRate)} · {tx(oppRow.winRate >= 0.5 ? "favoured" : "tough lane")}
             </Pill>
           ) : (
             <span className="dim small">{tx("No matchup data")}</span>

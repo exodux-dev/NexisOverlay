@@ -1,7 +1,7 @@
 // "Shop now": gold-aware purchase advice for the current phase (engine/phase.ts → derived.shop).
 // Replaces the old "Next buy" card: buy-now list, "save for" progress and short shop tips.
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { useApp, type Derived } from "../app/store";
 import type { BuildPlan, ItemRec } from "../engine/build";
 import type { GamePhase, ShopAdvice, ShopBuy } from "../engine/phase";
@@ -40,12 +40,12 @@ function PhaseTrack({ shop, mode }: { shop: ShopAdvice; mode: Derived["gameMode"
     <div className={`shop-phase phase-${shop.phase}`}>
       <span className="shop-phase-pill">
         <span className="shop-phase-dot" />
-        {shop.phaseLabel}
+        {tx(shop.phaseLabel)}
       </span>
       {shop.phase !== "pregame" && (
-        <ol className="shop-track" aria-label="Game phase">
+        <ol className="shop-track" aria-label={tx("Game phase")}>
           {steps.map((s, i) => (
-            <li key={s.phase} className={i < at ? "is-past" : i === at ? "is-now" : ""} title={s.label}>
+            <li key={s.phase} className={i < at ? "is-past" : i === at ? "is-now" : ""} title={tx(s.label)}>
               <span />
             </li>
           ))}
@@ -58,14 +58,14 @@ function PhaseTrack({ shop, mode }: { shop: ShopAdvice; mode: Derived["gameMode"
 function GoldChip({ shop, startGold, arena }: { shop: ShopAdvice; startGold: number; arena: boolean }) {
   if (shop.gold !== undefined)
     return (
-      <span className="shop-gold" title="Current gold">
+      <span className="shop-gold" title={tx("Current gold")}>
         <Icon name="coin" size={14} />
         <span className="tnum">{gold(shop.gold)}</span>
       </span>
     );
   if (arena) return null;
   return (
-    <span className="shop-gold shop-gold-start" title="Starting gold">
+    <span className="shop-gold shop-gold-start" title={tx("Starting gold")}>
       <span className="dim">{tx("Start")}</span>
       <Icon name="coin" size={14} />
       <span className="tnum">{gold(startGold)}</span>
@@ -116,8 +116,8 @@ function SaveFor({ shop, plan, items }: { shop: ShopAdvice; plan?: BuildPlan; it
         <div className="shop-save-info">
           <div className="shop-save-name">{s.name}</div>
           <div className="shop-save-need">
-            <strong className="tnum">{gold(s.need)}g</strong> more
-            {item && <span className="dim tnum"> · {gold(cost)}g total</span>}
+            <strong className="tnum">{gold(s.need)}g</strong> {tx("more")}
+            {item && <span className="dim tnum"> · {tf("{gold}g total", { gold: gold(cost) })}</span>}
           </div>
         </div>
       </div>
@@ -127,7 +127,7 @@ function SaveFor({ shop, plan, items }: { shop: ShopAdvice; plan?: BuildPlan; it
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={progress}
-        aria-label={`${s.name}: ${progress}% of the gold`}
+        aria-label={`${s.name}: ${tf("{pct}% of the gold", { pct: progress })}`}
       >
         <span className="shop-bar-inv" style={{ width: pct(invested) }} />
         <span className="shop-bar-gold" style={{ width: pct(have - invested) }} />
@@ -136,13 +136,13 @@ function SaveFor({ shop, plan, items }: { shop: ShopAdvice; plan?: BuildPlan; it
         {invested > 0 && (
           <span>
             <i className="lg lg-inv" />
-            In components {gold(invested)}
+            {tx("In components")} {gold(invested)}
           </span>
         )}
         {have - invested > 0 && (
           <span>
             <i className="lg lg-gold" />
-            Gold {gold(have - invested)}
+            {tx("Gold")} {gold(have - invested)}
           </span>
         )}
         <span className="shop-bar-pct tnum">{progress}%</span>
@@ -168,7 +168,7 @@ function SaveFallback({ shop, plan, arena, items }: { shop: ShopAdvice; plan?: B
           <div className="shop-save-info">
             <div className="shop-save-name">{it.name}</div>
             <div className="shop-save-need dim">
-              <Icon name="coin" size={12} /> {gold(next.missingGold)}g · buy it in your first shop phase
+              <Icon name="coin" size={12} /> {gold(next.missingGold)}g · {tx("buy it in your first shop phase")}
             </div>
           </div>
         </div>
@@ -188,15 +188,17 @@ function SaveFallback({ shop, plan, arena, items }: { shop: ShopAdvice; plan?: B
         <Icon name="check" size={20} />
       </span>
       <div>
-        <div className="shop-save-name">{done ? "Build complete" : "Ready to buy"}</div>
+        <div className="shop-save-name">{tx(done ? "Build complete" : "Ready to buy")}</div>
         <div className="dim small">
-          {done
-            ? plan?.swaps.length
-              ? "Consider the late-game swaps below."
-              : arena
-                ? "Spend each round's gold on stat anvils."
-                : "Hold gold for Elixirs and Control Wards."
-            : "You can afford your next item — finish it on this back."}
+          {tx(
+            done
+              ? plan?.swaps.length
+                ? "Consider the late-game swaps below."
+                : arena
+                  ? "Spend each round's gold on stat anvils."
+                  : "Hold gold for Elixirs and Control Wards."
+              : "You can afford your next item — finish it on this back.",
+          )}
         </div>
       </div>
     </div>
@@ -231,10 +233,10 @@ export function ShopCard({ d }: { d: Derived }) {
       <div className="shop-grid">
         <div className="shop-col shop-col-buy">
           <div className="shop-sub">
-            {pregame ? (arena ? "First shop" : "Starting items") : "Buy now"}
+            {tx(pregame ? (arena ? "First shop" : "Starting items") : "Buy now")}
             {shop.buyNow.length > 1 && (
               <span className="shop-sub-total tnum">
-                {gold(total)}g{left !== undefined && left > 0 ? ` · ${gold(left)}g left` : ""}
+                {gold(total)}g{left !== undefined && left > 0 ? ` · ${tf("{gold}g left", { gold: gold(left) })}` : ""}
               </span>
             )}
           </div>
@@ -249,12 +251,10 @@ export function ShopCard({ d }: { d: Derived }) {
               <Icon name="info" size={15} />
               <span>
                 {pregame
-                  ? arena
-                    ? "Gold arrives every round — the first shop opens after the game starts."
-                    : "No starting items for this build yet."
+                  ? tx(arena ? "Gold arrives every round — the first shop opens after the game starts." : "No starting items for this build yet.")
                   : shop.saveFor
-                    ? `Nothing useful to buy with ${gold(shop.gold ?? 0)}g — keep the gold for ${shop.saveFor.name}.`
-                    : "Nothing to buy right now."}
+                    ? tf("Nothing useful to buy with {gold}g — keep the gold for {item}.", { gold: gold(shop.gold ?? 0), item: shop.saveFor.name })
+                    : tx("Nothing to buy right now.")}
               </span>
             </div>
           )}

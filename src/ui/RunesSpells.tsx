@@ -6,6 +6,7 @@ import { pct } from "./format";
 import { OptionsHelp } from "./OptionsHelp";
 import { Tip } from "./Tip";
 import { Icon } from "./icons";
+import { tf, t as tx } from "../i18n";
 import "./runes-spells.css";
 
 export const gamesText = (n: number) =>
@@ -20,8 +21,8 @@ function Rates({ stat, label = "WR" }: { stat: WinStat; label?: string }) {
         <b>{pct(wr, 1)}</b> {label}
       </span>
       <span className="rs-pr">
-        {stat.pickRate !== undefined ? `${pct(stat.pickRate, 1)} pick · ` : ""}
-        {gamesText(stat.games)} games
+        {stat.pickRate !== undefined ? `${pct(stat.pickRate, 1)} ${tx("pick")} · ` : ""}
+        {gamesText(stat.games)} {tx("games")}
       </span>
     </div>
   );
@@ -77,25 +78,25 @@ export function RunesSpells({
   const canPick = !!onChoose;
 
   return (
-    <section className="rs-card" aria-label="Runes and summoner spells">
+    <section className="rs-card" aria-label={tx("Runes and summoner spells")}>
       {page && (
         <div className="rs-block">
           <div className="rs-head">
             <h3 className="card-title rs-title">
               <Icon name="spark" size={15} />
-              Runes
-              {pages.length > 1 && <OptionsHelp top4={stats?.mode === "arena"} note="Rune pages are listed most played first; the first page is the default." />}
+              {tx("Runes")}
+              {pages.length > 1 && <OptionsHelp top4={stats?.mode === "arena"} note={tx("Rune pages are listed most played first; the first page is the default.")} />}
             </h3>
             {stats?.runesSource === "opgg" && (
-              <span className="rs-source" title="HexMayhem publishes no runes: these rune pages are OP.GG's ARAM: Mayhem stats">
-                Runes: OP.GG
+              <span className="rs-source" title={tx("HexMayhem publishes no runes: these rune pages are OP.GG's ARAM: Mayhem stats")}>
+                {tx("Runes")}: OP.GG
               </span>
             )}
-            {pages.length > 1 && <span className="rs-hint">{canPick ? "Click a page to pick" : `${pages.length} pages`}</span>}
+            {pages.length > 1 && <span className="rs-hint">{canPick ? tx("Click a page to pick") : tf("{n} pages", { n: pages.length })}</span>}
           </div>
           <div className="rs-body">
             {pages.length > 1 ? (
-              <ul className="rs-pages" role="radiogroup" aria-label="Rune pages">
+              <ul className="rs-pages" role="radiogroup" aria-label={tx("Rune pages")}>
                 {pages.map((p, i) => {
                   const ks = rune(p.perks[0]);
                   const on = i === pageIdx;
@@ -124,7 +125,7 @@ export function RunesSpells({
                       <span className="rs-page-text">
                         <span className="rs-page-name">{ks?.name ?? `Page ${i + 1}`}</span>
                         <span className="rs-page-trees">
-                          {rune(p.primary)?.name ?? "Primary"} + {rune(p.sub)?.name ?? "Secondary"}
+                          {rune(p.primary)?.name ?? tx("Primary")} + {rune(p.sub)?.name ?? tx("Secondary")}
                         </span>
                       </span>
                       <Rates stat={p} label={wrLabel} />
@@ -137,7 +138,7 @@ export function RunesSpells({
                 <Rates stat={page} label={wrLabel} />
               </div>
             )}
-            <div className="rs-sheet" role={pages.length > 1 ? "group" : undefined} aria-label="Selected rune page">
+            <div className="rs-sheet" role={pages.length > 1 ? "group" : undefined} aria-label={tx("Selected rune page")}>
               <div className="rs-col" data-tree={treeKey(rune(page.primary)?.name)}>
                 <Tip content={<RuneTooltip rune={rune(page.primary)} id={page.primary} />}>
                   <div className="rs-col-head gt-focus" tabIndex={0}>
@@ -171,9 +172,9 @@ export function RunesSpells({
               {shards.length > 0 && (
                 <div className="rs-col rs-col-shards">
                   <div className="rs-col-head">
-                    <span>Stat shards</span>
+                    <span>{tx("Stat shards")}</span>
                   </div>
-                  <div className="rs-shards" aria-label="Stat shards">
+                  <div className="rs-shards" aria-label={tx("Stat shards")}>
                     {shards.map((id, i) => (
                       <Tip key={`${id}-${i}`} content={<ShardTooltip id={id} />}>
                         <span className="rs-shard gt-focus" tabIndex={0}>
@@ -194,12 +195,12 @@ export function RunesSpells({
           <div className="rs-head">
             <h3 className="card-title rs-title">
               <Icon name="power" size={15} />
-              Summoner spells
-              {pairs.length > 1 && <OptionsHelp top4={stats?.mode === "arena"} note="Spell pairs are listed most played first; the first pair is the default." />}
+              {tx("Summoner spells")}
+              {pairs.length > 1 && <OptionsHelp top4={stats?.mode === "arena"} note={tx("Spell pairs are listed most played first; the first pair is the default.")} />}
             </h3>
-            {pairs.length > 1 && <span className="rs-hint">{canPick ? "Click to pick" : `${pairs.length} options`}</span>}
+            {pairs.length > 1 && <span className="rs-hint">{canPick ? tx("Click to pick") : tf("{n} options", { n: pairs.length })}</span>}
           </div>
-          <ul className="rs-spells" role={pairs.length > 1 ? "radiogroup" : undefined} aria-label="Summoner spells">
+          <ul className="rs-spells" role={pairs.length > 1 ? "radiogroup" : undefined} aria-label={tx("Summoner spells")}>
             {pairs.map((s, i) => {
               const pair = s.ids.map((id) => data.spells.get(id));
               const on = pairs.length > 1 && i === pairIdx;

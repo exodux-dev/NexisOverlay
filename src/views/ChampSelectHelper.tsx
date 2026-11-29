@@ -1,7 +1,7 @@
 // Champ select pick helper: how good is your champion in this mode, and is there something better
 // you can still get — the ARAM bench / a teammate trade, or (Summoner's Rift) a stronger pick in your role.
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { useMemo, useState } from "react";
 import { useApp } from "../app/store";
 import { POSITION_LABEL, compareTierRows, findTierRow, rowsForPosition, type ChampionTierRow, type TierMode } from "../engine/sources/tierlists";
@@ -134,15 +134,15 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
   const posLabel = pos ? POSITION_LABEL[pos] : undefined;
 
   return (
-    <section className={`csh ${isSr ? "csh-sr" : "csh-aram"}`} aria-label="Pick helper">
+    <section className={`csh ${isSr ? "csh-sr" : "csh-aram"}`} aria-label={tx("Pick helper")}>
       <header className="csh-head">
         <h3 className="card-title csh-title">
           <Icon name="user" size={15} />
-          Pick helper
+          {tx("Pick helper")}
         </h3>
         <span className="csh-meta">
           {TIER_MODE_LABEL[mode]}
-          {posLabel ? ` · ${posLabel}` : ""} · {src.name}
+          {posLabel ? ` · ${tx(posLabel)}` : ""} · {src.name}
         </span>
       </header>
 
@@ -152,7 +152,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
           <div className="eyebrow">{tx("Your pick")}</div>
           {me ? (
             <div className="csh-me">
-              <button type="button" className="csh-me-icon" onClick={() => onPick?.(me.id)} aria-label={`Open ${me.name}`}>
+              <button type="button" className="csh-me-icon" onClick={() => onPick?.(me.id)} aria-label={tf("Open {name}", { name: me.name })}>
                 <GameIcon src={me.icon} name={me.name} size={56} />
                 {mine && <TierBadge tier={mine.tier} size="md" />}
               </button>
@@ -163,41 +163,41 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                 ) : mine ? (
                   <>
                     <span className="csh-me-stat">
-                      <b className={wrTone(mine.winRate)}>{fmtPct(mine.winRate)}</b> {mode === "arena" ? "top 4" : "win"}
-                      {mine.pickRate !== undefined && <span className="dim"> · {fmtPct(mine.pickRate)} pick</span>}
+                      <b className={wrTone(mine.winRate)}>{fmtPct(mine.winRate)}</b> {mode === "arena" ? "top 4" : tx("win")}
+                      {mine.pickRate !== undefined && <span className="dim"> · {fmtPct(mine.pickRate)} {tx("pick")}</span>}
                     </span>
                     {mode === "arena" && meStats && meStats.mode === "arena" && <ArenaPlacement stats={meStats} showTop4={false} className="csh-me-arena small" />}
                     <span className="csh-me-rank dim">
                       {mine.rank !== undefined ? `#${mine.rank}` : ""}
-                      {mine.position ? ` ${POSITION_LABEL[mine.position]}` : ""}
+                      {mine.position ? ` ${tx(POSITION_LABEL[mine.position])}` : ""}
                       {mine.rank !== undefined || mine.position ? " · " : ""}Tier {mine.tier}
                     </span>
                   </>
                 ) : (
-                  <span className="csh-me-stat dim">No {TIER_MODE_LABEL[mode]} data{posLabel ? ` in ${posLabel}` : ""}</span>
+                  <span className="csh-me-stat dim">{posLabel ? tf("No {mode} data in {role}", { mode: TIER_MODE_LABEL[mode], role: tx(posLabel) }) : tf("No {mode} data", { mode: TIER_MODE_LABEL[mode] })}</span>
                 )}
               </div>
             </div>
           ) : (
             <div className="csh-me csh-me-empty">
               <span className="csh-ph" />
-              <span className="dim small">{isSr ? "Hover or lock a champion to compare." : "Waiting for your champion…"}</span>
+              <span className="dim small">{tx(isSr ? "Hover or lock a champion to compare." : "Waiting for your champion…")}</span>
             </div>
           )}
           {offRole && mine?.position && (
             <div className="csh-note csh-note-warn">
               <Icon name="warning" size={13} />
-              {me?.name} is rarely played {posLabel}; showing {POSITION_LABEL[mine.position]} stats.
+              {tf("{name} is rarely played {role}; showing {main} stats.", { name: me?.name ?? "", role: tx(posLabel ?? ""), main: tx(POSITION_LABEL[mine.position]) })}
             </div>
           )}
-          <Recommendation upgrade={upgrade} me={me} mine={mine} isSr={isSr} loading={loading} hasOptions={options.some((o) => o.source !== "you")} rate={rateName(mode).toLowerCase()} />
+          <Recommendation upgrade={upgrade} me={me} mine={mine} isSr={isSr} loading={loading} hasOptions={options.some((o) => o.source !== "you")} rate={tx(rateName(mode)).toLowerCase()} />
         </div>
 
         {/* ------------------------------------------------ options */}
         <div className="csh-options">
           <div className="eyebrow csh-opt-head">
-            <span>{isSr ? `Best ${posLabel ?? ""} picks available`.replace("  ", " ") : mode === "arena" ? "Your duo" : "Bench & teammates"}</span>
-            {!isSr && <span className="csh-legend">Ranked by {rateName(mode).toLowerCase()}</span>}
+            <span>{isSr ? (posLabel ? tf("Best {role} picks available", { role: tx(posLabel) }) : tx("Best picks available")) : tx(mode === "arena" ? "Your duo" : "Bench & teammates")}</span>
+            {!isSr && <span className="csh-legend">{tf("Ranked by {rate}", { rate: tx(rateName(mode)).toLowerCase() })}</span>}
           </div>
           {loading ? (
             <div className="csh-list">
@@ -210,7 +210,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
             </div>
           ) : !options.length ? (
             <div className="csh-none dim small">
-              {isSr ? "No tier data for this role yet." : mode === "arena" ? "Your duo partner's pick shows up here." : "No bench champions yet — rerolls and bench picks show up here."}
+              {tx(isSr ? "No tier data for this role yet." : mode === "arena" ? "Your duo partner's pick shows up here." : "No bench champions yet — rerolls and bench picks show up here.")}
             </div>
           ) : (
             <div className="csh-list" onMouseLeave={() => setHoverId(undefined)}>
@@ -231,7 +231,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                     <span className="csh-opt-name">
                       <span className="csh-opt-title">{o.name}</span>
                       <span className="csh-opt-src">
-                        {o.source === "you" ? "You" : o.source === "bench" ? "Bench" : o.source === "team" ? "Teammate" : o.row?.rank !== undefined ? `#${o.row.rank} ${posLabel ?? ""}` : "Available"}
+                        {o.source === "you" ? tx("You") : o.source === "bench" ? tx("Bench") : o.source === "team" ? tx("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank} ${posLabel ? tx(posLabel) : ""}` : tx("Available")}
                         {isBest && <span className="csh-best-tag">{tx("Best available")}</span>}
                       </span>
                     </span>
@@ -246,9 +246,9 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                       <span className="csh-opt-tier dim small">{tx("No data")}</span>
                     )}
                     <span className={`csh-delta csh-tone-${o.delta === undefined ? "none" : v.tone}`}>{o.delta !== undefined ? signed(o.delta) : ""}</span>
-                    <span className={`csh-verdict csh-tone-${v.tone}`}>{v.text}</span>
+                    <span className={`csh-verdict csh-tone-${v.tone}`}>{tx(v.text)}</span>
                     {compNotes.get(o.id) && (
-                      <span className={`csh-opt-comp ${compNotes.get(o.id)!.down ? "csh-opt-comp-down" : ""}`} title="What this pick changes in your team comp (win-rate ranking unchanged)">
+                      <span className={`csh-opt-comp ${compNotes.get(o.id)!.down ? "csh-opt-comp-down" : ""}`} title={tx("What this pick changes in your team comp (win-rate ranking unchanged)")}>
                         <span className="csh-opt-comp-k">{tx("Comp")}</span>
                         {compNotes.get(o.id)!.text}
                       </span>
@@ -267,7 +267,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
         me={me}
         candidate={candidate}
         hovered={!!hovered}
-        hint={compNotes.size ? `Hover a ${isSr ? "pick" : "bench champion"} to preview how it changes your comp.` : undefined}
+        hint={compNotes.size ? tx(isSr ? "Hover a pick to preview how it changes your comp." : "Hover a bench champion to preview how it changes your comp.") : undefined}
       />
     </section>
   );
@@ -293,7 +293,12 @@ function Recommendation({
 }) {
   if (loading || !me || !mine) return null;
   if (upgrade && upgrade.delta !== undefined) {
-    const how = upgrade.source === "team" ? `Ask ${upgrade.name}'s player to trade` : upgrade.source === "bench" ? `Grab ${upgrade.name} from the bench` : `Consider ${upgrade.name}`;
+    const how =
+      upgrade.source === "team"
+        ? tf("Ask {name}'s player to trade", { name: upgrade.name })
+        : upgrade.source === "bench"
+          ? tf("Grab {name} from the bench", { name: upgrade.name })
+          : tf("Consider {name}", { name: upgrade.name });
     return (
       <div className="csh-rec csh-rec-up">
         <span className="csh-rec-icon">
@@ -304,7 +309,7 @@ function Recommendation({
             {signed(upgrade.delta)} {rate}.
           </b>{" "}
           {how}
-          {isSr ? "" : " if you can"}.
+          {isSr ? "" : ` ${tx("if you can")}`}.
         </span>
       </div>
     );
@@ -316,7 +321,7 @@ function Recommendation({
         <Icon name="check" size={14} strokeWidth={2.6} />
       </span>
       <span>
-        <b>Keep {me.name}.</b> {isSr ? "It's among the strongest picks for this role." : "Nothing available is clearly better."}
+        <b>{tf("Keep {name}.", { name: me.name })}</b> {tx(isSr ? "It's among the strongest picks for this role." : "Nothing available is clearly better.")}
       </span>
     </div>
   );

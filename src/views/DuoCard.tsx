@@ -1,6 +1,6 @@
 // Duo partners (OP.GG synergies): Arena — your 2v2 partner; Summoner's Rift — your bot-lane partner
 // (ADC ↔ support). Shows your current partner's numbers when known, and the best partners.
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { useEffect, useState } from "react";
 import { useApp, type Derived } from "../app/store";
 import * as bridge from "../bridge";
@@ -52,12 +52,12 @@ export function DuoCard({ d }: { d: Derived }) {
   const mine = partner ? list.find((r) => r.championKey === partner.id) : undefined;
   const minGames = arena ? 150 : 500;
   const best = list.filter((r) => r.games >= minGames).sort((a, b) => b.winRate - a.winRate).slice(0, 5);
-  const metric = arena ? "win" : "WR";
+  const metric = arena ? tx("win") : "WR";
   const fmt = (r: OpggSynergy) =>
-    `${(r.winRate * 100).toFixed(1)}% ${metric}${r.avgPlace !== undefined ? ` · avg place ${r.avgPlace.toFixed(2)}` : ""} · ${r.games.toLocaleString("en-US")} games`;
+    `${(r.winRate * 100).toFixed(1)}% ${metric}${r.avgPlace !== undefined ? ` · ${tf("avg place {n}", { n: r.avgPlace.toFixed(2) })}` : ""} · ${r.games.toLocaleString("en-US")} ${tx("games")}`;
 
   return (
-    <Card collapseId="build.duo" title="Duo partners" icon="user" className="duo-card" extra={<span className="dim small">OP.GG {arena ? "Arena" : "bot lane"}</span>}>
+    <Card collapseId="build.duo" title="Duo partners" icon="user" className="duo-card" extra={<span className="dim small">OP.GG {arena ? "Arena" : tx("bot lane")}</span>}>
       {rows === "loading" ? (
         <span className="dim small">{tx("Loading partners\u2026")}</span>
       ) : (
@@ -69,7 +69,7 @@ export function DuoCard({ d }: { d: Derived }) {
                 <strong>
                   {champ.name} + {partner.name}
                 </strong>
-                <span className="dim small">{mine ? fmt(mine) : "Not enough games together for numbers"}</span>
+                <span className="dim small">{mine ? fmt(mine) : tx("Not enough games together for numbers")}</span>
               </span>
             </div>
           )}

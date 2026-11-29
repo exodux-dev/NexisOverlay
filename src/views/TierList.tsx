@@ -1,7 +1,7 @@
 // Champion tier list per game mode (HexMayhem for ARAM: Mayhem, OP.GG for ARAM and Summoner's Rift).
 // Pure view: the caller loads `rows` (see engine/sources/tierlists.ts) and handles picks / refresh.
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { searchChampions } from "../engine/championSearch";
 import { displayPatch } from "../ui/format";
 import { useMemo, useState, type ReactNode } from "react";
@@ -81,7 +81,7 @@ export function ChampTierTip({ e, mode }: { e: { row: ChampionTierRow; name: str
         <TierBadge tier={r.tier} size="sm" />
       </div>
       <div className="tl-tt-grid">
-        <span>{rateName(mode)}</span>
+        <span>{tx(rateName(mode))}</span>
         <b className={wrTone(r.winRate)}>{fmtPct(r.winRate, 2)}</b>
         {r.pickRate !== undefined && (
           <>
@@ -106,7 +106,7 @@ export function ChampTierTip({ e, mode }: { e: { row: ChampionTierRow; name: str
             <span>{tx("Rank")}</span>
             <b>
               #{r.rank}
-              {r.position ? ` ${POSITION_LABEL[r.position]}` : ""}
+              {r.position ? ` ${tx(POSITION_LABEL[r.position])}` : ""}
             </b>
           </>
         )}
@@ -223,33 +223,33 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
       <Empty
         icon="warning"
         tone="error"
-        title="Couldn't load the tier list"
+        title={tx("Couldn't load the tier list")}
         action={
           onRefresh && (
             <button type="button" className="btn btn-sm" onClick={onRefresh}>
               <Icon name="refresh" size={13} />
-              Try again
+              {tx("Try again")}
             </button>
           )
         }
       >
-        {error ? friendlyError(error) : `${src.name} didn't answer or changed its page.`}
+        {error ? tx(friendlyError(error)) : tf("{site} didn't answer or changed its page.", { site: src.name })}
       </Empty>
     );
   } else if (!entries.length) {
-    body = <Empty icon="info" title="No tier data yet">{isSr ? `Nothing for ${POSITION_LABEL[pos]} on this page.` : "The source page had no champion rows."}</Empty>;
+    body = <Empty icon="info" title="No tier data yet">{isSr ? tf("Nothing for {role} on this page.", { role: tx(POSITION_LABEL[pos]) }) : tx("The source page had no champion rows.")}</Empty>;
   } else if (!filtered.length) {
     body = (
       <Empty
         icon="search"
-        title={`No champion matches “${q}”`}
+        title={tf("No champion matches “{q}”", { q })}
         action={
           <button type="button" className="btn btn-sm" onClick={() => setQ("")}>
-            Clear search
+            {tx("Clear search")}
           </button>
         }
       >
-        Check the spelling, or search by part of the name.
+        {tx("Check the spelling, or search by part of the name.")}
       </Empty>
     );
   } else if (layout === "tiers") {
@@ -271,7 +271,7 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
                       type="button"
                       className={`tl-champ ${highlight.includes(e.row.championKey) ? "tl-hl" : ""}`}
                       onClick={() => pick(e.row.championKey)}
-                      aria-label={`${e.name}, tier ${t}, ${fmtPct(e.row.winRate)} ${rateName(mode).toLowerCase()}`}
+                      aria-label={`${e.name}, tier ${t}, ${fmtPct(e.row.winRate)} ${tx(rateName(mode)).toLowerCase()}`}
                     >
                       <GameIcon src={e.champ?.icon} name={e.name} size={42} />
                       <span className={`tl-champ-wr ${wrTone(e.row.winRate)}`}>{fmtPct(e.row.winRate)}</span>
@@ -289,7 +289,7 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
     const th = (key: SortKey, label: string, cls = "") => (
       <th className={`${cls} ${sort.key === key ? "tl-sorted" : ""}`} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
         <button type="button" onClick={() => toggleSort(key)}>
-          {label}
+          {tx(label)}
           <span className={`tl-caret ${sort.key === key ? (sort.desc ? "down" : "up") : ""}`} />
         </button>
       </th>
@@ -303,9 +303,9 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
               <th className="tl-c-rank">#</th>
               {th("tier", "Tier", "tl-c-tier")}
               {th("champion", "Champion", "tl-c-champ")}
-              {th("win", rateLabel(mode), "tl-c-num")}
+              {th("win", rateLabel(mode) === "Win" ? "Win||table header" : rateLabel(mode), "tl-c-num")}
               {has.pick && th("pick", "Pick", "tl-c-num tl-c-pick")}
-              {has.ban && th("ban", "Ban", "tl-c-num")}
+              {has.ban && th("ban", "Ban||table header", "tl-c-num")}
               {has.games && th("games", "Games", "tl-c-num")}
             </tr>
           </thead>
@@ -360,16 +360,16 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
           <div className="tl-tools">
             <label className="search search-sm tl-search">
               <Icon name="search" size={14} />
-              <input value={q} placeholder={tx("Search champions…")} onChange={(e) => setQ(e.target.value)} aria-label="Search champions" />
+              <input value={q} placeholder={tx("Search champions…")} onChange={(e) => setQ(e.target.value)} aria-label={tx("Search champions")} />
               {q && (
-                <button type="button" className="tl-clear" onClick={() => setQ("")} aria-label="Clear search">
+                <button type="button" className="tl-clear" onClick={() => setQ("")} aria-label={tx("Clear search")}>
                   <Icon name="close" size={12} />
                 </button>
               )}
             </label>
             <Segmented<Layout>
               size="sm"
-              label="Layout"
+              label={tx("Layout")}
               value={layout}
               onChange={setLayout}
               options={[
@@ -378,7 +378,7 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
               ]}
             />
             {onRefresh && (
-              <button type="button" className="btn btn-sm btn-ghost tl-refresh" onClick={onRefresh} disabled={status === "loading"} title="Refresh from source">
+              <button type="button" className="btn btn-sm btn-ghost tl-refresh" onClick={onRefresh} disabled={status === "loading"} title={tx("Refresh from source")}>
                 {status === "loading" ? <Spinner size={13} /> : <RefreshGlyph />}
               </button>
             )}
@@ -391,19 +391,19 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
             <>
               <span className="tl-dot" />
               <span>
-                {entries.length} champions{isSr ? ` in ${POSITION_LABEL[pos]}` : ""}
+                {isSr ? tf("{n} champions in {role}", { n: entries.length, role: tx(POSITION_LABEL[pos]) }) : tf("{n} champions", { n: entries.length })}
               </span>
             </>
           )}
           <span className="tl-dot" />
           <span>
-            {src.name} · {src.note}
-            {patch ? ` · Patch ${displayPatch(patch)}` : ""}
+            {src.name} · {tx(src.note)}
+            {patch ? ` · ${tx("Patch")} ${displayPatch(patch)}` : ""}
           </span>
           {status === "error" && !!rows?.length && <span className="tl-stale">{tx("Showing cached data")}</span>}
         </div>
         {isSr && (
-          <div className="tl-roles" role="tablist" aria-label="Role">
+          <div className="tl-roles" role="tablist" aria-label={tx("Role")}>
             {TIER_POSITIONS.map((p) => (
               <button
                 key={p}
@@ -414,7 +414,7 @@ export function TierListView({ mode, rows, status, position, onPosition, onPick,
                 onClick={() => onPosition?.(p)}
               >
                 <RoleIcon p={p} />
-                {POSITION_LABEL[p]}
+                {tx(POSITION_LABEL[p])}
                 {roleCounts[p] !== undefined && <span className="tl-role-n">{roleCounts[p]}</span>}
               </button>
             ))}
@@ -437,7 +437,7 @@ function RefreshGlyph() {
 
 function TierSkeleton() {
   return (
-    <div className="tl-tiers tl-skel" aria-busy="true" aria-label="Loading tier list">
+    <div className="tl-tiers tl-skel" aria-busy="true" aria-label={tx("Loading tier list")}>
       {TIERS.slice(0, 4).map((t, i) => (
         <div key={t} className="tl-row">
           <div className={`tl-label tl-t-${t}`}>

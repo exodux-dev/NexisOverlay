@@ -1,7 +1,7 @@
 // Champion guide: skill order, matchup coach, mechanics, combos and how-to-play notes.
 // A pre-fight reference only — Nexis never prompts ability usage in real time (Riot third-party policy).
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { actions, useApp, useChampionSpells, useDerived, type Derived } from "../app/store";
 import { ChampionPicker } from "../ui/ChampionPicker";
@@ -246,8 +246,8 @@ function SkillOrder({ d, spells }: { d: Derived; spells: ChampionSpell[] }) {
       icon="spark"
       className="gd-skills"
       extra={
-        <Pill tone={src.tone} title={src.title} dot>
-          {src.label}
+        <Pill tone={src.tone} title={tx(src.title)} dot>
+          {tx(src.label)}
         </Pill>
       }
     >
@@ -259,7 +259,7 @@ function SkillOrder({ d, spells }: { d: Derived; spells: ChampionSpell[] }) {
               <div key={k} className="gd-ability">
                 <SpellIcon spell={s} k={k} size={42} rank={k === "P" ? undefined : rankOf(k)} />
                 <span className="gd-ability-name" title={s?.name}>
-                  {s?.name ?? (k === "P" ? "Passive" : "—")}
+                  {s?.name ?? (k === "P" ? tx("Passive") : "—")}
                 </span>
               </div>
             );
@@ -282,7 +282,7 @@ function SkillOrder({ d, spells }: { d: Derived; spells: ChampionSpell[] }) {
       </div>
 
       <div className="gd-grid-wrap">
-        <div className="gd-grid" role="table" aria-label="Ability level order">
+        <div className="gd-grid" role="table" aria-label={tx("Ability level order")}>
           <div className="gd-row gd-row-head" role="row">
             <span className="gd-rowlabel" />
             {d.levelOrder.map((_, i) => (
@@ -327,8 +327,8 @@ function SkillOrder({ d, spells }: { d: Derived; spells: ChampionSpell[] }) {
       <div className="gd-skill-note">
         <Icon name="info" size={13} />
         <span>
-          {plan.note?.replace(/\b(\d{4,})(?= games)/g, (n) => gold(Number(n))) ?? `Max ${plan.max.join(" → ")} · ultimate at 6, 11 and 16.`}
-          {level > 0 && <span className="gd-now-note"> · You are level {level}</span>}
+          {plan.note?.replace(/\b(\d{4,})(?= games)/g, (n) => gold(Number(n))) ?? tf("Max {order} · ultimate at 6, 11 and 16.", { order: plan.max.join(" → ") })}
+          {level > 0 && <span className="gd-now-note"> · {tf("You are level {n}", { n: level })}</span>}
         </span>
       </div>
     </Card>
@@ -346,13 +346,13 @@ function SwitchBtn({ d, a }: { d: Derived; a: CoachAdvice }) {
   if (d.variant?.id === a.variantId)
     return (
       <span className="gd-current">
-        <Icon name="check" size={13} strokeWidth={3} /> Current build style
+        <Icon name="check" size={13} strokeWidth={3} /> {tx("Current build style")}
       </span>
     );
   return (
     <button type="button" className="btn btn-sm btn-primary" onClick={() => void actions.setBuildStyle(d.baseChampion!.id, a.variantId!)}>
       <Icon name="swap" size={13} />
-      Switch to {target.label}
+      {tf("Switch to {style}", { style: target.label })}
     </button>
   );
 }
@@ -375,7 +375,7 @@ function KaynForms({ d, a }: { d: Derived; a: CoachAdvice }) {
                 <div>
                   <div className="gd-kayn-name">{f.name}</div>
                   <div className="gd-kayn-sub">
-                    {f.sub} · {f.vs}
+                    {tx(f.sub)} · {tx(f.vs)}
                   </div>
                 </div>
                 {rec && <span className="gd-kayn-badge">{tx("Recommended")}</span>}
@@ -396,11 +396,11 @@ function Coach({ d }: { d: Derived }) {
   const kaynAdvice = isKayn ? d.advice.find((a) => a.variantId === "red" || a.variantId === "blue") : undefined;
   const rest = d.advice.filter((a) => a !== kaynAdvice);
   return (
-    <Card title="Matchup coach" icon="shield" extra={<span className="dim small">{enemies ? `vs ${enemies} enemies` : "Add enemies to get matchup advice"}</span>}>
+    <Card title="Matchup coach" icon="shield" extra={<span className="dim small">{enemies ? tf("vs {n} enemies", { n: enemies }) : tx("Add enemies to get matchup advice")}</span>}>
       {!d.advice.length ? (
         <div className="gd-calm">
           <Icon name="check" size={14} />
-          {enemies ? "Nothing in their composition changes your plan — play the standard game below." : "Pick the enemy team on the Build tab to see matchup-specific advice."}
+          {tx(enemies ? "Nothing in their composition changes your plan — play the standard game below." : "Pick the enemy team on the Build tab to see matchup-specific advice.")}
         </div>
       ) : (
         <>
@@ -483,15 +483,15 @@ function StackGoals({ champ, mode }: { champ: string; mode: GameModeKind }) {
   if (!plan) return null;
   const cols = MODE_COL.filter(([m]) => plan.goals.some((g) => g.by[m] !== undefined));
   return (
-    <Card title={`Stack goals · ${plan.name}`} icon="spark" extra={<span className="dim small">{tx("Rough pace to aim for")}</span>}>
+    <Card title={`${tx("Stack goals")} · ${plan.name}`} icon="spark" extra={<span className="dim small">{tx("Rough pace to aim for")}</span>}>
       <table className="gd-stacks">
         <thead>
           <tr>
-            <th>Stacks</th>
-            <th>Unlocks</th>
+            <th>{tx("Stacks")}</th>
+            <th>{tx("Unlocks")}</th>
             {cols.map(([m, label]) => (
               <th key={m} className={m === mode ? "is-cur" : ""}>
-                By {label}
+                {tf("By {mode}", { mode: tx(label) })}
               </th>
             ))}
           </tr>
@@ -646,10 +646,10 @@ function HowToPlay({ g, archetype, weapons }: { g?: ChampionGuide; archetype: Ar
         fights.length > 0 && (
           <Segmented<PlayTab>
             size="sm"
-            label="Situation"
+            label={tx("Situation")}
             value={active}
             onChange={setTab}
-            options={[{ value: "overview", label: "Overview" }, ...fights.map((f) => ({ value: f.id as PlayTab, label: f.label }))]}
+            options={[{ value: "overview", label: tx("Overview") }, ...fights.map((f) => ({ value: f.id as PlayTab, label: tx(f.label) }))]}
           />
         )
       }
@@ -659,8 +659,8 @@ function HowToPlay({ g, archetype, weapons }: { g?: ChampionGuide; archetype: Ar
           <Rich text={g.summary} weapons={weapons} />
         </p>
       )}
-      {active === "overview" && generic && <div className="eyebrow">{ARCHETYPE_LABEL[archetype]} fundamentals</div>}
-      {active !== "overview" && <div className="eyebrow">{FIGHTS.find((f) => f.id === active)?.label} plan</div>}
+      {active === "overview" && generic && <div className="eyebrow">{tf("{style} fundamentals", { style: tx(ARCHETYPE_LABEL[archetype]) })}</div>}
+      {active !== "overview" && <div className="eyebrow">{tf("{fight} plan", { fight: tx(FIGHTS.find((f) => f.id === active)?.label ?? "") })}</div>}
       <ol className="gd-tips">
         {lines.map((t, i) => (
           <li key={i}>
@@ -683,7 +683,7 @@ function GuidePicker({ open, onClose }: { open: boolean; onClose: () => void }) 
   if (!open) return null;
   return (
     <ChampionPicker
-      title="Show the guide for…"
+      title={tx("Show the guide for…")}
       champions={champions}
       onPick={(c) => {
         actions.setExploreChampion(c.id);
@@ -702,8 +702,8 @@ function GuideSearch({ hint }: { hint?: string }) {
   return (
     <div className="explore explore-v2 gd-search">
       <div className="explore-pick">
-        <ChampionSearch champions={champions} current={base} onPick={(c) => actions.setExploreChampion(c.id)} label="Search champions for a guide" slashFocus />
-        <button type="button" className="btn explore-all" onClick={() => setPicking(true)} title="Browse every champion">
+        <ChampionSearch champions={champions} current={base} onPick={(c) => actions.setExploreChampion(c.id)} label={tx("Search champions for a guide")} slashFocus />
+        <button type="button" className="btn explore-all" onClick={() => setPicking(true)} title={tx("Browse every champion")}>
           <Icon name="grid" size={15} />
           {tx("All champions")}
         </button>
@@ -726,7 +726,7 @@ function StartRow({ title, icon, champs }: { title: string; icon: "history" | "s
       </h3>
       <div className="gd-start-chips">
         {champs.map((c) => (
-          <button key={c.id} type="button" className="gd-start-chip" onClick={() => actions.setExploreChampion(c.id)} title={`${c.name} guide`}>
+          <button key={c.id} type="button" className="gd-start-chip" onClick={() => actions.setExploreChampion(c.id)} title={tf("{name} guide", { name: c.name })}>
             <GameIcon src={c.icon} name={c.name} size={28} />
             <span>{c.name}</span>
           </button>
@@ -779,7 +779,7 @@ function Hero({ d }: { d: Derived }) {
         <span className="eyebrow">{tx("Champion guide")}</span>
         <div className="gd-hero-name">
           {base.name}
-          <span className="gd-hero-arch">{ARCHETYPE_LABEL[(d.champion ?? base).archetype]}</span>
+          <span className="gd-hero-arch">{tx(ARCHETYPE_LABEL[(d.champion ?? base).archetype])}</span>
         </div>
         {d.gameMode === "arena" && <ArenaPlacement stats={d.championStats} className="gd-hero-arena small" />}
       </div>
@@ -788,7 +788,7 @@ function Hero({ d }: { d: Derived }) {
           <span className="eyebrow">{tx("Build style")}</span>
           <Segmented<string>
             size="sm"
-            label="Build style"
+            label={tx("Build style")}
             value={v.id}
             onChange={(id) => void actions.setBuildStyle(base.id, id)}
             options={d.variants.map((x) => ({ value: x.id, label: x.label, hint: x.blurb ?? ARCHETYPE_LABEL[x.archetype] }))}
@@ -837,14 +837,14 @@ export default function Guide() {
         <>
           <div className="gd-nodata">
             <Icon name="info" size={14} />
-            No detailed guide for {base.name} yet — showing {ARCHETYPE_LABEL[archetype].toLowerCase()} fundamentals.
+            {tf("No detailed guide for {name} yet — showing {style} fundamentals.", { name: base.name, style: tx(ARCHETYPE_LABEL[archetype]).toLowerCase() })}
           </div>
           <HowToPlay archetype={archetype} weapons={false} />
         </>
       )}
       <p className="gd-foot">
         <Icon name="shield" size={12} />
-        Reference guide — Nexis never gives real-time in-fight prompts (Riot third-party policy).
+        {tx("Reference guide — Nexis never gives real-time in-fight prompts (Riot third-party policy).")}
       </p>
     </div>
   );

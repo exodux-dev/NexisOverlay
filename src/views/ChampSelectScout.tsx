@@ -20,13 +20,17 @@ export function ChampSelectScout() {
   const players: ScoutPlayer[] = visible.map((m) => ({
     riotId: m.riotId!,
     championId: m.champion?.id,
-    championName: m.champion?.name ?? "Picking…",
+    championName: m.champion?.name ?? tx("Picking…"),
     championIcon: m.champion?.icon,
     team: "ORDER",
     isMe: m.isMe,
     position: m.position,
   }));
   const pending = players.filter((p) => scout.profiles[p.riotId] === "loading").length;
-  const status = !scout.region ? "Waiting for the League client to report your region…" : pending ? `Loading OP.GG profiles… ${players.length - pending}/${players.length}` : `OP.GG · ${scout.region.toUpperCase()} · champ select`;
+  const status = !scout.region
+    ? tx("Waiting for the League client to report your region…")
+    : pending
+      ? `${tx("Loading OP.GG profiles…")} ${players.length - pending}/${players.length}`
+      : `OP.GG · ${scout.region.toUpperCase()} · ${tx("champ select")}`;
   return <ScoutPanel players={players} profiles={scout.profiles} region={scout.region} status={status} />;
 }
