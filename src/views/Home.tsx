@@ -200,7 +200,9 @@ function Hero({ d, data, patch, featured, recent }: { d: Derived; data: StaticDa
         <div className="home-hero-top">
           <div className="home-hero-meta">
             <span className="home-patch">
-              <span className="home-patch-k">{tx("Patch")}</span>
+              <span className="home-patch-k" title={patch && patch !== displayPatch(data.version) ? `Stats are from patch ${patch}; the game is on ${displayPatch(data.version)}` : undefined}>
+                {patch && patch !== displayPatch(data.version) ? tx("Stats patch") : tx("Patch")}
+              </span>
               <span className="home-patch-v">{patch ?? "—"}</span>
             </span>
             <ClientStatus />
@@ -579,7 +581,7 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
                   <span className="home-bar">
                     <span style={{ width: `${((r.pickRate ?? 0) / maxPick) * 100}%` }} />
                   </span>
-                  {fmtPct(r.pickRate)}
+                  <span className="home-pr-num">{fmtPct(r.pickRate)}</span>
                 </span>
                 <FavStar id={r.championKey} name={name} size={14} className="home-top-star" />
               </div>
@@ -801,12 +803,12 @@ export function HomeView({ d }: { d: Derived }) {
         <div className="home-col">
           <Favorites data={data} mode={mode} rows={rows} loading={loading} position={mode === "sr" ? position : undefined} prev={prev} />
           <TopPicks data={data} mode={mode} rows={rows} status={tl?.status ?? "loading"} position={position} />
+          {webStats && <PatchMovers data={data} mode={mode} rows={rows} patch={shortPatch(tl?.patch)} prev={prev} status={tl?.status ?? "loading"} position={position} />}
         </div>
         <div className="home-col">
           <FormCard data={data} mode={mode} />
           <PoolCoach data={data} mode={mode} rows={rows} position={mode === "sr" ? position : undefined} />
           <PatchDigest data={data} />
-          {webStats && <PatchMovers data={data} mode={mode} rows={rows} patch={shortPatch(tl?.patch)} prev={prev} status={tl?.status ?? "loading"} position={position} />}
           <QuickActions mode={mode} />
         </div>
       </div>

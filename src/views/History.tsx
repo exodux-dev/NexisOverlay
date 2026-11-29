@@ -533,7 +533,7 @@ function TrendChart({ games, data }: { games: MatchRecord[]; data: StaticData })
                 <stop offset="100%" className="hi-area-bot" />
               </linearGradient>
             </defs>
-            {[0.25, 0.5, 0.75].map((v) => (
+            {[0.25, 0.5, 0.75, 1].map((v) => (
               <g key={v}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className={v === 0.5 ? "hi-grid-mid" : "hi-grid"} />
                 <text x={pad.l - 8} y={y(v) + 3.5} className="hi-axis" textAnchor="end">
@@ -1034,14 +1034,14 @@ export function HistoryView() {
               </>
             }
           />
+        </div>
+        <div className="hi-actions">
           {clientCount > 0 && (
             <label className="hi-client-toggle" title="Games imported from the League client's match history">
               <input type="checkbox" checked={showClient} onChange={(e) => void actions.updateSettings({ showClientGames: e.target.checked })} />
               {`Imported games (${clientCount})`}
             </label>
           )}
-        </div>
-        <div className="hi-actions">
           <HistoryMenu />
         </div>
       </div>

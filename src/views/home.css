@@ -1109,14 +1109,17 @@
   color: var(--gold-text);
   font-weight: 600;
   font-size: 12.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .home-qa-sub {
   color: var(--muted);
   font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+}
+
+/* Pick-rate bars line up: the percentage has a fixed width. */
+.home-pr-num {
+  width: 3.4em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

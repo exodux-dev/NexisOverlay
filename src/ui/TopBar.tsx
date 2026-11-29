@@ -198,6 +198,7 @@ export function TopBar({ derived }: { derived: Derived | null }) {
       <UpdatePill />
       <WindowMenu />
       <span className="tb-hint" title="Show / hide the overlay">
+        <span className="tb-hint-label">{tx("Show / hide")}</span>
         <Kbd>{settings.hotkeyToggle}</Kbd>
       </span>
       <button type="button" className="icon-btn tb-close" onClick={actions.hide} title="Hide overlay" aria-label="Hide overlay">

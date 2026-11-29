@@ -172,3 +172,17 @@
 .topbar:has(.dd.is-open) {
   z-index: 50;
 }
+/* Top bar: the show / hide shortcut, labeled. */
+.tb-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tb-hint-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
