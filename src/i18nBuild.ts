@@ -860,4 +860,7 @@ export const DICT_BUILD: Record<string, [string, string]> = {
     "Ningún campeón cambió de tier ni movió 1 pt su tasa de victorias desde {patch}.",
     "Nenhum campeão mudou de tier nem moveu 1 pt na taxa de vitórias desde {patch}.",
   ],
+  Global: ["Global", "Global"],
+  "top 4": ["top 4", "top 4"],
+  "Top-4 finish rate (Arena)": ["Tasa de top 4 (Arena)", "Taxa de top 4 (Arena)"],
 };

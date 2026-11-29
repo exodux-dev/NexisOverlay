@@ -407,3 +407,8 @@
 .sit-reason {
   text-wrap: pretty;
 }
+.sit-wr,
+.sit-wr * {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
