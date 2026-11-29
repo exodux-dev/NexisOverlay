@@ -1,4 +1,4 @@
-//! Self-update for the portable build: download the new exe from the latest GitHub release next
+//! Self-update for the portable build: download the latest GitHub release's zip and put its exe next
 //! to this one (`Nexis Overlay.exe.new`), then swap it in when Nexis quits or restarts. Windows
 //! lets a running exe be renamed (not deleted), so the swap is: exe -> .old, .new -> exe.
 //! The .old copy is removed on the next start.
@@ -26,6 +26,29 @@ fn host_ok(url: &str) -> bool {
 /// True when bytes look like a Windows program (and aren't a tiny error page).
 fn looks_like_exe(bytes: &[u8]) -> bool {
     bytes.len() > 500_000 && bytes.starts_with(b"MZ")
+}
+
+/// The program inside a release zip (its largest .exe), or the bytes as they are when they
+/// aren't a zip (a bare exe).
+fn exe_from_download(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    if !bytes.starts_with(b"PK") {
+        return Ok(bytes.to_vec());
+    }
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("can't open the download: {e}"))?;
+    let mut best: Option<(usize, u64)> = None;
+    for i in 0..zip.len() {
+        let f = zip.by_index_raw(i).map_err(|e| e.to_string())?;
+        if f.is_file() && f.name().to_ascii_lowercase().ends_with(".exe") && best.map_or(true, |(_, size)| f.size() > size) {
+            best = Some((i, f.size()));
+        }
+    }
+    let (i, size) = best.ok_or("the download has no Nexis program in it")?;
+    if size > 200 * 1024 * 1024 {
+        return Err("the download is too large".into());
+    }
+    let mut out = Vec::with_capacity(size as usize);
+    std::io::Read::read_to_end(&mut zip.by_index(i).map_err(|e| e.to_string())?, &mut out).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 /// Remove the previous exe left by the last update (called at startup).
@@ -94,7 +117,7 @@ pub fn apply_staged(current: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Download the new exe from a release asset URL and stage it next to this one.
+/// Download the release (the portable zip, or a bare exe) and stage its exe next to this one.
 #[tauri::command]
 pub async fn stage_update(state: State<'_, AppState>, url: String, version: String) -> Result<(), String> {
     if !host_ok(&url) {
@@ -107,7 +130,7 @@ pub async fn stage_update(state: State<'_, AppState>, url: String, version: Stri
     if !res.status().is_success() {
         return Err(format!("download failed (HTTP {})", res.status().as_u16()));
     }
-    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    let bytes = exe_from_download(&res.bytes().await.map_err(|e| e.to_string())?)?;
     if !looks_like_exe(&bytes) {
         return Err("the download isn't a Nexis program".into());
     }
@@ -194,5 +217,26 @@ mod tests {
         assert!(looks_like_exe(&ok));
         assert!(!looks_like_exe(b"MZ tiny"));
         assert!(!looks_like_exe(&vec![0u8; 600_000]));
+    }
+
+    #[test]
+    fn exe_from_zip() {
+        use std::io::Write;
+        let mut exe = vec![7u8; 600_000];
+        exe[0] = b'M';
+        exe[1] = b'Z';
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut w = zip::ZipWriter::new(&mut buf);
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            w.start_file("README.txt", opts).unwrap();
+            w.write_all(b"hello").unwrap();
+            w.start_file("Nexis Overlay.exe", opts).unwrap();
+            w.write_all(&exe).unwrap();
+            w.finish().unwrap();
+        }
+        assert_eq!(exe_from_download(&buf.into_inner()).unwrap(), exe);
+        assert_eq!(exe_from_download(&exe).unwrap(), exe);
+        assert!(exe_from_download(b"PK not really a zip").is_err());
     }
 }

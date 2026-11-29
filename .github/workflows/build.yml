@@ -56,8 +56,6 @@ jobs:
           Set League to Borderless (Settings > Video > Window Mode). Open the overlay with Ctrl+Shift+Space.
           "@ | Set-Content -Path "$dir/README.txt" -Encoding utf8
           Compress-Archive -Path "$dir/*" -DestinationPath "NexisOverlay-portable.zip" -Force
-          # The bare exe too: the in-app updater downloads it and swaps it in on restart.
-          Copy-Item "src-tauri/target/release/nexis-overlay.exe" "NexisOverlay.exe"
       - name: Upload portable build
         uses: actions/upload-artifact@v4
         with:
@@ -102,6 +100,10 @@ jobs:
         run: |
           git tag -f "${{ steps.rel.outputs.tag }}" "$GITHUB_SHA"
           git push -f origin "refs/tags/${{ steps.rel.outputs.tag }}"
+          # Only the zip is published (the in-app updater reads the exe out of it).
+          gh release delete-asset "${{ steps.rel.outputs.tag }}" NexisOverlay.exe --yes --repo "${{ github.repository }}" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Publish release
         if: steps.rel.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
@@ -111,6 +113,4 @@ jobs:
           name: Nexis Overlay ${{ steps.rel.outputs.tag }}
           body_path: docs/releases/${{ steps.rel.outputs.tag }}.md
           overwrite_files: true
-          files: |
-            NexisOverlay-portable.zip
-            NexisOverlay.exe
+          files: NexisOverlay-portable.zip

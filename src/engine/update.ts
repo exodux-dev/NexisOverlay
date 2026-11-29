@@ -23,7 +23,8 @@ export interface UpdateOffer {
   kind: "release" | "build";
   /** Commit titles since your build (newest first), when known. */
   changes: string[];
-  /** A newer release than this app: its version and the exe the in-app updater can install. */
+  /** A newer release than this app: its version and the download the in-app updater installs
+   *  (the portable zip, or a bare exe on older releases). */
   version?: string;
   exeUrl?: string;
   /** The new exe is downloaded and swaps in when Nexis restarts. */
@@ -41,10 +42,12 @@ export function isNewerVersion(candidate: string | undefined, current: string | 
 
 export function pickUpdate(o: { buildSha: string; buildDate: string; run?: RunLite; release?: ReleaseLite; changes?: string[]; appVersion?: string }): UpdateOffer | undefined {
   const { run, release } = o;
-  // A release with a higher version than this app: installable in place (bare exe asset).
+  // A release with a higher version than this app: installable in place (the updater takes the
+  // exe out of the portable zip).
+  const zip = release?.assets?.find((a) => /\.zip$/i.test(a.name));
   const exe = release?.assets?.find((a) => /\.exe$/i.test(a.name));
-  if (release && exe && isNewerVersion(release.tag_name, o.appVersion)) {
-    const zip = release.assets?.find((a) => /\.zip$/i.test(a.name));
+  const pkg = zip ?? exe;
+  if (release && pkg && isNewerVersion(release.tag_name, o.appVersion)) {
     return {
       sha: run?.head_sha ?? "",
       date: release.published_at ?? "",
@@ -53,7 +56,7 @@ export function pickUpdate(o: { buildSha: string; buildDate: string; run?: RunLi
       kind: "release",
       changes: (o.changes ?? []).map((c) => c.split("\n")[0]).filter(Boolean).slice(0, 15),
       version: (release.tag_name ?? "").replace(/^v/, ""),
-      exeUrl: exe.browser_download_url,
+      exeUrl: pkg.browser_download_url,
     };
   }
   if (o.buildSha === "dev" || !run || run.head_sha === o.buildSha || !(run.created_at > o.buildDate)) return undefined;
