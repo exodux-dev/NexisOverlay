@@ -1,0 +1,174 @@
+/* Themed dropdown (Dropdown.tsx): top-bar game mode and playstyle. */
+.dd {
+  position: relative;
+  display: inline-flex;
+}
+.nx-main .dd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--fr-line-2);
+  border-radius: 9px;
+  background: var(--fr-surface-2);
+  color: var(--text);
+  font: 600 12px/1 var(--font-body, var(--font));
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.dd-trigger:hover,
+.dd.is-open .dd-trigger {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--fr-accent-soft);
+}
+.dd-trigger:focus-visible {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 1px;
+}
+.dd-chev {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.dd.is-open .dd-chev {
+  transform: rotate(180deg);
+}
+.dd-menu {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 6px);
+  min-width: 100%;
+  width: max-content;
+  max-width: 320px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid var(--fr-line-2);
+  border-radius: 12px;
+  background: rgb(var(--panel-rgb));
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.75);
+  animation: nx-tip-in 0.12s ease-out both;
+}
+.dd-left {
+  left: 0;
+}
+.dd-right {
+  right: 0;
+}
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+}
+.dd-opt:focus,
+.dd-opt:hover {
+  background: var(--fr-surface-2);
+}
+.dd-opt.is-sel {
+  background: var(--fr-accent-soft);
+}
+.dd-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.dd-opt-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dd-opt-label {
+  font: 600 12.5px/1.25 var(--font-body, var(--font));
+  color: var(--text);
+}
+.dd-opt-hint {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  white-space: normal;
+}
+.dd-check {
+  flex: none;
+  color: var(--accent);
+}
+
+/* Game mode: bigger and colored, so it's obvious which mode you're on. */
+.nx-main .tb-mode .dd-trigger {
+  --mode: var(--accent);
+  height: 38px;
+  gap: 10px;
+  padding: 0 12px 0 10px;
+  border-color: color-mix(in srgb, var(--mode) 55%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mode) 22%, transparent), color-mix(in srgb, var(--mode) 6%, transparent));
+}
+.nx-main .tb-mode .dd-trigger:hover,
+.nx-main .tb-mode.is-open .dd-trigger {
+  border-color: var(--mode);
+}
+.tb-mode-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mode) 28%, transparent);
+  color: #fff;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--mode) 45%, transparent);
+}
+.tb-mode-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1;
+}
+.tb-mode-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--mode) 55%, var(--muted));
+}
+.tb-mode-name {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.tb-mode[data-mode="mayhem"] .dd-trigger {
+  --mode: #f472b6;
+}
+.tb-mode[data-mode="aram"] .dd-trigger {
+  --mode: #60a5fa;
+}
+.tb-mode[data-mode="arena"] .dd-trigger {
+  --mode: #fbbf24;
+}
+.tb-mode[data-mode="sr"] .dd-trigger {
+  --mode: #34d399;
+}
+
+/* Playstyle: compact, labeled. */
+.tb-style-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tb-style-value {
+  font-weight: 650;
+}
+/* An open menu sits above the page (the top bar is its own stacking layer). */
+.topbar:has(.dd.is-open) {
+  z-index: 50;
+}

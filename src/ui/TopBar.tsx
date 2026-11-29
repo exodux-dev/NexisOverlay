@@ -4,7 +4,8 @@ import { useId, type MouseEvent } from "react";
 import { MODE_LABEL, actions, getState, useApp, type Derived, type GameModeKind } from "../app/store";
 import { openUrl, startDrag } from "../bridge";
 import type { Playstyle } from "../engine/types";
-import { Kbd, Segmented } from "./controls";
+import { Kbd } from "./controls";
+import { Dropdown, type DropdownOption } from "./Dropdown";
 import { ARCHETYPE_LABEL, PLAYSTYLES, clock, gold } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon } from "./icons";
@@ -20,7 +21,7 @@ const MODE: Record<Derived["mode"], { label: string; cls: string }> = {
 /** Drag the top bar to move the window; double-click toggles Compact ⇄ Standard. */
 function onDrag(e: MouseEvent<HTMLElement>) {
   if (e.button !== 0) return;
-  if ((e.target as HTMLElement).closest("button, input, select, a, label, [role=radiogroup], [role=dialog]")) return;
+  if ((e.target as HTMLElement).closest("button, input, select, a, label, [role=radiogroup], [role=dialog], [role=listbox]")) return;
   if (getState().settings.windowLocked) return;
   if (e.detail === 2) return toggleCompact();
   void startDrag();
@@ -53,29 +54,65 @@ export function Logo() {
   );
 }
 
-/** Game mode: follows your queue automatically, or can be forced. */
+const MODE_COLOR: Record<GameModeKind, string> = { mayhem: "#f472b6", aram: "#60a5fa", arena: "#fbbf24", sr: "#34d399" };
+const MODE_ICON: Record<GameModeKind, "spark" | "build" | "star" | "shield"> = { mayhem: "spark", aram: "build", arena: "star", sr: "shield" };
+const MODE_OPTIONS: DropdownOption<"auto" | GameModeKind>[] = [
+  { value: "auto", label: "Auto-detect", hint: "Follows your queue: champ select and games switch it for you" },
+  { value: "mayhem", label: "ARAM: Mayhem", dot: MODE_COLOR.mayhem },
+  { value: "aram", label: "ARAM", dot: MODE_COLOR.aram },
+  { value: "arena", label: "Arena", hint: "2v2v2v2", dot: MODE_COLOR.arena },
+  { value: "sr", label: "Summoner's Rift", hint: "Normal / Ranked", dot: MODE_COLOR.sr },
+];
+
+/** Game mode: follows your queue automatically, or can be set by hand. Big and colored so it's
+ *  always clear which mode Nexis is showing. */
 function ModeSelect({ d }: { d: Derived }) {
   const pref = useApp((s) => s.settings.mode);
-  const label = MODE_LABEL[d.gameMode];
+  const how = pref === "auto" ? (d.gameModeDetected ? "Auto" : "Last played") : "Set by you";
   return (
-    <label className="mode-select" title={pref === "auto" ? (d.gameModeDetected ? "Detected from your queue" : "Last detected mode — follows your queue automatically") : "Forced in this menu"}>
-      <span className="mode-select-text">
-        {label}
-        <span className="dim">{pref === "auto" ? (d.gameModeDetected ? " · auto" : " · last") : ""}</span>
-      </span>
-      <Icon name="chevronDown" size={13} className="dim" />
-      <select
-        aria-label="Game mode"
-        value={pref}
-        onChange={(e) => void actions.setMode(e.target.value as "auto" | GameModeKind)}
-      >
-        <option value="auto">Auto-detect from queue</option>
-        <option value="mayhem">ARAM: Mayhem</option>
-        <option value="aram">ARAM</option>
-        <option value="arena">Arena (2v2v2v2)</option>
-        <option value="sr">Summoner's Rift (Normal / Ranked)</option>
-      </select>
-    </label>
+    <Dropdown
+      className="tb-mode"
+      data-mode={d.gameMode}
+      label="Game mode"
+      value={pref}
+      options={MODE_OPTIONS}
+      onChange={(v) => void actions.setMode(v)}
+      title={pref === "auto" ? (d.gameModeDetected ? "Detected from your queue" : "Last detected mode: follows your queue automatically") : "Set in this menu"}
+      trigger={
+        <>
+          <span className="tb-mode-icon">
+            <Icon name={MODE_ICON[d.gameMode]} size={14} />
+          </span>
+          <span className="tb-mode-text">
+            <span className="tb-mode-kicker">Mode · {how}</span>
+            <span className="tb-mode-name">{MODE_LABEL[d.gameMode]}</span>
+          </span>
+        </>
+      }
+    />
+  );
+}
+
+/** Playstyle: a compact labeled dropdown. */
+function PlaystyleSelect() {
+  const value = useApp((s) => s.settings.playstyle);
+  const current = PLAYSTYLES.find((p) => p.value === value);
+  return (
+    <Dropdown<Playstyle>
+      className="tb-style"
+      label="Playstyle"
+      value={value}
+      align="right"
+      options={PLAYSTYLES}
+      onChange={(playstyle) => void actions.updateSettings({ playstyle })}
+      title={current?.hint}
+      trigger={
+        <>
+          <span className="tb-style-label">Playstyle</span>
+          <span className="tb-style-value">{current?.label ?? value}</span>
+        </>
+      }
+    />
   );
 }
 
@@ -157,15 +194,7 @@ export function TopBar({ derived }: { derived: Derived | null }) {
         </div>
       )}
       <div className="tb-spacer" />
-      {derived && (
-        <Segmented<Playstyle>
-          size="sm"
-          label="Playstyle"
-          options={PLAYSTYLES}
-          value={settings.playstyle}
-          onChange={(playstyle) => void actions.updateSettings({ playstyle })}
-        />
-      )}
+      {derived && <PlaystyleSelect />}
       <UpdatePill />
       <WindowMenu />
       <span className="tb-hint" title="Show / hide the overlay">

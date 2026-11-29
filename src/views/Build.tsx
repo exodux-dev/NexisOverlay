@@ -652,12 +652,19 @@ export function BuildView({ d }: { d: Derived }) {
           <ShopCard d={d} />
           <BuildOrder plan={plan} />
           {plan.prismatic.length > 0 && <Prismatic plan={plan} />}
+          {/* Runes and spells get the full width: pages, the selected page and spells side by side. */}
+          {data && (
+            <div className="rs-wide">
+              <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} />
+            </div>
+          )}
           <div className="build-bottom">
-            <Situational plan={plan} />
             <div className="stack">
-              {data && <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} />}
+              <Situational plan={plan} />
               <MatchupsCard d={d} />
               <DuoCard d={d} />
+            </div>
+            <div className="stack">
               <Boots plan={plan} d={d} />
               <Starter plan={plan} startGold={d.gameMode === "sr" ? 500 : startGold} d={d} />
               <Swaps plan={plan} />

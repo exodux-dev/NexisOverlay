@@ -397,3 +397,110 @@
 .rs-pr {
   font-size: 11px;
 }
+
+/* ---------- stat shards: their own column of the sheet */
+.rs-col-shards {
+  box-shadow: none;
+}
+.rs-col-shards .rs-shards {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 6px;
+}
+.rs-col-shards .rs-shard {
+  font-size: 12px;
+}
+/* Narrow: primary | secondary, shards as a row underneath. */
+.rs-sheet .rs-col-shards {
+  grid-column: 1 / -1;
+}
+.rs-sheet .rs-col-shards .rs-shards {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+
+/* ---------- Build tab: runes and spells across the full width */
+.rs-wide {
+  container: rs-wide / inline-size;
+  min-width: 0;
+}
+@container rs-wide (min-width: 720px) {
+  .rs-wide .rs-card {
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+    align-items: stretch;
+  }
+}
+@container rs-wide (min-width: 1150px) {
+  /* Pages on the left, the selected page (primary | secondary | shards) beside them. */
+  .rs-wide .rs-body {
+    display: grid;
+    grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1.6fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .rs-wide .rs-single {
+    margin: 0;
+    justify-content: flex-start;
+  }
+  .rs-wide .rs-sheet {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0 0 0 16px;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+  .rs-wide .rs-sheet .rs-col-shards {
+    grid-column: auto;
+  }
+  .rs-wide .rs-sheet .rs-col-shards .rs-shards {
+    flex-direction: column;
+  }
+}
+/* Medium: pages above the sheet, still three tree columns. */
+@container rs-wide (min-width: 600px) and (max-width: 1149.98px) {
+  .rs-wide .rs-sheet {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rs-wide .rs-sheet .rs-col-shards {
+    grid-column: auto;
+  }
+  .rs-wide .rs-sheet .rs-col-shards .rs-shards {
+    flex-direction: column;
+  }
+}
+
+/* ---------- Build tab: summoner spells, easy to read at a glance */
+.rs-wide .rs-block:has(.rs-spells) {
+  display: flex;
+  flex-direction: column;
+}
+.rs-wide .rs-spells {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.rs-wide .rs-spell-row,
+.rs-wide .rs-spell-row + .rs-spell-row {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.rs-wide .rs-spell-row.is-on {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--fr-accent-soft);
+}
+.rs-wide .rs-spell-icons {
+  gap: 4px;
+}
+.rs-wide .rs-spell-icons .gicon {
+  border-radius: 7px;
+}
+.rs-wide .rs-spell-names {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

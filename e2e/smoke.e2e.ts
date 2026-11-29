@@ -6,7 +6,15 @@ import { encodeBuild } from "../src/engine/shareCode";
 import { act, champSelect, emit, expect, liveGame, storeValue, test } from "./support";
 
 const tab = (page: Page, t: string) => page.locator(`[data-tab="${t}"]`);
-const modeSelect = (page: Page) => page.getByRole("combobox", { name: "Game mode" });
+const MODE_NAMES: Record<string, string> = { auto: "Auto-detect", mayhem: "ARAM: Mayhem", aram: "ARAM", arena: "Arena", sr: "Summoner's Rift" };
+/** Pick a game mode from the top-bar dropdown. */
+const modeSelect = (page: Page) => ({
+  selectOption: async (mode: string) => {
+    await page.getByRole("button", { name: "Game mode" }).click();
+    const label = page.locator(".dd-opt-label").getByText(MODE_NAMES[mode], { exact: true });
+    await page.getByRole("listbox", { name: "Game mode" }).getByRole("option").filter({ has: label }).click();
+  },
+});
 
 test("boots to Home without errors", async ({ start }) => {
   const page = await start();

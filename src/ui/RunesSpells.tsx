@@ -91,89 +91,96 @@ export function RunesSpells({
             )}
             {pages.length > 1 && <span className="rs-hint">{canPick ? "Click a page to pick" : `${pages.length} pages`}</span>}
           </div>
-          {pages.length > 1 ? (
-            <ul className="rs-pages" role="radiogroup" aria-label="Rune pages">
-              {pages.map((p, i) => {
-                const ks = rune(p.perks[0]);
-                const on = i === pageIdx;
-                const pick = () => onChoose?.({ rune: i === 0 ? undefined : runeKey(p) });
-                return (
-                  <li
-                    key={runeKey(p)}
-                    role="radio"
-                    aria-checked={on}
-                    tabIndex={canPick ? 0 : undefined}
-                    className={`rs-page-row ${on ? "is-on" : ""} ${canPick ? "rs-pickable" : ""}`}
-                    onClick={canPick ? pick : undefined}
-                    onKeyDown={(e) => {
-                      if (canPick && (e.key === "Enter" || e.key === " ")) {
-                        e.preventDefault();
-                        pick();
-                      }
-                    }}
-                    title={`${ks?.name ?? "Keystone"} + ${rune(p.sub)?.name ?? "secondary"}${p.shards?.length ? ` (${p.shards.map((id) => SHARDS[id]?.name ?? id).join(", ")})` : ""}`}
-                    data-testid={`rune-tab-${i}`}
-                  >
-                    <span className="rs-page-icons">
-                      <GameIcon src={ks?.icon} name={ks?.name ?? `Rune ${p.perks[0]}`} size={30} round />
-                      <GameIcon className="rs-page-sub" src={rune(p.sub)?.icon} name={rune(p.sub)?.name ?? "Secondary"} size={16} round />
-                    </span>
-                    <span className="rs-page-text">
-                      <span className="rs-page-name">{ks?.name ?? `Page ${i + 1}`}</span>
-                      <span className="rs-page-trees">
-                        {rune(p.primary)?.name ?? "Primary"} + {rune(p.sub)?.name ?? "Secondary"}
+          <div className="rs-body">
+            {pages.length > 1 ? (
+              <ul className="rs-pages" role="radiogroup" aria-label="Rune pages">
+                {pages.map((p, i) => {
+                  const ks = rune(p.perks[0]);
+                  const on = i === pageIdx;
+                  const pick = () => onChoose?.({ rune: i === 0 ? undefined : runeKey(p) });
+                  return (
+                    <li
+                      key={runeKey(p)}
+                      role="radio"
+                      aria-checked={on}
+                      tabIndex={canPick ? 0 : undefined}
+                      className={`rs-page-row ${on ? "is-on" : ""} ${canPick ? "rs-pickable" : ""}`}
+                      onClick={canPick ? pick : undefined}
+                      onKeyDown={(e) => {
+                        if (canPick && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          pick();
+                        }
+                      }}
+                      title={`${ks?.name ?? "Keystone"} + ${rune(p.sub)?.name ?? "secondary"}${p.shards?.length ? ` (${p.shards.map((id) => SHARDS[id]?.name ?? id).join(", ")})` : ""}`}
+                      data-testid={`rune-tab-${i}`}
+                    >
+                      <span className="rs-page-icons">
+                        <GameIcon src={ks?.icon} name={ks?.name ?? `Rune ${p.perks[0]}`} size={30} round />
+                        <GameIcon className="rs-page-sub" src={rune(p.sub)?.icon} name={rune(p.sub)?.name ?? "Secondary"} size={16} round />
                       </span>
+                      <span className="rs-page-text">
+                        <span className="rs-page-name">{ks?.name ?? `Page ${i + 1}`}</span>
+                        <span className="rs-page-trees">
+                          {rune(p.primary)?.name ?? "Primary"} + {rune(p.sub)?.name ?? "Secondary"}
+                        </span>
+                      </span>
+                      <Rates stat={p} label={wrLabel} />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="rs-single">
+                <Rates stat={page} label={wrLabel} />
+              </div>
+            )}
+            <div className="rs-sheet" role={pages.length > 1 ? "group" : undefined} aria-label="Selected rune page">
+              <div className="rs-col" data-tree={treeKey(rune(page.primary)?.name)}>
+                <Tip content={<RuneTooltip rune={rune(page.primary)} id={page.primary} />}>
+                  <div className="rs-col-head gt-focus" tabIndex={0}>
+                    <GameIcon src={rune(page.primary)?.icon} name={rune(page.primary)?.name ?? "Primary"} size={20} round />
+                    <span>{rune(page.primary)?.name ?? "Primary"}</span>
+                  </div>
+                </Tip>
+                <Tip content={<RuneTooltip rune={rune(keystone)} id={keystone} />}>
+                  <div className="rs-line rs-line-key gt-focus" tabIndex={0}>
+                    <span className="rs-keystone">
+                      <GameIcon src={rune(keystone)?.icon} name={rune(keystone)?.name ?? `Rune ${keystone}`} size={40} round />
                     </span>
-                    <Rates stat={p} label={wrLabel} />
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="rs-single">
-              <Rates stat={page} label={wrLabel} />
-            </div>
-          )}
-          <div className="rs-sheet" role={pages.length > 1 ? "group" : undefined} aria-label="Selected rune page">
-            <div className="rs-col" data-tree={treeKey(rune(page.primary)?.name)}>
-              <Tip content={<RuneTooltip rune={rune(page.primary)} id={page.primary} />}>
-                <div className="rs-col-head gt-focus" tabIndex={0}>
-                  <GameIcon src={rune(page.primary)?.icon} name={rune(page.primary)?.name ?? "Primary"} size={20} round />
-                  <span>{rune(page.primary)?.name ?? "Primary"}</span>
-                </div>
-              </Tip>
-              <Tip content={<RuneTooltip rune={rune(keystone)} id={keystone} />}>
-                <div className="rs-line rs-line-key gt-focus" tabIndex={0}>
-                  <span className="rs-keystone">
-                    <GameIcon src={rune(keystone)?.icon} name={rune(keystone)?.name ?? `Rune ${keystone}`} size={40} round />
-                  </span>
-                  <span className="rs-line-name">{rune(keystone)?.name ?? "Keystone"}</span>
-                </div>
-              </Tip>
-              {primaryRunes.map((id) => (
-                <RuneLine key={id} id={id} r={rune(id)} />
-              ))}
-            </div>
-            <div className="rs-col rs-col-sub" data-tree={treeKey(rune(page.sub)?.name)}>
-              <Tip content={<RuneTooltip rune={rune(page.sub)} id={page.sub} />}>
-                <div className="rs-col-head gt-focus" tabIndex={0}>
-                  <GameIcon src={rune(page.sub)?.icon} name={rune(page.sub)?.name ?? "Secondary"} size={20} round />
-                  <span>{rune(page.sub)?.name ?? "Secondary"}</span>
-                </div>
-              </Tip>
-              {secondaryRunes.map((id) => (
-                <RuneLine key={id} id={id} r={rune(id)} />
-              ))}
+                    <span className="rs-line-name">{rune(keystone)?.name ?? "Keystone"}</span>
+                  </div>
+                </Tip>
+                {primaryRunes.map((id) => (
+                  <RuneLine key={id} id={id} r={rune(id)} />
+                ))}
+              </div>
+              <div className="rs-col rs-col-sub" data-tree={treeKey(rune(page.sub)?.name)}>
+                <Tip content={<RuneTooltip rune={rune(page.sub)} id={page.sub} />}>
+                  <div className="rs-col-head gt-focus" tabIndex={0}>
+                    <GameIcon src={rune(page.sub)?.icon} name={rune(page.sub)?.name ?? "Secondary"} size={20} round />
+                    <span>{rune(page.sub)?.name ?? "Secondary"}</span>
+                  </div>
+                </Tip>
+                {secondaryRunes.map((id) => (
+                  <RuneLine key={id} id={id} r={rune(id)} />
+                ))}
+              </div>
               {shards.length > 0 && (
-                <div className="rs-shards" aria-label="Stat shards">
-                  {shards.map((id, i) => (
-                    <Tip key={`${id}-${i}`} content={<ShardTooltip id={id} />}>
-                      <span className="rs-shard gt-focus" tabIndex={0}>
-                        <GameIcon src={shardIcon(id)} name={SHARDS[id]?.name ?? String(id)} size={18} round />
-                        <span>{SHARDS[id]?.name ?? id}</span>
-                      </span>
-                    </Tip>
-                  ))}
+                <div className="rs-col rs-col-shards">
+                  <div className="rs-col-head">
+                    <span>Stat shards</span>
+                  </div>
+                  <div className="rs-shards" aria-label="Stat shards">
+                    {shards.map((id, i) => (
+                      <Tip key={`${id}-${i}`} content={<ShardTooltip id={id} />}>
+                        <span className="rs-shard gt-focus" tabIndex={0}>
+                          <GameIcon src={shardIcon(id)} name={SHARDS[id]?.name ?? String(id)} size={22} round />
+                          <span>{SHARDS[id]?.name ?? id}</span>
+                        </span>
+                      </Tip>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -214,7 +221,7 @@ export function RunesSpells({
                     {pair.map((sp, k) => (
                       <Tip key={k} content={<SummonerTooltip spell={sp} id={s.ids[k]} />}>
                         <span className="rs-spell gt-focus" tabIndex={pairs.length > 1 ? undefined : 0}>
-                          <GameIcon src={sp?.icon} name={sp?.name ?? `Spell ${s.ids[k]}`} size={28} />
+                          <GameIcon src={sp?.icon} name={sp?.name ?? `Spell ${s.ids[k]}`} size={34} />
                         </span>
                       </Tip>
                     ))}
