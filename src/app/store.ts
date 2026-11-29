@@ -1046,19 +1046,15 @@ export const actions = {
    * (up to `max`). Games Nexis already recorded live are kept as they are (they have more detail).
    * Returns how many were added.
    */
-  async importClientHistory(max = 100): Promise<number> {
-    const data = state.data;
-    if (!data) throw new Error("Game data is still loading.");
-    // The backend serves indexes 0..199.
-    const found = await fetchClientGames(bridge.lcuMatchHistory, Math.min(max, 200), (raw) => parseClientHistory(raw, data.championsByKey));
-    const fresh = found.filter((r) => !state.history.some((m) => m.id === r.id || sameGame(m, r)));
-    if (fresh.length) await actions.importHistory(fresh);
-    if (!state.settings.showClientGames) await actions.updateSettings({ showClientGames: true });
-    return fresh.length;
+  importClientHistory(max = 100): Promise<number> {
+    // One import at a time: a second click joins the one already running.
+    clientImport ??= runClientImport(max).finally(() => (clientImport = undefined));
+    return clientImport;
   },
   async importHistory(records: MatchRecord[]) {
     const merged = [...state.history];
-    for (const r of records) if (!merged.some((m) => m.id === r.id)) merged.push(r);
+    const ids = new Set(merged.map((m) => m.id));
+    for (const r of records) if (!ids.has(r.id)) (ids.add(r.id), merged.push(r));
     merged.sort((a, b) => a.date.localeCompare(b.date));
     set({ history: merged });
     await bridge.saveHistory(merged);
@@ -1078,6 +1074,20 @@ export const actions = {
     void bridge.quitApp();
   },
 };
+
+// ------------------------------------------------------------------ History: import past games
+
+let clientImport: Promise<number> | undefined;
+async function runClientImport(max: number): Promise<number> {
+  const data = state.data;
+  if (!data) throw new Error("Game data is still loading.");
+  // The backend serves indexes 0..199.
+  const found = await fetchClientGames(bridge.lcuMatchHistory, Math.min(max, 200), (raw) => parseClientHistory(raw, data.championsByKey));
+  const fresh = found.filter((r) => !state.history.some((m) => m.id === r.id || sameGame(m, r)));
+  if (fresh.length) await actions.importHistory(fresh);
+  if (!state.settings.showClientGames) await actions.updateSettings({ showClientGames: true });
+  return fresh.length;
+}
 
 // ------------------------------------------------------------------ Import to League (opt-in)
 

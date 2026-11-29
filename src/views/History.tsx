@@ -935,7 +935,7 @@ export function HistoryView() {
   const recent = useMemo(() => [...games].reverse(), [games]);
   const scope = focus ? champName(data, focus) : "All champions";
 
-  useEffect(() => setLimit(MATCH_PAGE), [mode, result, query, focus]);
+  useEffect(() => setLimit(MATCH_PAGE), [mode, result, query, focus, showClient]);
   // Drop a focus that no longer exists in the filtered set.
   useEffect(() => {
     if (focus && !base.some((m) => m.champion === focus)) setFocus(undefined);
