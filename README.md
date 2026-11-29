@@ -35,10 +35,16 @@
 
 <p align="center"><b>Everything for your next game, in one window</b><br /><sub>Build, runes, skill order and what to buy right now, from real match stats, next to the League client or over the game.</sub></p>
 
+<img src="docs/screenshots/ingame-augments.png" alt="Nexis grading the augment cards in a real ARAM: Mayhem game" width="100%" />
+
+<p align="center"><b>Augment grades, right on the cards</b><br /><sub>In a real ARAM: Mayhem game: a grade, win rate and pick rate over each card, the #1 pick marked, a reroll hint, and the HUD in the corner.</sub></p>
+
 <details>
-<summary><b>🖼️ See 9 more screenshots</b>&nbsp;&nbsp;<kbd>click to open</kbd></summary>
+<summary><b>🖼️ See 10 more screenshots</b>&nbsp;&nbsp;<kbd>click to open</kbd></summary>
 
 <br />
+
+<p align="center"><img src="docs/screenshots/ingame-levelup.png" alt="The level-up ring on League's ability bar" width="70%" /><br /><b>Level-up arrow on League's ability bar</b><br /><sub>When you have a point, Nexis rings the ability to level next, right on League's own bar.</sub></p>
 
 <p align="center"><img src="docs/screenshots/augments-live.png" alt="Augments for your champion, during a real game" width="100%" /><br /><b>Augments for your champion</b><br /><sub>The cards on offer, graded for your champion, in a real ARAM: Mayhem game (Xayah).</sub></p>
 
@@ -77,15 +83,15 @@
 
 **Always-on mini HUD**
 
-- A compact panel in game. The default (Standard) look shows only your next buy, what you're saving for, your skills and your augments. Core build, enemy damage, team gold, tips and CS/min are one switch away (or pick the Full look).
+- **A tiny stats table** by default: your CS/min, gold/min, kill participation, KDA and level next to the game average (green ahead, red behind), plus your next buy and the skill to level. Prefer items? **Standard** is a slim item panel, **Full** shows every widget.
 - **Fades during play:** mostly see-through while you play, fully visible when you're dead, can afford your next item, have a skill point or augments are on screen (opacity is adjustable).
-- **Level-up arrow** on League's own ability bar over the ability to level next (line it up once in Settings).
+- **Level-up arrow** on League's own ability bar over the ability to level next (lines up with League's standard HUD; fine-tune it in Settings).
 - **CS per minute** (optional), colored against a target for your role on Summoner's Rift.
 - Drag and resize it anywhere (Ctrl+Shift+L); toggle, reorder or collapse each widget; fade or hide it when your mouse is over it.
 - **Shop view while dead:** opens up with the shop first and your respawn time.
 - **Augment badges** appear about half a second after the cards, above them; your pick is detected from the screen ("✓ Picked") and a short reminder covers the rest.
 - Optional power spike line: your next item spike and enemies close to finishing an item.
-- Minimal / Standard / Full looks and a separate layout per mode.
+- Minimal (stats) / Standard / Full looks and a separate layout per mode.
 - Never takes focus from the game, and clicks always pass through.
 
 **Champ select & loading screen**
@@ -94,7 +100,7 @@
 - Summoner's Rift **roles**: fix swapped lanes with two clicks; lanes, matchups and your build follow.
 
 **After the game**
-- Post-game summary with your build vs the recommended one, and a shareable recap image.
+- Post-game summary with your build vs the recommended one, how the game compared with your usual, and a Wrapped-style picture of your game to share.
 - Game timeline: item timings, an item-gold chart against both teams, CS/min and KDA trends.
 - Match history with win-rate trends, per-champion stats (win rate, KDA, CS/min, CS at 10), CSV / spreadsheet export and backup / import.
 
