@@ -894,3 +894,151 @@ test("update prompt: links to the latest release or skips, never in a game", asy
   await page.evaluate((u) => (window as unknown as { __nexis: { devHooks: { set(p: unknown): void } } }).__nexis.devHooks.set({ update: { ...u, version: "9.9.10" } }), offer);
   await expect(page.getByRole("dialog", { name: "Nexis 9.9.10 is out" })).toHaveCount(0);
 });
+
+// ------------------------------------------------------------------ keyboard only
+
+/** Count `hide()` calls (Esc on the page hides the overlay; it must not when Esc closes a popup). */
+async function countHides(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __hides: number; __nexis: { actions: { hide: () => void } } };
+    w.__hides = 0;
+    w.__nexis.actions.hide = () => void w.__hides++;
+  });
+  return () => page.evaluate(() => (window as unknown as { __hides: number }).__hides);
+}
+
+const oneGame = (id: string) => ({ id, date: "2026-11-20T21:05:00Z", champion: "Ahri", result: "Win", kills: 1, deaths: 1, assists: 1, durationSec: 900, items: [], augments: [], enemies: [], gameMode: "KIWI" });
+
+test("keyboard: top-bar dropdown opens with ↓, moves with arrows, Enter picks, Esc closes back to its button", async ({ start }) => {
+  const page = await start();
+  const hides = await countHides(page);
+  const trigger = page.getByRole("button", { name: "Game mode" });
+  const list = page.getByRole("listbox", { name: "Game mode" });
+  const option = (name: string) => list.getByRole("option").filter({ has: page.locator(".dd-opt-label").getByText(name, { exact: true }) });
+
+  await trigger.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(list).toBeVisible();
+  // Opens on the current choice; the menu animation is off with reduced motion.
+  await expect(option("Auto-detect")).toBeFocused();
+  expect(await list.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration))).toBeLessThan(0.01);
+  await page.keyboard.press("ArrowDown");
+  await expect(option("ARAM: Mayhem")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(list).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await storeValue<string>(page, "(s) => s.settings.mode")).toBe("mayhem");
+
+  await page.keyboard.press("Enter");
+  await expect(option("ARAM: Mayhem")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(option("Summoner's Rift")).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(option("Auto-detect")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await storeValue<string>(page, "(s) => s.settings.mode")).toBe("mayhem");
+  expect(await hides()).toBe(0);
+});
+
+test("keyboard: Manage history menu moves focus in, arrows between items, Esc back to the button", async ({ start }) => {
+  const page = await start();
+  await act(page, "importHistory", [oneGame("e2e-k")]);
+  await tab(page, "history").click();
+  const hides = await countHides(page);
+  const trigger = page.getByRole("button", { name: "Manage history" });
+  const menu = page.getByRole("menu", { name: "Manage history" });
+  const item = (name: RegExp) => menu.getByRole("menuitem", { name });
+
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(item(/Export CSV/)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(item(/Copy for spreadsheet/)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(item(/Clear history/)).toBeFocused(); // wraps around
+  await page.keyboard.press("Home");
+  await expect(item(/Export CSV/)).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(item(/Clear history/)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+  // ↑ on the button opens it on the last item.
+  await page.keyboard.press("ArrowUp");
+  await expect(item(/Clear history/)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  expect(await hides()).toBe(0);
+});
+
+test("keyboard: Clear history dialog takes focus, keeps it inside, gives it back on Esc", async ({ start }) => {
+  const page = await start();
+  await act(page, "importHistory", [oneGame("e2e-t")]);
+  await tab(page, "history").click();
+  const hides = await countHides(page);
+  const trigger = page.getByRole("button", { name: "Manage history" });
+  await trigger.focus();
+  await page.keyboard.press("ArrowUp"); // opens on "Clear history"
+  await page.keyboard.press("Enter");
+
+  const dialog = page.getByRole("alertdialog", { name: "Clear match history" });
+  await expect(dialog).toBeVisible();
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const check = dialog.getByRole("checkbox");
+  const del = dialog.getByRole("button", { name: "Delete history" });
+  await expect(cancel).toBeFocused();
+  // Delete is disabled: Tab cycles checkbox ↔ Cancel without leaving the dialog.
+  await page.keyboard.press("Tab");
+  await expect(check).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(check).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(del).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(del).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(check).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(1);
+  expect(await hides()).toBe(0);
+});
+
+test("keyboard: What's new and the champion picker take focus, Esc closes only them", async ({ start }) => {
+  const page = await start({ settings: { __whatsNew: true } });
+  const hides = await countHides(page);
+  const news = page.getByRole("dialog", { name: "What's new in Nexis" });
+  await expect(news.getByRole("button", { name: "Got it" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(news.getByRole("button", { name: "Got it" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(news).toBeHidden();
+
+  await tab(page, "build").click();
+  const all = page.getByRole("button", { name: "All champions" });
+  await all.focus();
+  await page.keyboard.press("Enter");
+  const picker = page.locator(".modal[role=dialog]");
+  await expect(picker.getByRole("textbox", { name: "Search champion or role…" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(picker.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(picker.locator(".picker-cell").last()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(all).toBeFocused();
+  expect(await hides()).toBe(0);
+});

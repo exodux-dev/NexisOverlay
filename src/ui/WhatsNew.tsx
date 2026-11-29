@@ -1,8 +1,9 @@
 // "What's new" after an update: the changelog entries since the last one you saw. New installs
 // skip it (they get the welcome tour) and just remember the current entry.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadStore, saveStore } from "../bridge";
 import { CHANGELOG, entriesSince, type ChangelogEntry } from "../data/changelog";
+import { useDialogFocus } from "./useDialogFocus";
 
 const STORE = "whatsnew.json";
 
@@ -34,9 +35,28 @@ export function WhatsNew() {
     setEntries([]);
     void saveStore(STORE, { seen: latest });
   };
+  return <WhatsNewDialog entries={entries} onClose={close} />;
+}
+
+function WhatsNewDialog({ entries, onClose: close }: { entries: ChangelogEntry[]; onClose: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const ok = useRef<HTMLButtonElement>(null);
+  useDialogFocus(dialog, { initial: ok });
   return (
     <div className="ob-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="ob-dialog wn-dialog" role="dialog" aria-modal="true" aria-labelledby="wn-title" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div
+        ref={dialog}
+        className="ob-dialog wn-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wn-title"
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          // Close just this dialog; the global Esc would hide the overlay.
+          e.preventDefault();
+          close();
+        }}
+      >
         <h2 className="wn-title" id="wn-title">
           What's new in Nexis
         </h2>
@@ -53,7 +73,7 @@ export function WhatsNew() {
           ))}
         </div>
         <div className="wn-foot">
-          <button type="button" className="btn btn-primary btn-sm" onClick={close} autoFocus>
+          <button ref={ok} type="button" className="btn btn-primary btn-sm" onClick={close}>
             Got it
           </button>
         </div>

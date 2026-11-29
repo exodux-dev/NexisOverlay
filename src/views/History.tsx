@@ -5,7 +5,7 @@ import { avgCsPerMin, csAt10, gameCsPerMin } from "../engine/farm";
 import { tf, t as tx } from "../i18n";
 import { championMatchScore } from "../engine/championSearch";
 import { historyCsv, historyTsv } from "../engine/historyExport";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { actions, getState, MODE_LABEL, modeFromGameMode, useApp, type GameModeKind } from "../app/store";
 import { findAugment } from "../engine/augments";
 import { augmentStats, currentStreak, itemStats, parseHistoryImport, rollingWinRate, summarizeHistory, type ChampionSummary } from "../engine/history";
@@ -19,6 +19,7 @@ import { Dropdown } from "../ui/Dropdown";
 import { ItemIcon } from "../ui/ItemIcon";
 import { Tip } from "../ui/Tip";
 import { toast } from "../ui/Toasts";
+import { useDialogFocus } from "../ui/useDialogFocus";
 import { GameTimelinePanel } from "./GameTimeline";
 import { PostGameSummary } from "./PostGame";
 import "./history.css";
@@ -182,12 +183,17 @@ function ItemSlots({ data, ids, size }: { data: StaticData; ids: number[]; size:
 }
 
 /** "Clear history": asks first, and the Delete button stays off until you tick that you understand. */
-function ClearDialog({ onClose }: { onClose: () => void }) {
+function ClearDialog({ onClose, returnTo }: { onClose: () => void; returnTo: () => HTMLElement | null | undefined }) {
   const [sure, setSure] = useState(false);
   const n = getState().history.length;
+  const dialog = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  // Focus starts on Cancel (the safe choice), stays in the dialog, and returns to the menu button.
+  useDialogFocus(dialog, { initial: cancel, returnTo });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         onClose();
       }
@@ -197,12 +203,12 @@ function ClearDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
   return createPortal(
     <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal hi-clear-dialog" role="alertdialog" aria-modal="true" aria-label="Clear match history">
+      <div ref={dialog} className="modal hi-clear-dialog" role="alertdialog" aria-modal="true" aria-label="Clear match history" aria-describedby="hi-clear-desc">
         <div className="hi-clear-icon">
           <Icon name="warning" size={22} />
         </div>
         <h3>{tx("Clear your match history?")}</h3>
-        <p>
+        <p id="hi-clear-desc">
           {`${n === 1 ? tx("This deletes the 1 recorded game from this PC: results, builds, augments and timelines.") : tf("This deletes all {n} recorded games from this PC: results, builds, augments and timelines.", { n })} `}
           <strong>{tx("This can't be undone.")}</strong>
         </p>
@@ -212,7 +218,7 @@ function ClearDialog({ onClose }: { onClose: () => void }) {
           <span>{tx("I understand my match history will be permanently deleted")}</span>
         </label>
         <div className="hi-clear-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          <button ref={cancel} type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
             {tx("Cancel")}
           </button>
           <button
@@ -241,16 +247,27 @@ function HistoryMenu() {
   const [open, setOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const menuId = useId();
+  // Which item gets focus when the menu opens: the first, or the last (opened with ↑).
+  const [focusAt, setFocusAt] = useState<"first" | "last">("first");
+  const menuItems = () => Array.from(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
   useEffect(() => {
     if (!open) return;
+    const items = menuItems();
+    (focusAt === "last" ? items[items.length - 1] : items[0])?.focus();
     const onDown = (e: MouseEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Close just the menu (not the overlay) and give focus back to its button.
+        e.preventDefault();
         e.stopPropagation();
         setOpen(false);
+        trigger.current?.focus();
       }
     };
     document.addEventListener("mousedown", onDown, true);
@@ -259,7 +276,26 @@ function HistoryMenu() {
       document.removeEventListener("mousedown", onDown, true);
       window.removeEventListener("keydown", onKey, true);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  const show = (at: "first" | "last") => {
+    setFocusAt(at);
+    setOpen(true);
+  };
+  // ↑ ↓ move between items (wrapping), Home / End jump, Tab leaves and closes the menu.
+  const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = menuItems();
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const to = (n: number) => {
+      e.preventDefault();
+      items[(n + items.length) % items.length]?.focus();
+    };
+    if (e.key === "ArrowDown") to(i + 1);
+    else if (e.key === "ArrowUp") to(i < 0 ? -1 : i - 1);
+    else if (e.key === "Home") to(0);
+    else if (e.key === "End") to(-1);
+    else if (e.key === "Tab") setOpen(false);
+  };
   const importPast = async () => {
     const id = toast("Importing past games from the League client…", "info", { duration: 60_000 });
     try {
@@ -271,10 +307,12 @@ function HistoryMenu() {
   };
   const run = (f: () => void) => () => {
     setOpen(false);
+    // The item is about to disappear: keep keyboard focus on the menu button.
+    trigger.current?.focus();
     f();
   };
   const item = (icon: IconName, label: string, hint: string, onClick: () => void, cls = "") => (
-    <button type="button" role="menuitem" className={`hi-menu-item ${cls}`} onClick={run(onClick)}>
+    <button type="button" role="menuitem" tabIndex={-1} className={`hi-menu-item ${cls}`} onClick={run(onClick)}>
       <Icon name={icon} size={15} />
       <span className="hi-menu-text">
         <span className="hi-menu-label">{tx(label)}</span>
@@ -284,21 +322,39 @@ function HistoryMenu() {
   );
   return (
     <div className={`dd hi-menu ${open ? "is-open" : ""}`} ref={root}>
-      <button type="button" className="dd-trigger" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button
+        ref={trigger}
+        type="button"
+        className="dd-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => (open ? setOpen(false) : show("first"))}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            show(e.key === "ArrowUp" ? "last" : "first");
+          }
+        }}
+      >
         <Icon name="folder" size={14} />
         {tx("Manage history")}
         <Icon name="chevronDown" size={14} className="dd-chev" />
       </button>
       {open && (
-        <div className="dd-menu dd-right hi-menu-list" role="menu" aria-label="Manage history">
-          <div className="hi-menu-group">{tx("Export")}</div>
+        <div ref={menu} id={menuId} className="dd-menu dd-right hi-menu-list" role="menu" aria-label="Manage history" onKeyDown={onMenuKey}>
+          <div className="hi-menu-group" aria-hidden="true">
+            {tx("Export")}
+          </div>
           {item("external", "Export CSV", "A spreadsheet file (.csv) of every game", () => exportCsv(getState().history))}
           {item("grid", "Copy for spreadsheet", "Paste into Excel or Google Sheets", () => void copyForSheet(getState().history))}
           {item("book", "Backup", "A full copy (.json) Nexis can import again", () => exportHistory(getState().history))}
-          <div className="hi-menu-group">{tx("Import")}</div>
+          <div className="hi-menu-group" aria-hidden="true">
+            {tx("Import")}
+          </div>
           {item("refresh", "Import past games", "Your recent games from the League client's match history", () => void importPast())}
           {item("folder", "Import backup", "Merge games from a Nexis backup (.json)", () => file.current?.click())}
-          <div className="hi-menu-sep" />
+          <div className="hi-menu-sep" role="separator" />
           {item("trash", "Clear history", "Delete every recorded game", () => setClearing(true), "hi-menu-danger")}
         </div>
       )}
@@ -313,7 +369,7 @@ function HistoryMenu() {
           if (f) void importFile(f);
         }}
       />
-      {clearing && <ClearDialog onClose={() => setClearing(false)} />}
+      {clearing && <ClearDialog onClose={() => setClearing(false)} returnTo={() => trigger.current} />}
     </div>
   );
 }

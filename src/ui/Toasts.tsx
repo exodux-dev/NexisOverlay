@@ -93,7 +93,6 @@ function ToastRow({ t }: { t: ToastItem }) {
   return (
     <div
       className={`toast toast-${t.tone} ${t.leaving ? "toast-out" : ""}`}
-      role={t.tone === "bad" || t.tone === "warn" ? "alert" : "status"}
       onMouseEnter={pause}
       onMouseLeave={arm}
     >
@@ -115,7 +114,9 @@ function ToastRow({ t }: { t: ToastItem }) {
 export function Toasts() {
   const list = useSyncExternalStore(subscribe, () => items, () => items);
   return (
-    <div className="toasts" aria-live="polite">
+    // One polite live region for every toast (no nested alert / status roles, which would announce
+    // twice or interrupt): screen readers read each new toast after what they're saying.
+    <div className="toasts" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Notifications">
       {list.map((t) => (
         <ToastRow key={t.id} t={t} />
       ))}
