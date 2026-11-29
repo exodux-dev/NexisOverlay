@@ -17,6 +17,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Top bar: the game mode is big and color-coded so you always know which mode you're on; playstyle is a dropdown.",
       "Update shows only when a newer release is out, and opens the latest release page.",
       "Fixed: History tables scrolled sideways in some window sizes, and CS/min hid behind the item icons.",
+      "A new typeface and a tidier look on every screen: consistent buttons and card titles, balanced columns, no overlapping or cut-off text.",
+      "Guide suggests champions you played recently, your favorites and strong picks this patch.",
+      "Post-game summary: wider, the build check lines up, and the KDA matches everywhere.",
     ],
   },
   {
