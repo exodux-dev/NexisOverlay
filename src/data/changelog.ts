@@ -88,7 +88,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     id: "2026-11-26.1",
-    title: "Overnight polish and fixes",
+    title: "Polish and fixes",
     items: [
       "Most screens and the in-game HUD now follow the language setting (Español / Português).",
       "Build tab: type to add enemies; press / to jump to the champion search.",
@@ -151,7 +151,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       "The default core build is now the most played one, in the same order OP.GG lists it; the highest win-rate build is one click away.",
       "Nexis no longer stays on top of every window by default. Turn it back on in Settings → General → Keep Nexis on top.",
       "Guide tab: “Change champion” shows any champion's guide (outside a game).",
-      "American spelling throughout (Favorites, behavior, color…).",
       "Summoner's Rift: pick your role (Top / Jungle / Mid / ADC / Support) on the Build tab to see that role's build, runes and stats.",
     ],
   },
