@@ -15,5 +15,5 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   build: { target: "es2022", outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 900 },
-  test: { environment: "node" },
+  test: { environment: "node", exclude: ["**/node_modules/**", "**/.claude/**", "e2e/**"] },
 });
