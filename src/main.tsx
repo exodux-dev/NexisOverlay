@@ -1,12 +1,8 @@
+import "./styles";
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
 import { demoGame } from "./app/demo";
 import { actions, devHooks, getState, init, registerDemo, DerivedProvider } from "./app/store";
-import "./ui/fonts.css";
-import "./ui/theme.css";
-import "./ui/polish.css";
-import "./ui/fresh.css";
 
 registerDemo(demoGame);
 
@@ -34,11 +30,15 @@ if (view === "hud") {
     // Handy for manual testing and the screenshot script.
     (window as unknown as { __nexis: unknown }).__nexis = { actions, devHooks, getState };
   }
+  // Lazy so the HUD window never downloads/parses the main window's UI (and vice versa).
+  const App = lazy(() => import("./App"));
   root.render(
     <StrictMode>
-      <DerivedProvider>
-        <App />
-      </DerivedProvider>
+      <Suspense fallback={null}>
+        <DerivedProvider>
+          <App />
+        </DerivedProvider>
+      </Suspense>
     </StrictMode>,
   );
   void init("main");
