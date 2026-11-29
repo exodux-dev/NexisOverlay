@@ -1,7 +1,7 @@
 // Team composition UI (engine/comp.ts): your team's profile in champ select — with a preview of
 // how the highlighted pick-helper candidate changes it — and a two-team comparison on the Players tab.
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { memo, useMemo, type ReactNode } from "react";
 import { AXIS_HINT, AXIS_LABEL, analyzeComp, compareComps, pickImpact, type CompAxis, type CompNote, type CompProfile } from "../engine/comp";
 import type { GameModeKind } from "../engine/mode";
@@ -40,21 +40,28 @@ function dmgLean(p: CompProfile): { word: string; cls: string } {
 }
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
+/** pickImpact() summary ("+Engage +Peel · adds magic damage · −Poke") in the UI language. */
+const impactText = (summary: string) =>
+  summary
+    .split(" · ")
+    .map((part) => (/^[+−]/.test(part) ? part.split(/ (?=[+−])/).map((x) => x[0] + tx(x.slice(1))).join(" ") : tx(part)))
+    .join(" · ");
+
 function AxisTip({ axis, p, title }: { axis: CompAxis; p: CompProfile; title?: string }) {
   const src = p.sources[axis] ?? [];
   return (
     <div className="tt tt-wide">
       <span className="tt-head">
-        <strong>{title ?? AXIS_LABEL[axis]}</strong>
-        <span className={`tc-lvl tc-${levelOf(axis, p.scores[axis]).cls}`}>{levelOf(axis, p.scores[axis]).word}</span>
+        <strong>{title ?? tx(AXIS_LABEL[axis])}</strong>
+        <span className={`tc-lvl tc-${levelOf(axis, p.scores[axis]).cls}`}>{tx(levelOf(axis, p.scores[axis]).word)}</span>
       </span>
-      <span className="dim small">{AXIS_HINT[axis]}</span>
+      <span className="dim small">{tx(AXIS_HINT[axis])}</span>
       {axis === "late" ? (
         <span className="small tc-tt-curve">
-          Early {pct(p.curve.early)} · Mid {pct(p.curve.mid)} · Late {pct(p.curve.late)}
+          {tf("Early {early} · Mid {mid} · Late {late}", { early: pct(p.curve.early), mid: pct(p.curve.mid), late: pct(p.curve.late) })}
         </span>
       ) : null}
-      {src.length > 0 && <span className="small">From {src.join(", ")}</span>}
+      {src.length > 0 && <span className="small">{tf("From {champions}", { champions: src.join(", ") })}</span>}
     </div>
   );
 }
@@ -64,7 +71,7 @@ function AxisTip({ axis, p, title }: { axis: CompAxis; p: CompProfile; title?: s
 function DamageBar({ p, thin = false, label }: { p: CompProfile; thin?: boolean; label?: string }) {
   const { ad, ap } = p.damage;
   const tr = p.damage.true;
-  const text = `${label ? `${label}: ` : ""}${pct(ad)} physical, ${pct(ap)} magic, ${pct(tr)} true`;
+  const text = `${label ? `${label}: ` : ""}${tf("{ad} physical, {ap} magic, {tr} true", { ad: pct(ad), ap: pct(ap), tr: pct(tr) })}`;
   return (
     <div className={`tc-dmg ${thin ? "tc-dmg-thin" : ""}`} role="img" aria-label={text}>
       {p.count ? (
@@ -92,7 +99,7 @@ function DamageLegend({ p }: { p: CompProfile }) {
       {p.damage.true > 0.005 && (
         <span>
           <i className="tc-dot tc-dot-true" />
-          True <b className="tnum">{pct(p.damage.true)}</b>
+          {tx("True||short")} <b className="tnum">{pct(p.damage.true)}</b>
         </span>
       )}
     </span>
@@ -110,7 +117,7 @@ function ProfileRow({ axis, p, preview }: { axis: CompAxis; p: CompProfile; prev
   return (
     <div className="tc-row">
       <Tip content={<AxisTip axis={axis} p={preview ?? p} />}>
-        <span className="tc-row-label">{AXIS_LABEL[axis]}</span>
+        <span className="tc-row-label">{tx(AXIS_LABEL[axis])}</span>
       </Tip>
       <span className="tc-track" aria-hidden="true">
         <i className="tc-fill" style={{ width: pct(shown && delta < 0 ? nv! : v) }} />
@@ -119,20 +126,20 @@ function ProfileRow({ axis, p, preview }: { axis: CompAxis; p: CompProfile; prev
       </span>
       <span className={`tc-lvl tc-${lv.cls}`}>
         {shown && <Icon name="chevron" size={11} strokeWidth={3} className={`tc-arrow ${delta > 0 ? "tc-up" : "tc-down"}`} />}
-        {lv.word}
+        {tx(lv.word)}
       </span>
     </div>
   );
 }
 
 function NoteList({ notes, empty }: { notes: CompNote[]; empty?: ReactNode }) {
-  if (!notes.length) return empty ? <div className="tc-empty dim small">{empty}</div> : null;
+  if (!notes.length) return empty ? <div className="tc-empty dim small">{typeof empty === "string" ? tx(empty) : empty}</div> : null;
   return (
     <ul className="tc-notes">
       {notes.map((n) => (
         <li key={n.key} className={`tc-note tc-note-${n.tone}`}>
           <Icon name={n.tone === "warn" ? "warning" : n.tone === "good" ? "check" : "info"} size={13} strokeWidth={n.tone === "good" ? 2.6 : undefined} />
-          <span>{n.text}</span>
+          <span>{tx(n.text)}</span>
         </li>
       ))}
     </ul>
@@ -177,7 +184,7 @@ export function TeamCompSection({ mode, team, me, candidate, hovered, hint }: Te
           {Array.from({ length: Math.max(0, profile.size - roster.length) }, (_, i) => (
             <span key={i} className="tc-roster-empty" />
           ))}
-          <span className="dim small">{partial ? `${profile.count}/${profile.size} picked · so far` : "Full team"}</span>
+          <span className="dim small">{partial ? tf("{n}/{size} picked · so far", { n: profile.count, size: profile.size }) : tx("Full team")}</span>
         </span>
       </div>
       <div className="tc-section-body">
@@ -185,11 +192,11 @@ export function TeamCompSection({ mode, team, me, candidate, hovered, hint }: Te
           <div className="tc-row tc-row-dmg">
             <span className="tc-row-label">{tx("Damage")}</span>
             <span className="tc-dmg-stack">
-              <DamageBar p={profile} label="Your team" />
-              {preview && <DamageBar p={preview} thin label={`With ${cand!.name}`} />}
+              <DamageBar p={profile} label={tx("Your team")} />
+              {preview && <DamageBar p={preview} thin label={tf("With {champion}", { champion: cand!.name })} />}
               <DamageLegend p={preview ?? profile} />
             </span>
-            <span className={`tc-lvl ${dmgLean(preview ?? profile).cls}`}>{dmgLean(preview ?? profile).word}</span>
+            <span className={`tc-lvl ${dmgLean(preview ?? profile).cls}`}>{tx(dmgLean(preview ?? profile).word)}</span>
           </div>
           {profile.axes.map((a) => (
             <ProfileRow key={a} axis={a} p={profile} preview={preview} />
@@ -201,12 +208,12 @@ export function TeamCompSection({ mode, team, me, candidate, hovered, hint }: Te
               <GameIcon src={cand.icon} name={cand.name} size={30} round />
               <div className="tc-impact-text">
                 <span className="tc-impact-title">
-                  {hovered ? "With" : "If you take"} <b>{cand.name}</b>
-                  {me ? <span className="dim"> instead of {me.name}</span> : null}
+                  {hovered ? tx("With") : tx("If you take")} <b>{cand.name}</b>
+                  {me ? <span className="dim"> {tf("instead of {champion}", { champion: me.name })}</span> : null}
                 </span>
-                <span className="tc-impact-sum">{impact.summary || "Barely changes your comp"}</span>
-                {impact.fixes.length > 0 && <span className="tc-impact-fix">Fixes: {impact.fixes.map((f) => f.text.split(" — ")[0]).join(" · ")}</span>}
-                {impact.adds.length > 0 && <span className="tc-impact-add">New gap: {impact.adds.map((f) => f.text.split(" — ")[0]).join(" · ")}</span>}
+                <span className="tc-impact-sum">{impact.summary ? impactText(impact.summary) : tx("Barely changes your comp")}</span>
+                {impact.fixes.length > 0 && <span className="tc-impact-fix">{tx("Fixes:")} {impact.fixes.map((f) => tx(f.text).split(" — ")[0]).join(" · ")}</span>}
+                {impact.adds.length > 0 && <span className="tc-impact-add">{tx("New gap:")} {impact.adds.map((f) => tx(f.text).split(" — ")[0]).join(" · ")}</span>}
               </div>
             </div>
           )}
@@ -229,9 +236,9 @@ function Radar({ axes, ally, enemy }: { axes: CompAxis[]; ally: CompProfile; ene
   const ang = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
   const pt = (i: number, v: number) => [cx + Math.cos(ang(i)) * R * v, cy + Math.sin(ang(i)) * R * v] as const;
   const poly = (p: CompProfile) => axes.map((a, i) => pt(i, Math.max(0.04, p.scores[a])).join(",")).join(" ");
-  const summary = axes.map((a) => `${AXIS_LABEL[a]} ${pct(ally.scores[a])} vs ${pct(enemy.scores[a])}`).join("; ");
+  const summary = axes.map((a) => `${tx(AXIS_LABEL[a])} ${pct(ally.scores[a])} vs ${pct(enemy.scores[a])}`).join("; ");
   return (
-    <svg className="tc-radar" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Team comparison: ${summary}`}>
+    <svg className="tc-radar" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${tx("Team comparison:")} ${summary}`}>
       {[0.25, 0.5, 0.75, 1].map((r) => (
         <polygon key={r} className="tc-radar-ring" points={axes.map((_, i) => pt(i, r).join(",")).join(" ")} />
       ))}
@@ -243,7 +250,7 @@ function Radar({ axes, ally, enemy }: { axes: CompAxis[]; ally: CompProfile; ene
           <g key={a}>
             <line className="tc-radar-spoke" x1={cx} y1={cy} x2={x} y2={y} />
             <text className="tc-radar-label" x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle">
-              {SHORT[a]}
+              {tx(`${SHORT[a]}||short`)}
             </text>
           </g>
         );
@@ -271,16 +278,16 @@ function VersusRow({ axis, ally, enemy }: { axis: CompAxis; ally: CompProfile; e
   const tone = Math.abs(diff) < 0.15 ? "even" : diff > 0 ? "good" : "bad";
   return (
     <div className="tc-vs-row">
-      <Tip content={<AxisTip axis={axis} p={ally} title={`${AXIS_LABEL[axis]} · your team`} />} block>
+      <Tip content={<AxisTip axis={axis} p={ally} title={`${tx(AXIS_LABEL[axis])} · ${tx("your team")}`} />} block>
         <span className="tc-vs-bar tc-vs-left" aria-hidden="true">
           <i className="tc-vs-fill-ally" style={{ width: pct(a) }} />
         </span>
       </Tip>
       <span className="tc-vs-mid">
-        <span className="tc-vs-label">{AXIS_LABEL[axis]}</span>
-        <span className={`tc-vs-tag tc-${tone}`}>{tone === "even" ? "Even" : tone === "good" ? "You" : "Enemy"}</span>
+        <span className="tc-vs-label">{tx(`${AXIS_LABEL[axis]}||short`)}</span>
+        <span className={`tc-vs-tag tc-${tone}`}>{tx(tone === "even" ? "Even" : tone === "good" ? "You" : "Enemy")}</span>
       </span>
-      <Tip content={<AxisTip axis={axis} p={enemy} title={`${AXIS_LABEL[axis]} · enemy team`} />} block>
+      <Tip content={<AxisTip axis={axis} p={enemy} title={`${tx(AXIS_LABEL[axis])} · ${tx("enemy team")}`} />} block>
         <span className="tc-vs-bar tc-vs-right" aria-hidden="true">
           <i className="tc-vs-fill-enemy" style={{ width: pct(e) }} />
         </span>
@@ -317,11 +324,11 @@ export const TeamCompVersusCard = memo(function TeamCompVersusCard({ mode, allie
         <span className="tc-legend">
           <span className="tc-ally">
             <i className="tc-key tc-key-ally" />
-            Your team
+            {tx("Your team")}
           </span>
           <span className="tc-enemy">
             <i className="tc-key tc-key-enemy" />
-            Enemy
+            {tx("Enemy")}
           </span>
         </span>
       }
@@ -337,14 +344,14 @@ export const TeamCompVersusCard = memo(function TeamCompVersusCard({ mode, allie
           </div>
           <div className="tc-vs-dmg">
             <div className="tc-vs-dmg-side">
-              <DamageBar p={ally} label="Your team" />
+              <DamageBar p={ally} label={tx("Your team")} />
               <DamageLegend p={ally} />
             </div>
             <span className="tc-vs-mid">
               <span className="tc-vs-label">{tx("Damage")}</span>
             </span>
             <div className="tc-vs-dmg-side tc-right">
-              <DamageBar p={enemy} label="Enemy team" />
+              <DamageBar p={enemy} label={tx("Enemy team")} />
               <DamageLegend p={enemy} />
             </div>
           </div>

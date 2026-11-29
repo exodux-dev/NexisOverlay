@@ -1,9 +1,9 @@
 // "Team power" card on the Players tab: team item gold / levels / kills, Summoner's Rift lanes and
 // what each enemy is building toward. Scoreboard information only (see engine/power.ts).
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { memo, type ReactNode } from "react";
-import { CATEGORY_LABEL, LANE_LABEL, shortGold, signedGold, teamDiffText, type EnemyBuild, type LaneMatchup, type PlayerPower, type TeamPower } from "../engine/power";
+import { CATEGORY_LABEL, LANE_LABEL, shortGold, signedGold, type EnemyBuild, type LaneMatchup, type PlayerPower, type TeamPower } from "../engine/power";
 import type { BuildCategory } from "../engine/power";
 import { Card } from "../ui/controls";
 import { gold } from "../ui/format";
@@ -16,6 +16,19 @@ const EVEN_GOLD = 300;
 
 function tone(diff: number, even: number): "good" | "bad" | "even" {
   return Math.abs(diff) < even ? "even" : diff > 0 ? "good" : "bad";
+}
+
+/** engine/power teamDiffText() in the UI language. */
+function diffText(diff: number): string {
+  if (Math.abs(diff) < EVEN_GOLD) return tx("Even item gold");
+  return tf(diff > 0 ? "Your team +{gold} item gold" : "Enemy team +{gold} item gold", { gold: shortGold(diff) });
+}
+
+/** A counter hint ("Consider Mortal Reminder or anti-heal") in the UI language; item names stay. */
+function hintText(hint: string): string {
+  const m = /^Consider (.+)$/.exec(hint);
+  if (!m) return tx(hint);
+  return tf("Consider {what}", { what: m[1].split(" or ").map((s) => tx(s)).join(tx(" or ")) });
 }
 
 function signed(n: number): string {
@@ -32,12 +45,12 @@ function Versus({ label, ally, enemy, fmt, diff, even, tip }: { label: string; a
       <span className="tp-vs-val tp-ally tnum">{fmt(ally)}</span>
       <div className="tp-vs-mid">
         <div className="tp-vs-head">
-          <Tip content={<div className="tt">{tip}</div>}>
-            <span className="tp-vs-label">{label}</span>
+          <Tip content={<div className="tt">{typeof tip === "string" ? tx(tip) : tip}</div>}>
+            <span className="tp-vs-label">{tx(label)}</span>
           </Tip>
-          <span className={`tp-diff tp-${t} tnum`}>{t === "even" ? "Even" : diff}</span>
+          <span className={`tp-diff tp-${t} tnum`}>{t === "even" ? tx("Even") : diff}</span>
         </div>
-        <div className="tp-bar" role="img" aria-label={`${label}: your team ${fmt(ally)}, enemy team ${fmt(enemy)}`}>
+        <div className="tp-bar" role="img" aria-label={tf("{label}: your team {ally}, enemy team {enemy}", { label: tx(label), ally: fmt(ally), enemy: fmt(enemy) })}>
           <span className="tp-bar-ally" style={{ width: `${pct}%` }} />
           <span className="tp-bar-enemy" style={{ width: `${100 - pct}%` }} />
           <i className="tp-bar-mid" />
@@ -61,8 +74,8 @@ function Stat({ label, v, even = 0, fmt = signed }: { label: string; v?: number;
   if (v === undefined) return null;
   return (
     <span className={`tp-stat tp-${tone(v, even || 1)}`}>
-      <small>{label}</small>
-      <b className="tnum">{Math.abs(v) < (even || 1) && even ? "Even" : fmt(v)}</b>
+      <small>{tx(label)}</small>
+      <b className="tnum">{Math.abs(v) < (even || 1) && even ? tx("Even") : fmt(v)}</b>
     </span>
   );
 }
@@ -72,17 +85,17 @@ function LaneRow({ l, max }: { l: LaneMatchup; max: number }) {
   const w = max ? Math.min(50, (Math.abs(l.itemGold) / max) * 50) : 0;
   return (
     <li className={`tp-lane ${l.mine ? "tp-mine" : ""}`}>
-      <span className="tp-lane-tag">{LANE_LABEL[l.lane]}</span>
+      <span className="tp-lane-tag">{tx(LANE_LABEL[l.lane])}</span>
       <span className="tp-lane-side">
         <Avatar p={l.ally} size={28} />
-        <span className="tp-lane-name">{l.ally.isMe ? "You" : l.ally.championName}</span>
+        <span className="tp-lane-name">{l.ally.isMe ? tx("You") : l.ally.championName}</span>
       </span>
       <span className="tp-lane-diff">
         <span className="tp-dbar" aria-hidden="true">
           <i className={`tp-dfill tp-${t}`} style={l.itemGold >= 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }} />
           <i className="tp-dbar-mid" />
         </span>
-        <span className={`tp-lane-gold tp-${t} tnum`}>{t === "even" ? "Even" : signedGold(l.itemGold)}</span>
+        <span className={`tp-lane-gold tp-${t} tnum`}>{t === "even" ? tx("Even") : signedGold(l.itemGold)}</span>
       </span>
       <span className="tp-lane-side tp-right">
         <span className="tp-lane-name">{l.enemy.championName}</span>
@@ -124,7 +137,7 @@ function BuildRow({ b }: { b: EnemyBuild }) {
       </span>
       <span className="tp-build-who">
         <span className="tp-build-name">{b.championName}</span>
-        <span className="tp-build-gold tnum">{gold(b.itemGold)} in items</span>
+        <span className="tp-build-gold tnum">{tf("{gold} in items", { gold: gold(b.itemGold) })}</span>
       </span>
       <span className="tp-build-items">
         {b.completed.slice(0, slots).map((it, i) => (
@@ -142,12 +155,12 @@ function BuildRow({ b }: { b: EnemyBuild }) {
           content={
             <div className="tt tp-tt">
               <strong>
-                {t.confidence === "likely" ? "Likely" : "Possibly"} building {t.item.name}
+                {tf(t.confidence === "likely" ? "Likely building {item}" : "Possibly building {item}", { item: t.item.name })}
               </strong>
               <div className="dim small">
-                Holds {t.parts.map((p) => p.name).join(" + ")} · {Math.round(t.progress * 100)}% of the recipe, {gold(t.missing)} gold to go
+                {tf("Holds {parts} · {pct}% of the recipe, {gold} gold to go", { parts: t.parts.map((p) => p.name).join(" + "), pct: Math.round(t.progress * 100), gold: gold(t.missing) })}
               </div>
-              <div className="tp-tt-hint">{t.hint}</div>
+              <div className="tp-tt-hint">{hintText(t.hint)}</div>
             </div>
           }
         >
@@ -160,15 +173,15 @@ function BuildRow({ b }: { b: EnemyBuild }) {
             </span>
             <span className="tp-toward-text">
               <span className="tp-toward-cat">
-                {CATEGORY_LABEL[t.category]}
-                <span className="tp-toward-item"> · {t.confidence === "likely" ? "" : "maybe "}{t.item.name}</span>
+                {tx(CATEGORY_LABEL[t.category])}
+                <span className="tp-toward-item"> · {t.confidence === "likely" ? t.item.name : tf("maybe {item}", { item: t.item.name })}</span>
               </span>
-              <span className="tp-toward-hint">{t.hint}</span>
+              <span className="tp-toward-hint">{hintText(t.hint)}</span>
             </span>
           </span>
         </Tip>
       ) : (
-        <span className="tp-toward tp-none">{b.completed.length >= 5 ? "Full build" : "No components"}</span>
+        <span className="tp-toward tp-none">{b.completed.length >= 5 ? tx("Full build") : tx("No components")}</span>
       )}
     </li>
   );
@@ -185,7 +198,7 @@ export const TeamPowerCard = memo(function TeamPowerCard({ power }: { power: Tea
       className="tp-card"
       extra={
         power.teamsComparable ? (
-          <span className={`tp-verdict tp-${t}`}>{teamDiffText(diff.itemGold, EVEN_GOLD)}</span>
+          <span className={`tp-verdict tp-${t}`}>{diffText(diff.itemGold)}</span>
         ) : (
           <span className="dim small">{tx("Arena \u00b7 enemy duos aren't shown on the scoreboard")}</span>
         )
@@ -211,7 +224,7 @@ export const TeamPowerCard = memo(function TeamPowerCard({ power }: { power: Tea
             ally={ally.levels}
             enemy={enemy.levels}
             fmt={String}
-            diff={`${signed(diff.levels)} · avg ${ally.avgLevel.toFixed(1)} vs ${enemy.avgLevel.toFixed(1)}`}
+            diff={`${signed(diff.levels)} · ${tf("avg {a} vs {b}", { a: ally.avgLevel.toFixed(1), b: enemy.avgLevel.toFixed(1) })}`}
             even={1}
             tip="Sum of champion levels on each team."
           />

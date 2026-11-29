@@ -1,7 +1,7 @@
 // Loading-screen player scouting: rank, form, champion experience and quick tags for all 10
 // players, from OP.GG public profiles (see engine/sources/opggProfile.ts).
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import type { CSSProperties } from "react";
 import {
   positionLabel,
@@ -49,7 +49,7 @@ const QUEUE_SHORT: Record<string, string> = { SOLORANKED: "Solo/Duo", FLEXRANKED
 function useStreamer(): boolean {
   return useApp((s) => s.settings.streamerMode);
 }
-const maskedName = (p: { championName: string; isMe?: boolean }) => (p.isMe ? "You" : `${p.championName} player`);
+const maskedName = (p: { championName: string; isMe?: boolean }) => (p.isMe ? tx("You") : tf("{champion} player", { champion: p.championName }));
 
 function splitId(riotId: string): { name: string; tag?: string } {
   const i = riotId.lastIndexOf("#");
@@ -67,9 +67,12 @@ function wrClass(wr?: number): string {
 
 const TIER_SHORT: Record<string, string> = { iron: "I", bronze: "B", silver: "S", gold: "G", platinum: "P", emerald: "E", diamond: "D", master: "M", grandmaster: "GM", challenger: "C" };
 
+/** rankLabel() with the tier name in the UI language ("Oro II · 66 LP"). */
+const rankText = (r?: RankEntry) => (r ? rankLabel(r).replace(r.tier, tx(r.tier)) : tx("Unranked"));
+
 /** "G2 · 66 LP", "M · 312 LP", "Unranked" — for tight spaces. */
 function rankShort(r?: RankEntry): string {
-  if (!r) return "Unranked";
+  if (!r) return tx("Unranked");
   const t = TIER_SHORT[r.tier.toLowerCase()] ?? r.tier;
   return `${t}${r.division ?? ""}${r.lp !== undefined ? ` · ${r.lp.toLocaleString("en-US")} LP` : ""}`;
 }
@@ -77,9 +80,9 @@ function rankShort(r?: RankEntry): string {
 function RankBadge({ rank, all, size = "md" }: { rank?: RankEntry; all: RankEntry[]; size?: "sm" | "md" }) {
   const tier = rank?.tier.toLowerCase() ?? "unranked";
   const badge = (
-    <span className={`sc-rank sc-rank-${size} sc-tier-${tier}`} title={size === "sm" ? rankLabel(rank) : undefined}>
+    <span className={`sc-rank sc-rank-${size} sc-tier-${tier}`} title={size === "sm" ? rankText(rank) : undefined}>
       <span className="sc-rank-gem" aria-hidden />
-      {size === "sm" ? rankShort(rank) : rankLabel(rank)}
+      {size === "sm" ? rankShort(rank) : rankText(rank)}
     </span>
   );
   if (all.length <= 1 && !rank) return badge;
@@ -90,9 +93,9 @@ function RankBadge({ rank, all, size = "md" }: { rank?: RankEntry; all: RankEntr
           {all.map((r) => (
             <div key={r.queue} className="sc-tt-row">
               <span className="sc-tt-k">{QUEUE_SHORT[r.queue] ?? r.queue}</span>
-              <span>{rankLabel(r)}</span>
+              <span>{rankText(r)}</span>
               <span className="sc-tt-dim">
-                {r.wins}W {r.losses}L · {r.winRate}%
+                {tf("{w}W {l}L", { w: r.wins, l: r.losses })} · {r.winRate}%
               </span>
             </div>
           ))}
@@ -125,7 +128,7 @@ function Form({ profile, max = 10, size = "md" }: { profile: PlayerProfile; max?
         </div>
       }
     >
-      <span className={`sc-form sc-form-${size}`} aria-label={`Recent: ${games.map((g) => (g.result === "WIN" ? "W" : "L")).join("")}`}>
+      <span className={`sc-form sc-form-${size}`} aria-label={`${tx("Recent:")} ${games.map((g) => (g.result === "WIN" ? "W" : "L")).join("")}`}>
         {games.map((g, i) => (
           <span key={i} className={`sc-sq ${g.result === "WIN" ? "sc-sq-w" : "sc-sq-l"}`} />
         ))}
@@ -138,7 +141,7 @@ export function TagChip({ tag, size = "md", className }: { tag: ScoutTag; size?:
   return (
     <Tip content={<div className="sc-tag-tip">{tag.detail}</div>} className={className}>
       <span className={`sc-tag sc-tag-${tag.tone} sc-tag-${size}`} tabIndex={0}>
-        {tag.label}
+        {tx(tag.label)}
       </span>
     </Tip>
   );
@@ -153,7 +156,7 @@ function MoreTags({ tags, className }: { tags: ScoutTag[]; className: string }) 
         <div className="sc-more-tip">
           {tags.map((t) => (
             <div key={t.label}>
-              <strong className={`sc-tone-${t.tone}`}>{t.label}</strong> — {t.detail}
+              <strong className={`sc-tone-${t.tone}`}>{tx(t.label)}</strong> — {t.detail}
             </div>
           ))}
         </div>
@@ -173,11 +176,11 @@ function ChampLine({ s, champion }: { s: ProfileSummary; champion: string }) {
     return (
       <span className="sc-stat">
         <span className="sc-k">{champion}</span>
-        <span className="sc-dim">no recent games</span>
+        <span className="sc-dim">{tx("no recent games")}</span>
       </span>
     );
   return (
-    <Tip content={<div className="sc-tag-tip">{c.source === "season" ? `${c.games} games on ${champion} in OP.GG's most-played list (${c.wins}W ${c.losses}L).` : `${c.games} of their recent games on ${champion}.`}</div>}>
+    <Tip content={<div className="sc-tag-tip">{c.source === "season" ? tf("{n} games on {champion} in OP.GG's most-played list ({w}W {l}L).", { n: c.games, champion, w: c.wins, l: c.losses }) : tf("{n} of their recent games on {champion}.", { n: c.games, champion })}</div>}>
       <span className="sc-stat">
         <span className="sc-k">{champion}</span>
         <span className="sc-v">{c.games}G</span>
@@ -189,7 +192,7 @@ function ChampLine({ s, champion }: { s: ProfileSummary; champion: string }) {
 
 function Skeleton() {
   return (
-    <div className="sc-skel" aria-label="Loading profile">
+    <div className="sc-skel" aria-label={tx("Loading profile")}>
       <span className="sc-skel-bar" style={{ width: "72%" }} />
       <span className="sc-skel-bar" style={{ width: "48%" }} />
     </div>
@@ -222,7 +225,7 @@ function PlayerCard({
     <article className={`sc-card ${player.isMe ? "sc-me" : ""} sc-team-${player.team === "ORDER" ? "blue" : "red"}`} style={style}>
       <div className="sc-portrait">
         <GameIcon src={player.championIcon} name={player.championName} size={46} />
-        {role && <span className="sc-role">{role}</span>}
+        {role && <span className="sc-role">{tx(role)}</span>}
       </div>
       <div className="sc-body">
         <header className="sc-head">
@@ -230,8 +233,8 @@ function PlayerCard({
             <span className="sc-name">{name}</span>
             {tag && <span className="sc-tagline">#{tag}</span>}
           </span>
-          {player.isMe && <span className="sc-you">You</span>}
-          {profile?.level !== undefined && <span className="sc-level">Lv {profile.level}</span>}
+          {player.isMe && <span className="sc-you">{tx("You")}</span>}
+          {profile?.level !== undefined && <span className="sc-level">{tf("Lv {n}", { n: profile.level })}</span>}
           <span className="sc-head-gap" />
           {profile && <RankBadge rank={profile.rank} all={profile.ranks} />}
         </header>
@@ -243,7 +246,7 @@ function PlayerCard({
         ) : !profile ? (
           <div className="sc-nodata">
             <Icon name="info" size={13} />
-            {state === "private" ? "Profile is private" : "No OP.GG data"}
+            {state === "private" ? tx("Profile is private") : tx("No OP.GG data")}
             <span className="sc-dim">· {player.championName}</span>
           </div>
         ) : (
@@ -261,7 +264,7 @@ function PlayerCard({
                 )}
               </span>
               {s!.avg && (
-                <Tip content={<div className="sc-tag-tip">Average over their last {s!.form.length} games. KDA = (kills + assists) / deaths.</div>}>
+                <Tip content={<div className="sc-tag-tip">{tf("Average over their last {n} games. KDA = (kills + assists) / deaths.", { n: s!.form.length })}</div>}>
                   <span className="sc-stat">
                     <span className="sc-k">KDA</span>
                     <span className="sc-v">
@@ -323,7 +326,7 @@ export function ScoutPanel({ players, profiles, region, status, queue }: PanelPr
           {title}
           {wr !== undefined && (
             <span className="sc-col-sub">
-              avg season WR <b className={wrClass(wr)}>{wr}%</b>
+              {tx("avg season WR")} <b className={wrClass(wr)}>{wr}%</b>
             </span>
           )}
         </h3>
@@ -340,15 +343,15 @@ export function ScoutPanel({ players, profiles, region, status, queue }: PanelPr
       <header className="sc-bar">
         <h2 className="sc-title">
           <Icon name="user" size={15} />
-          Player scouting
+          {tx("Player scouting")}
         </h2>
         {region && <span className="sc-chip">{region.toUpperCase()}</span>}
-        <span className="sc-status">{status ?? (loading ? `Loading ${loading} of ${players.length} profiles…` : `${players.length} players`)}</span>
-        <span className="sc-source">Data: OP.GG</span>
+        <span className="sc-status">{status ?? (loading ? tf("Loading {n} of {total} profiles…", { n: loading, total: players.length }) : tf("{n} players", { n: players.length }))}</span>
+        <span className="sc-source">{tx("Data: OP.GG")}</span>
       </header>
       <div className="sc-cols">
-        {column("Your team", "ally", ally)}
-        {column("Enemy team", "enemy", enemy)}
+        {column(tx("Your team"), "ally", ally)}
+        {column(tx("Enemy team"), "enemy", enemy)}
       </div>
     </div>
   );
@@ -374,7 +377,7 @@ export function ScoutStrip({ players, profiles, queue, max = 1, style }: { playe
             {st === "loading" || st === undefined ? (
               <span className="sc-skel-bar sc-row-skel" />
             ) : !prof ? (
-              <span className="sc-dim sc-small sc-row-msg">{st === "private" ? "Profile is private" : "No OP.GG data"}</span>
+              <span className="sc-dim sc-small sc-row-msg">{st === "private" ? tx("Profile is private") : tx("No OP.GG data")}</span>
             ) : (
               <>
                 <RankBadge rank={prof.rank} all={prof.ranks} size="sm" />

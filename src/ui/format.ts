@@ -1,6 +1,7 @@
 // Small display helpers shared by the overlay views.
 
 import type { Archetype, AugmentRarity, Playstyle } from "../engine/types";
+import { t as tx, tf } from "../i18n";
 
 export const ARCHETYPE_LABEL: Record<Archetype, string> = {
   mage_burst: "Burst mage",
@@ -72,12 +73,12 @@ export function relativeDate(iso: string): string {
   if (Number.isNaN(t)) return "";
   const diff = Date.now() - t;
   const m = Math.round(diff / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return tx("just now");
+  if (m < 60) return tf("{n}m ago", { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return tf("{n}h ago", { n: h });
   const d = Math.round(h / 24);
-  if (d < 30) return `${d}d ago`;
+  if (d < 30) return tf("{n}d ago", { n: d });
   return new Date(t).toLocaleDateString();
 }
 

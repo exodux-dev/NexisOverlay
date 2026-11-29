@@ -3,7 +3,7 @@
 //
 //   <GameTimelinePanel timeline={record.timeline} />
 
-import { t as tx } from "../i18n";
+import { tf, t as tx } from "../i18n";
 import { useId, useMemo, useState, type PointerEvent } from "react";
 import { kdaRatio, summarizeTimeline, type GameTimeline, type TimelineSample } from "../engine/timeline";
 import type { StaticData } from "../engine/types";
@@ -64,8 +64,8 @@ function GoldChart({ samples, levels, itemTimes }: { samples: TimelineSample[]; 
   const h = hover !== null ? samples[hover] : undefined;
   const last = samples[samples.length - 1];
   const summary = last
-    ? `Item gold over ${clock(last.t)}. At the end: you ${gold(last.itemGold)}, your team's average ${gold(last.teamItemGold)}, the enemy average ${gold(last.enemyItemGold)}.`
-    : "No samples recorded.";
+    ? tf("Item gold over {time}. At the end: you {you}, your team's average {team}, the enemy average {enemy}.", { time: clock(last.t), you: gold(last.itemGold), team: gold(last.teamItemGold), enemy: gold(last.enemyItemGold) })
+    : tx("No samples recorded.");
 
   return (
     <div className="gtl-chart">
@@ -75,14 +75,14 @@ function GoldChart({ samples, levels, itemTimes }: { samples: TimelineSample[]; 
             <svg width="18" height="6" viewBox="0 0 18 6">
               <line x1="1" y1="3" x2="17" y2="3" />
             </svg>
-            {s.label}
+            {tx(s.label)}
           </span>
         ))}
         <span className="gtl-key gtl-key-buy">
           <svg width="8" height="8" viewBox="0 0 8 8">
             <circle cx="4" cy="4" r="3" />
           </svg>
-          Item done
+          {tx("Item done")}
         </span>
       </div>
       <div className="gtl-plot">
@@ -104,7 +104,7 @@ function GoldChart({ samples, levels, itemTimes }: { samples: TimelineSample[]; 
             <g key={l.level} className="gtl-lvl">
               <line x1={x(l.t)} x2={x(l.t)} y1={PAD.t} y2={H - PAD.b} />
               <text x={x(l.t) + 3} y={PAD.t + 8}>
-                Lv{l.level}
+                {tf("Lv{n}", { n: l.level })}
               </text>
             </g>
           ))}
@@ -131,7 +131,7 @@ function GoldChart({ samples, levels, itemTimes }: { samples: TimelineSample[]; 
             {SERIES.map((s) => (
               <span key={s.key} className={s.cls}>
                 <i />
-                {s.label} <b>{gold(h[s.key])}</b>
+                {tx(s.label)} <b>{gold(h[s.key])}</b>
               </span>
             ))}
           </div>
@@ -153,10 +153,10 @@ function Spark({ pts, label, value }: { pts: Array<{ t: number; v: number }>; la
   const trend = first === undefined || lastV === undefined ? "" : lastV > first * 1.05 ? "rising" : lastV < first * 0.95 ? "falling" : "steady";
   return (
     <div className="gtl-trend">
-      <span className="gtl-trend-label">{label}</span>
+      <span className="gtl-trend-label">{tx(label)}</span>
       <span className="gtl-trend-val tnum">{value}</span>
       {pts.length > 1 && (
-        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${label} ${value}, ${trend} over the game`} preserveAspectRatio="none">
+        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${tx(label)} ${value}, ${trend ? tx(`${trend} over the game`) : ""}`} preserveAspectRatio="none">
           <path d={d} />
         </svg>
       )}
@@ -200,17 +200,17 @@ export function GameTimelinePanel({ timeline, data, compact = false, final }: { 
       <div className="gtl-row gtl-timings">
         <div className="gtl-row-head">
           <span className="gtl-label" id={headId}>
-            Item timings
+            {tx("Item timings")}
           </span>
           <span className="gtl-headline tnum">
             {sum.coreDoneAt !== undefined ? (
               <>
-                Core done at <strong>{clock(sum.coreDoneAt)}</strong>
-                {spike?.item && <span className="gtl-muted"> · 3-item spike with {spike.item.name}</span>}
+                {tx("Core done at")} <strong>{clock(sum.coreDoneAt)}</strong>
+                {spike?.item && <span className="gtl-muted"> · {tf("3-item spike with {item}", { item: spike.item.name })}</span>}
               </>
             ) : sum.firstItemAt !== undefined ? (
               <>
-                First item at <strong>{clock(sum.firstItemAt)}</strong>
+                {tx("First item at")} <strong>{clock(sum.firstItemAt)}</strong>
               </>
             ) : (
               <span className="gtl-muted">{tx("No completed items recorded")}</span>
@@ -221,9 +221,9 @@ export function GameTimelinePanel({ timeline, data, compact = false, final }: { 
           <ol className="gtl-items" aria-labelledby={headId}>
             {sum.timings.map((x, i) => (
               <li key={`${x.itemId}-${i}`} className={`gtl-item ${x.spike ? "gtl-item-spike" : ""} ${x.boots ? "gtl-item-boots" : ""}`}>
-                <ItemIcon item={x.item} name={`Item ${x.itemId}`} size={compact ? 28 : 32} note={x.spike ? (x.legendaryNo === 3 ? "Power spike: completes your 3-item core" : "Power spike: high-impact item") : undefined} />
+                <ItemIcon item={x.item} name={tf("Item {id}", { id: x.itemId })} size={compact ? 28 : 32} note={x.spike ? (x.legendaryNo === 3 ? tx("Power spike: completes your 3-item core") : tx("Power spike: high-impact item")) : undefined} />
                 <span className="gtl-item-t tnum">{clock(x.t)}</span>
-                {x.spike && <span className="gtl-sr"> (power spike)</span>}
+                {x.spike && <span className="gtl-sr"> ({tx("power spike")})</span>}
               </li>
             ))}
           </ol>
@@ -232,7 +232,7 @@ export function GameTimelinePanel({ timeline, data, compact = false, final }: { 
         {(csPts.length > 0 || kdaPts.length > 0) && (
           <div className="gtl-trends">
             <Spark pts={csPts} label="CS / min" value={csMin === undefined ? "—" : csMin.toFixed(1)} />
-            <Spark pts={kdaPts} label="KDA" value={kda === undefined ? "—" : final && final.deaths === 0 ? "Perfect" : kda.toFixed(2)} />
+            <Spark pts={kdaPts} label="KDA" value={kda === undefined ? "—" : final && final.deaths === 0 ? tx("Perfect") : kda.toFixed(2)} />
           </div>
         )}
       </div>
@@ -243,7 +243,7 @@ export function GameTimelinePanel({ timeline, data, compact = false, final }: { 
             {last && (
               <span className="gtl-muted tnum">
                 {last.itemGold >= last.enemyItemGold ? "+" : "−"}
-                {gold(Math.abs(last.itemGold - last.enemyItemGold))} vs enemy avg at the end
+                {gold(Math.abs(last.itemGold - last.enemyItemGold))} {tx("vs enemy avg at the end")}
               </span>
             )}
           </div>
