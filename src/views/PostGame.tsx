@@ -24,6 +24,7 @@ import { GameTimelinePanel } from "./GameTimeline";
 import { compareToUsual } from "../engine/gameReport";
 import { ItemIcon } from "../ui/ItemIcon";
 import { Tip } from "../ui/Tip";
+import { useDialogFocus } from "../ui/useDialogFocus";
 import "./postgame.css";
 
 const SPLASH = "https://ddragon.leagueoflegends.com/cdn/img/champion/centered";
@@ -85,15 +86,17 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   const lastPosition = useApp((s) => s.lastPosition);
   const [splashOk, setSplashOk] = useState(true);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, { initial: closeBtn });
 
   const win = record.result === "Win";
   const mode = modeFromGameMode(record.gameMode);
   const champ = data?.championsById.get(record.champion);
 
   useEffect(() => {
-    closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         onClose();
       }
@@ -202,7 +205,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
 
   const body = (
     <div className="pg-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`pg-card ${win ? "pg-win" : "pg-loss"}`} role="dialog" aria-modal="true" aria-labelledby="pg-title">
+      <div ref={dialog} className={`pg-card ${win ? "pg-win" : "pg-loss"}`} role="dialog" aria-modal="true" aria-labelledby="pg-title">
         <header className="pg-banner">
           {splashOk && champ && <img className="pg-splash" src={`${SPLASH}/${champ.id}_0.jpg`} alt="" draggable={false} onError={() => setSplashOk(false)} />}
           <span className="pg-banner-shade" />

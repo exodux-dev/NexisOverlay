@@ -1,6 +1,6 @@
 // A small themed dropdown: a trigger button and a menu of options (with an optional hint line each).
 // Used in the top bar for the game mode and the playstyle. Keyboard: Enter / Space / ↓ opens,
-// ↑ ↓ move, Enter picks, Esc closes.
+// ↑ ↓ move (Home / End jump), Enter picks, Esc closes.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { t as tx } from "../i18n";
 import { Icon } from "./icons";
@@ -112,6 +112,9 @@ export function Dropdown<T extends string>({
               e.preventDefault();
               const n = options.length;
               setActive((i) => (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+            } else if (e.key === "Home" || e.key === "End") {
+              e.preventDefault();
+              setActive(e.key === "Home" ? 0 : options.length - 1);
             } else if (e.key === "Tab") setOpen(false);
           }}
         >

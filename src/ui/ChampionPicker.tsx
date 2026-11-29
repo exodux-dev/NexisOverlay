@@ -7,6 +7,7 @@ import { t as tx } from "../i18n";
 import { ARCHETYPE_LABEL } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon } from "./icons";
+import { useDialogFocus } from "./useDialogFocus";
 
 interface Props {
   title: string;
@@ -20,9 +21,15 @@ interface Props {
 export function ChampionPicker({ title, champions, exclude = [], onPick, onClose }: Props) {
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  const dialog = useRef<HTMLDivElement>(null);
+  // Search box first; Tab stays in the picker; focus returns to the button that opened it.
+  useDialogFocus(dialog, { initial: input });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -39,7 +46,7 @@ export function ChampionPicker({ title, champions, exclude = [], onPick, onClose
   // not the window, so the dialog could open off-screen.
   return createPortal(
     <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={title}>
+      <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal-head">
           <h3>{title}</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -51,6 +58,7 @@ export function ChampionPicker({ title, champions, exclude = [], onPick, onClose
           <input
             ref={input}
             value={q}
+            aria-label={tx("Search champion or role…")}
             placeholder={tx("Search champion or role…")}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {

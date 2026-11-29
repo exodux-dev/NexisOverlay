@@ -359,7 +359,7 @@ const TierList = memo(function TierList({ ranked, ctx }: { ranked: AugmentScore[
           />
           <label className="search search-sm">
             <Icon name="search" size={14} />
-            <input value={q} placeholder="Search augments…" onChange={(e) => setQ(e.target.value)} />
+            <input value={q} placeholder="Search augments…" aria-label="Search augments" onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
       }
