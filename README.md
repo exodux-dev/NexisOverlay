@@ -15,9 +15,9 @@
 
 <br />
 
-<a href="docs/trailer/nexis-trailer.mp4"><img src="docs/brand/tour.svg" alt="A quick tour of Nexis Overlay" width="100%" /></a>
+<a href="docs/trailer/nexis-trailer.mp4"><img src="docs/trailer/poster.jpg" alt="Nexis Overlay trailer: augment grades on the cards in ARAM: Mayhem" width="100%" /></a>
 
-<sub>▶ <a href="docs/trailer/nexis-trailer.mp4">Watch the full trailer</a> (33 s, with sound)</sub>
+<sub>▶ <a href="docs/trailer/nexis-trailer.mp4">Watch the trailer</a> (23 s)</sub>
 
 </div>
 
