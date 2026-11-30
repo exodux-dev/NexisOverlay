@@ -51,9 +51,11 @@ export function TitleTips() {
 
   useEffect(() => {
     let timer: number | undefined;
+    let watch: number | undefined;
     let current: Element | null = null;
     const hide = () => {
       window.clearTimeout(timer);
+      window.clearInterval(watch);
       giveBack(current);
       current = null;
       setTip(null);
@@ -74,6 +76,12 @@ export function TitleTips() {
       const text = takeTitle(el);
       current = el;
       if (text) timer = window.setTimeout(() => current === el && show(el), DELAY_MS);
+      // The element can vanish under the pointer (a card collapses, a list re-renders) without a
+      // mouseout: drop the tip then instead of leaving it floating.
+      window.clearInterval(watch);
+      watch = window.setInterval(() => {
+        if (current && !current.isConnected) hide();
+      }, 400);
     };
     const onOut = (e: MouseEvent) => {
       if (!current) return;

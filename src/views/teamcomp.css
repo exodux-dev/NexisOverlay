@@ -566,12 +566,11 @@
 .tc-vs-tag {
   justify-self: start;
 }
-/* Damage legends stay on one line on both sides. */
+/* Damage legends: one line when there's room, wrap instead of cutting the last entry off. */
 .tc-vs-dmg .tc-dmg-legend {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0 7px;
   max-width: 100%;
-  overflow: hidden;
 }
 /* Narrow card (900px window): smaller radar and middle column so both legends fit on one line. */
 @container (min-width: 701px) and (max-width: 860px) {
@@ -585,5 +584,9 @@
   }
   .tc-vs-mid {
     grid-template-columns: minmax(0, 1fr) 40px;
+  }
+  .tc-vs-dmg .tc-dmg-legend {
+    gap: 0 5px;
+    font-size: 10.5px;
   }
 }

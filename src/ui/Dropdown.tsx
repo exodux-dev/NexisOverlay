@@ -53,10 +53,12 @@ export function Dropdown<T extends string>({
   }, [open]);
 
   useEffect(() => {
-    if (open)
-      list.current
-        ?.querySelectorAll<HTMLElement>("[role=option]")
-        [active]?.focus();
+    if (!open) return;
+    const el = list.current?.querySelectorAll<HTMLElement>("[role=option]")[active];
+    // Don't let focus scroll the list (hovering a long list would make it jump); only bring the
+    // option into view when it's actually out of view (keyboard moves).
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
 
   const show = () => {
