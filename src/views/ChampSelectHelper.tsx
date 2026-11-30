@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "../app/store";
 import { POSITION_LABEL, compareTierRows, findTierRow, rowsForPosition, type ChampionTierRow, type TierMode } from "../engine/sources/tierlists";
 import { opggPosition } from "../engine/sources/opgg";
-import { pickImpact } from "../engine/comp";
+import { AXIS_LABEL, pickImpact } from "../engine/comp";
 import type { Champion, ChampionStats, StaticData } from "../engine/types";
 import { ArenaPlacement, rateName } from "../ui/arenaText";
 import { GameIcon } from "../ui/GameIcon";
@@ -16,6 +16,14 @@ import { ChampTierTip, TIER_MODE_LABEL, TIER_SOURCE, TierBadge, fmtPct, wrTone }
 import "./tierlist.css";
 import { TeamCompSection } from "./TeamComp";
 import "./champselect-helper.css";
+
+/** pickImpact's English note ("+Engage +Peel · adds magic damage · −Waveclear") in the UI language. */
+const AXIS_RE = new RegExp(`([+−])(${Object.values(AXIS_LABEL).join("|")})`, "g");
+const compNoteText = (s: string) =>
+  s
+    .split(" · ")
+    .map((p) => (/^[+−]/.test(p) ? p.replace(AXIS_RE, (_, sign: string, label: string) => sign + tx(label)) : tx(p)))
+    .join(" · ");
 
 export interface ChampSelectHelperProps {
   mode: TierMode;
@@ -250,7 +258,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                     {compNotes.get(o.id) && (
                       <span className={`csh-opt-comp ${compNotes.get(o.id)!.down ? "csh-opt-comp-down" : ""}`} title={tx("What this pick changes in your team comp (win-rate ranking unchanged)")}>
                         <span className="csh-opt-comp-k">{tx("Comp")}</span>
-                        {compNotes.get(o.id)!.text}
+                        {compNoteText(compNotes.get(o.id)!.text)}
                       </span>
                     )}
                   </button>

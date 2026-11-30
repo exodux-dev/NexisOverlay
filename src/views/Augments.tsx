@@ -65,11 +65,11 @@ function WinLine({ s }: { s: AugmentScore }) {
   return (
     <span className="aug-wr">
       <span className="aug-wr-main">
-        {(s.winRate.rate * 100).toFixed(1)}% {s.winRate.metric === "top4" ? "top 4" : tx("win")}
+        {(s.winRate.rate * 100).toFixed(1)}% {s.winRate.metric === "top4" ? "top 4" : tx("win||stats line")}
         {pr !== undefined && (
           <>
             {" "}
-            · {(pr * 100).toFixed(1)}% {tx("pick")}
+            · {(pr * 100).toFixed(1)}% {tx("pick||stats line")}
           </>
         )}{" "}
         · {fmtN(s.winRate.games)} {tx("games")}

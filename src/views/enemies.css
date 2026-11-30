@@ -302,3 +302,13 @@
     width: 100%;
   }
 }
+
+/* Threat tiles: a long (translated) name pushes the level badge onto its own line instead of
+   being cut off. */
+.threat .threat-top {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.threat .threat-top > .lvl {
+  margin-left: auto;
+}

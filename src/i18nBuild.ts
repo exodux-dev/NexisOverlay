@@ -632,7 +632,7 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "your games": ["tus partidas", "suas partidas"],
   Prismatic: ["Prismático", "Prismático"],
   score: ["puntuación", "pontuação"],
-  "#1 Pick": ["Mejor elección", "Melhor escolha"],
+  "#1 Pick": ["Mejor", "Melhor"],
   Remove: ["Quitar", "Remover"],
   "Remove from offered": ["Quitar de ofrecidos", "Remover dos oferecidos"],
   "No strong synergy signals for your champion": ["Sin señales claras de sinergia con tu campeón", "Sem sinais fortes de sinergia com seu campeão"],

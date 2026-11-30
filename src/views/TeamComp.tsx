@@ -285,7 +285,7 @@ function VersusRow({ axis, ally, enemy }: { axis: CompAxis; ally: CompProfile; e
       </Tip>
       <span className="tc-vs-mid">
         <span className="tc-vs-label">{tx(`${AXIS_LABEL[axis]}||short`)}</span>
-        <span className={`tc-vs-tag tc-${tone}`}>{tx(tone === "even" ? "Even" : tone === "good" ? "You" : "Enemy")}</span>
+        <span className={`tc-vs-tag tc-${tone}`}>{tx(tone === "even" ? "Even||versus tag" : tone === "good" ? "You" : "Enemy||versus tag")}</span>
       </span>
       <Tip content={<AxisTip axis={axis} p={enemy} title={`${tx(AXIS_LABEL[axis])} · ${tx("enemy team")}`} />} block>
         <span className="tc-vs-bar tc-vs-right" aria-hidden="true">
