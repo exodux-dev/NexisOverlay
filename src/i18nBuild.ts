@@ -863,4 +863,6 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   Global: ["Global", "Global"],
   "top 4": ["top 4", "top 4"],
   "Top-4 finish rate (Arena)": ["Tasa de top 4 (Arena)", "Taxa de top 4 (Arena)"],
+  // Sidebar: short labels that fit the narrow nav.
+  "Settings||nav": ["Ajustes", "Ajustes"],
 };

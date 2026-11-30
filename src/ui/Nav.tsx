@@ -26,7 +26,7 @@ function NavButton({ tab, label, icon, active, badge }: { tab: Tab; label: strin
         <Icon name={icon} size={20} />
         {badge ? <span className="nav-badge">{badge}</span> : null}
       </span>
-      <span className="nav-label">{t(label)}</span>
+      <span className="nav-label">{t(`${label}||nav`)}</span>
     </button>
   );
 }
