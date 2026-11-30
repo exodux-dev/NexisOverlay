@@ -102,7 +102,7 @@
 **After the game**
 - Post-game summary with your build vs the recommended one, how the game compared with your usual, and a Wrapped-style picture of your game to share.
 - Game timeline: item timings, an item-gold chart against both teams, CS/min and KDA trends.
-- Match history with win-rate trends, per-champion stats (win rate, KDA, CS/min, CS at 10), CSV / spreadsheet export and backup / import.
+- Match history with win-rate trends, per-champion stats (win rate, KDA, CS/min, CS at 10), filters by mode, result and champion, past games imported from the League client, CSV / spreadsheet export and backup / import.
 
 **Polished app**
 - Home dashboard: favorites, recent form, top picks, **patch changes for you** and **grow your pool** suggestions.
