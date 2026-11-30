@@ -34,6 +34,8 @@ export function matchAugments(lines: OcrLine[], augments: Augment[], minConfiden
     const words = line.text.split(/\s+/).filter(Boolean);
     if (!words.length) continue;
     let best: OcrMatch | undefined;
+    let bestCover = 0;
+    const lineLen = Math.max(1, norm(line.text).length);
     for (const aug of augments) {
       const n = aug.name.split(/\s+/).length;
       const windows = new Set<string>([line.text]);
@@ -42,7 +44,12 @@ export function matchAugments(lines: OcrLine[], augments: Augment[], minConfiden
       for (const w of windows) {
         if (Math.abs(norm(w).length - norm(aug.name).length) > 6) continue;
         const s = similarity(w, aug.name);
-        if (!best || s > best.confidence) best = { augment: aug, confidence: s, x: line.x + line.w / 2, y: line.y + line.h / 2 };
+        // On a tie, the name that covers more of the line wins: "Heavy Is The Crown" over "HEAVY".
+        const cover = norm(w).length / lineLen;
+        if (!best || s > best.confidence + 1e-9 || (Math.abs(s - best.confidence) <= 1e-9 && cover > bestCover)) {
+          best = { augment: aug, confidence: s, x: line.x + line.w / 2, y: line.y + line.h / 2 };
+          bestCover = cover;
+        }
       }
     }
     if (best && best.confidence >= requiredConfidence(best.augment.name, minConfidence)) candidates.push(best);
