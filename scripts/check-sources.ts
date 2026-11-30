@@ -74,7 +74,7 @@ const checks: Check[] = [
   {
     name: "OP.GG Arena synergies (Jinx)",
     run: async () => {
-      const r = parseOpggSynergies(await get("https://op.gg/lol/modes/arena/jinx/synergies"));
+      const r = parseOpggSynergies(await get("https://op.gg/lol/modes/arena/jinx/synergies?tab=duo"));
       need((r.all?.length ?? 0) >= 5, "fewer than 5 duo partners");
       return `${r.all.length} duo partners`;
     },

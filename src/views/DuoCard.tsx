@@ -25,9 +25,10 @@ export function DuoCard({ d }: { d: Derived }) {
     if (!applies || !champ) return;
     let alive = true;
     setRows("loading");
-    const url = arena ? `${OPGG_SITE}/lol/modes/arena/${opggSlug(champ.id)}/synergies` : `${OPGG_SITE}/lol/champions/${opggSlug(champ.id)}/synergies`;
+    // Arena: the page opens on three-player teams; duo partners are on the "duo" tab.
+    const url = arena ? `${OPGG_SITE}/lol/modes/arena/${opggSlug(champ.id)}/synergies?tab=duo` : `${OPGG_SITE}/lol/champions/${opggSlug(champ.id)}/synergies`;
     void bridge
-      .fetchText(url, `opgg-syn-${d.gameMode}-${champ.id.toLowerCase()}.html`, 6)
+      .fetchText(url, `opgg-syn-${d.gameMode}${arena ? "-duo" : ""}-${champ.id.toLowerCase()}.html`, 6)
       .then((html) => {
         const r = parseOpggSynergies(html);
         const list = arena ? r.all : (srLane ?? []).map((l) => r[l]).find((x) => x?.length);
