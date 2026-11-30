@@ -317,6 +317,11 @@ export interface DiagFetch {
   count: number;
 }
 
+/** Add a short note to the diagnostics event log (desktop app only; never throws). */
+export function diagNote(area: "picks" | "ui", msg: string): void {
+  if (isTauri) void tauriInvoke("diag_note", { area, msg }).catch(() => {});
+}
+
 /** Backend status snapshot (see src-tauri/src/diag.rs + the `diagnostics` command). */
 export interface Diagnostics {
   log: DiagLogEntry[];

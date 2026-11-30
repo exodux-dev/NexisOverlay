@@ -396,3 +396,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// A short note from the UI into the event log (augment pick detection trace). Capped length.
+#[tauri::command]
+pub fn diag_note(area: String, msg: String) {
+    let area: &'static str = match area.as_str() {
+        "picks" => "picks",
+        _ => "ui",
+    };
+    let msg: String = msg.chars().take(240).collect();
+    log("info", area, msg);
+}

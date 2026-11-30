@@ -960,7 +960,8 @@ pub fn run() {
             league_import::lcu_apply_item_set,
             league_import::lcu_match_history,
             discord::discord_set_activity,
-            discord::discord_disconnect
+            discord::discord_disconnect,
+            diag::diag_note
         ])
         .build(context)
         .expect("error while running Nexis Overlay")

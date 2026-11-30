@@ -1391,6 +1391,7 @@ export function offerConfirmed(count: number, sig: string, pending: string): boo
 }
 
 let offerActive = false;
+let lastTrace = "";
 
 function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: { lines: OcrLine[]; millis: number } }) {
   if (payload.auto) {
@@ -1400,6 +1401,15 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     // A failed scan says nothing about the cards: don't count it as "no cards" for pick detection.
     const step = payload.ok ? stepPick(pickTracker, matches.map((m) => m.augment.name), Date.now()) : { tracker: pickTracker, picked: undefined };
     pickTracker = step.tracker;
+    // Pick-detection trace for Settings → Diagnostics: only when what's on screen changes.
+    if (currentView === "main" && payload.ok && (pickTracker.offer.length || matches.length)) {
+      const seen = matches.map((m) => m.augment.name).join(" | ");
+      if (seen !== lastTrace) {
+        lastTrace = seen;
+        bridge.diagNote("picks", `${matches.length} card${matches.length === 1 ? "" : "s"}${seen ? `: ${seen}` : ""}`);
+      }
+    }
+    if (step.picked && currentView === "main") bridge.diagNote("picks", `picked ${step.picked}${state.settings.detectPicks ? "" : " (detection off)"}`);
     // Fast scans while an offer is open (cards on screen or the pick still being decided).
     const active = pickTracker.offer.length > 0;
     if (active !== offerActive) {
