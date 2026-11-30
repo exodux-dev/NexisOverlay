@@ -865,4 +865,11 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "Top-4 finish rate (Arena)": ["Tasa de top 4 (Arena)", "Taxa de top 4 (Arena)"],
   // Sidebar: short labels that fit the narrow nav.
   "Settings||nav": ["Ajustes", "Ajustes"],
+  Standard: ["Estándar", "Padrão"],
+  Large: ["Grande", "Grande"],
+  "Re-center": ["Recentrar", "Recentralizar"],
+  "League is set to Fullscreen: overlays can't appear over it. In League: Settings → Video → Window Mode → Borderless.": ["League está en Pantalla completa: los overlays no pueden aparecer encima. En League: Configuración → Video → Modo de ventana → Sin bordes.", "O League está em Tela cheia: overlays não aparecem por cima. No League: Configurações → Vídeo → Modo de janela → Sem bordas."],
+  "League runs in Borderless mode: the overlay can appear over the game.": ["League está en modo Sin bordes: el overlay puede aparecer sobre el juego.", "O League está no modo Sem bordas: o overlay pode aparecer sobre o jogo."],
+  "League runs in Windowed mode: the overlay can appear over the game.": ["League está en modo Ventana: el overlay puede aparecer sobre el juego.", "O League está no modo Janela: o overlay pode aparecer sobre o jogo."],
+  "Play League in Borderless (or Windowed) mode: Settings → Video → Window Mode. Exclusive Fullscreen can't show overlays.": ["Juega League en modo Sin bordes (o Ventana): Configuración → Video → Modo de ventana. La Pantalla completa exclusiva no puede mostrar overlays.", "Jogue League no modo Sem bordas (ou Janela): Configurações → Vídeo → Modo de janela. A Tela cheia exclusiva não mostra overlays."],
 };

@@ -55,7 +55,7 @@ function PresetButtons({ active }: { active: WindowPreset | null }) {
           title={isTauri ? `${p.w} × ${p.h}` : "Available in the desktop app"}
         >
           <span className={`win-preset-glyph win-glyph-${p.id}`} aria-hidden="true" />
-          <span className="win-preset-label">{p.label}</span>
+          <span className="win-preset-label">{tx(p.label)}</span>
           <span className="win-preset-size tnum">
             {p.w}×{p.h}
           </span>
@@ -113,7 +113,7 @@ export function WindowMenu() {
           <div className="win-pop-foot">
             <span className="dim small">{tx("Drag the top bar to move \u00b7 edges to resize \u00b7 double-click the bar for Compact")}</span>
             <button type="button" className="btn btn-ghost btn-sm" disabled={!isTauri} onClick={() => void resetWindow()}>
-              Re-center
+              {tx("Re-center")}
             </button>
           </div>
         </div>
@@ -206,17 +206,11 @@ export function DisplayModeNote({ compact = false }: { compact?: boolean }) {
       <Icon name={bad ? "warning" : good ? "check" : "info"} size={15} />
       <span>
         {bad ? (
-          <>
-            League is set to <b>Fullscreen</b> — overlays can't appear over it. In League: Settings → Video → Window Mode → <b>Borderless</b>.
-          </>
+          tx("League is set to Fullscreen: overlays can't appear over it. In League: Settings → Video → Window Mode → Borderless.")
         ) : good ? (
-          <>
-            League runs in <b>{m?.mode === "borderless" ? "Borderless" : "Windowed"}</b> mode — the overlay can appear over the game.
-          </>
+          tx(m?.mode === "borderless" ? "League runs in Borderless mode: the overlay can appear over the game." : "League runs in Windowed mode: the overlay can appear over the game.")
         ) : (
-          <>
-            Play League in <b>Borderless</b> (or Windowed) mode: Settings → Video → Window Mode. Exclusive Fullscreen can't show overlays.
-          </>
+          tx("Play League in Borderless (or Windowed) mode: Settings → Video → Window Mode. Exclusive Fullscreen can't show overlays.")
         )}
       </span>
     </div>
@@ -243,7 +237,7 @@ export function WindowSettings() {
           <span className="field-hint">{tx("Size and position are remembered. Re-center to put it back on the game's monitor.")}</span>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" disabled={!isTauri} onClick={() => void resetWindow()}>
-          Re-center
+          {tx("Re-center")}
         </button>
       </div>
       <DisplayModeNote />
