@@ -1044,28 +1044,29 @@ function Head({ model }: { model: HudModel }) {
 }
 
 function Pill({ model }: { model: HudModel }) {
-  const buy = model.shop?.buyNow[0];
-  const save = model.shop?.saveFor;
   const next = model.next;
-  const icon = buy
-    ? { src: buy.icon, name: buy.name }
-    : save
-      ? { src: save.icon, name: save.name }
-      : next
-        ? { src: next.item.icon, name: next.item.name }
+  // The finished item first (not its components); the shop's buy / save only without one.
+  const buy = next ? undefined : model.shop?.buyNow[0];
+  const save = next ? undefined : model.shop?.saveFor;
+  const icon = next
+    ? { src: next.item.icon, name: next.item.name }
+    : buy
+      ? { src: buy.icon, name: buy.name }
+      : save
+        ? { src: save.icon, name: save.name }
         : undefined;
-  const text = buy
-    ? t("Buy")
-    : save
-      ? `−${fmtGold(save.need)}`
-      : next
-        ? next.affordable
-          ? t("Buy")
-          : next.goldUnknown
-            ? t("Next")
-            : `−${fmtGold(next.missingGold)}`
+  const text = next
+    ? next.affordable
+      ? t("Buy")
+      : next.goldUnknown
+        ? t("Next")
+        : `−${fmtGold(next.missingGold)}`
+    : buy
+      ? t("Buy")
+      : save
+        ? `−${fmtGold(save.need)}`
         : "Nexis";
-  const ok = buy ? buy.affordable !== false : !!next?.affordable && !save;
+  const ok = next ? next.affordable : buy ? buy.affordable !== false : false;
   const lvl = model.skill?.levelUp;
   return (
     <div className="nl-pill">
@@ -1395,7 +1396,12 @@ function ThreatWidget({ m, c }: { m: HudModel; c: boolean }) {
  * behind), plus your next buy and the skill to level when there is one.
  */
 function StatsWidget({ m }: { m: HudModel }) {
-  const buy = m.shop?.buyNow[0] ?? (m.next ? { name: m.next.item.name, cost: m.next.item.cost, affordable: m.next.affordable } : undefined);
+  // The finished item you're building toward, not the component that leads to it: its price when
+  // you can buy it, else the gold still missing. A shop buy only when there's no item to aim for.
+  const n = m.next;
+  const buy = n
+    ? { name: n.item.name, cost: n.affordable || n.goldUnknown ? fmtGold(n.item.cost) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
+    : m.shop?.buyNow[0];
   const lvl = m.skill?.pending && m.skill.levelUp ? m.skill.levelUp : undefined;
   return (
     <div className="nl-stats">
