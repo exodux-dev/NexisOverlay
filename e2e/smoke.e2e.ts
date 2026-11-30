@@ -487,6 +487,29 @@ test("augments marked in one game don't carry into the next", async ({ start }) 
   expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual([]);
 });
 
+test("a game closed before the end screen (Alt+F4) is recovered from the client's match history", async ({ start, context }) => {
+  await context.addInitScript(() => {
+    (window as unknown as { __NEXIS_LCU__: unknown }).__NEXIS_LCU__ = {
+      status: () => ({ connected: true }),
+      matchHistory: () => ({
+        games: { games: [{ gameId: 77, gameCreation: Date.now() - 16 * 60_000, gameDuration: 905, gameMode: "KIWI", participants: [{ championId: 103, stats: { win: true, kills: 7, deaths: 2, assists: 12, item0: 3020 } }] }] },
+      }),
+    };
+  });
+  const page = await start();
+  const game = liveGame();
+  game.gameData.gameTime = 900;
+  await emit(page, "live-game", game);
+  await act(page, "takeAugment", "Eureka");
+  // No GameEnd event: the game just disappears.
+  await emit(page, "live-game-ended", null);
+  await expect.poll(() => storeValue<number>(page, "(s) => s.history.length"), { timeout: 12_000 }).toBe(1);
+  const rec = await storeValue<{ result: string; kills: number; augments: string[]; source?: string }>(page, "(s) => s.history[0]");
+  expect(rec).toMatchObject({ result: "Win", kills: 7, augments: ["Eureka"] });
+  expect(rec.source).toBeUndefined();
+  expect(await storeValue<boolean>(page, "(s) => !!s.postGame")).toBe(true);
+});
+
 test("What's new shows once after an update", async ({ start }) => {
   const page = await start({ settings: { __whatsNew: true } });
   const dialog = page.getByRole("dialog", { name: "What's new in Nexis" });

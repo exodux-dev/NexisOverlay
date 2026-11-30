@@ -21,7 +21,7 @@ import { recommendBuild, type BuildPlan } from "../engine/build";
 import { buildItemSetBlocks, buildRunePage, itemSetTitle } from "../engine/importLeague";
 import { mergeChoice, migrateChoice, needsMigration, runeKey, runeOptions, spellKey, spellOptions, type BuildChoice, type ChoiceValue } from "../engine/options";
 import { personalChampionStats } from "../engine/history";
-import { stepTimeline, type TimelineRecorder } from "../engine/timeline";
+import { stepTimeline, type GameTimeline, type TimelineRecorder } from "../engine/timeline";
 import { datasetMode, historyForMode, modeFromGameMode, type GameModeKind } from "../engine/mode";
 import { activeRoles, applyRoles, assignRole, NO_OVERRIDES, playerKey, roleGameKey, type RoleOverrides } from "../engine/roles";
 import type { Lane } from "../engine/power";
@@ -1371,10 +1371,50 @@ async function recordMatch(snap: GameSnapshot) {
     (m) => m.champion === rec.champion && m.gameMode === rec.gameMode && Math.abs(m.durationSec - rec.durationSec) <= 5 && m.kills === rec.kills && m.deaths === rec.deaths && m.assists === rec.assists && Date.now() - Date.parse(m.date) < 30 * 60_000,
   );
   if (dup) return;
+  await saveGameRecord(rec);
+}
+
+/** Add a finished game to History and open its post-game summary (if that's on). */
+async function saveGameRecord(rec: MatchRecord) {
   const history = [...state.history, rec];
   set({ history, postGame: state.settings.showPostGame ? rec : null });
   await bridge.saveHistory(history);
   if (state.settings.showPostGame) void bridge.showOverlay();
+}
+
+/**
+ * The game closed before League's "game over" event was seen (e.g. Continue clicked right away):
+ * look the game up in the League client's own match history (read-only) for the result, and record
+ * it with what Nexis saw live (augments, timeline). Retries for about a minute while the client
+ * files the game.
+ */
+async function recoverUnrecordedGame(snap: GameSnapshot, augments: string[], timeline: GameTimeline | undefined) {
+  const champ = snap.me.champion;
+  if (!champ || snap.gameTime < 120 || currentView !== "main") return;
+  for (let i = 0; i < 5; i++) {
+    await new Promise((r) => setTimeout(r, i ? 15_000 : 4_000));
+    const data = state.data;
+    if (!data) continue;
+    try {
+      const games = parseClientHistory(await bridge.lcuMatchHistory(0, 4), data.championsByKey);
+      const g = games.find((r) => r.champion === champ.id && Math.abs(r.durationSec - snap.gameTime) < 150 && Date.now() - Date.parse(r.date) < 30 * 60_000);
+      if (!g) continue;
+      if (state.history.some((m) => m.id === g.id || sameGame(m, g))) return;
+      const { source: _source, ...found } = g;
+      await saveGameRecord({
+        ...found,
+        id: `${Date.now()}-${champ.id}`,
+        augments,
+        enemies: snap.enemies.map((e) => e.champion?.id ?? e.championName),
+        items: found.items.length ? found.items : snap.me.items.map((it) => it.id),
+        ...(timeline?.samples.length ? { timeline } : {}),
+      });
+      bridge.diagNote("ui", `recorded ${champ.id} from the client's match history (no game-over event seen)`);
+      return;
+    } catch {
+      /* client not answering yet: try again */
+    }
+  }
 }
 
 let missedScans = 0;
@@ -1678,6 +1718,10 @@ export async function init(view: "main" | "hud" = "main") {
 
   await bridge.on<AllGameDataRaw>("live-game", onLiveGame);
   await bridge.on("live-game-ended", () => {
+    // Missed the game-over event? Recover the game from the client's match history.
+    if (currentView === "main" && state.live && !state.live.loading && recordedGame !== lastGameKey) {
+      void recoverUnrecordedGame(state.live, [...state.myAugments], timelineRec?.timeline);
+    }
     lastGameKey = "";
     recordedGame = "";
     tabSwitchedFor = "";
