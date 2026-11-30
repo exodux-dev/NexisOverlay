@@ -4,7 +4,7 @@
 .nl-hud {
   /* --hud-scale (0.7..1.6) sizes the whole card; --hud-a (0.4..1) is the panel opacity only,
      text and icons always stay fully opaque. --fx / --fy: free-space position (hudSettings.ts). */
-  --hud-a: 0.92;
+  --hud-a: 0.55;
   --hud-m: 14px;
   --fx: 1;
   --fy: 0.1;
@@ -1378,4 +1378,10 @@ body.nl-editing .tip {
   margin: -0.05em 0 0.4em;
   padding: 0.18em 0.5em;
   font-size: 0.82em;
+}
+
+/* The stats table is the default look: keep it small, like a scoreboard corner, not a panel. */
+.nl-hud:has(.nl-stats) {
+  font-size: calc(var(--u-base) * var(--hud-scale, 1) * 0.82);
+  padding: 0.45em 0.6em 0.5em;
 }

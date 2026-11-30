@@ -28,7 +28,7 @@ describe("hud settings migration", () => {
     expect(h.x).toBe(1);
     expect(h.y).toBe(0);
     expect(h.scale).toBe(1.6);
-    expect(h.opacity).toBe(0.4);
+    expect(h.opacity).toBe(0.15);
     expect(h.position).toBe(HUD_DEFAULTS.position);
     expect(normalizeHud({ x: 0.5 }).x).toBeNull(); // both or neither
     expect(normalizeHud(null)).toEqual(HUD_DEFAULTS);

@@ -291,6 +291,14 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
     if (stored && !("slim" in stored) && !("showStats" in stored) && activeHudPreset(s.hud) !== "standard") s.hud = normalizeHud({ ...s.hud, slim: false, showStats: false });
     if (activeHudPreset(s.hud) === "standard") s.hud = normalizeHud({ ...s.hud, ...hudPreset("minimal") });
   }
+  // The HUD got more see-through: a panel still on the old 92% background moves to the new default
+  // once (per-mode layouts too); a customized opacity is left alone.
+  if (migrate && !(r as { hudV5?: boolean }).hudV5) {
+    (s as Settings & { hudV5?: boolean }).hudV5 = true;
+    const lighter = (h: HudSettings) => (Math.abs(h.opacity - 0.92) < 0.005 ? normalizeHud({ ...h, opacity: HUD_DEFAULTS.opacity }) : h);
+    s.hud = lighter(s.hud);
+    for (const k of Object.keys(s.hudByMode ?? {}) as GameModeKind[]) if (s.hudByMode[k]) s.hudByMode[k] = lighter(s.hudByMode[k]!);
+  }
   // The navy + gold "League" look stopped being the default: move it to the new default once
   // (it stays available as "Classic" in Appearance, and a later pick of it is kept).
   if (migrate && !(r as { themeV2?: boolean }).themeV2) {

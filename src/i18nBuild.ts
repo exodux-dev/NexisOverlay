@@ -872,4 +872,6 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "League runs in Borderless mode: the overlay can appear over the game.": ["League está en modo Sin bordes: el overlay puede aparecer sobre el juego.", "O League está no modo Sem bordas: o overlay pode aparecer sobre o jogo."],
   "League runs in Windowed mode: the overlay can appear over the game.": ["League está en modo Ventana: el overlay puede aparecer sobre el juego.", "O League está no modo Janela: o overlay pode aparecer sobre o jogo."],
   "Play League in Borderless (or Windowed) mode: Settings → Video → Window Mode. Exclusive Fullscreen can't show overlays.": ["Juega League en modo Sin bordes (o Ventana): Configuración → Video → Modo de ventana. La Pantalla completa exclusiva no puede mostrar overlays.", "Jogue League no modo Sem bordas (ou Janela): Configurações → Vídeo → Modo de janela. A Tela cheia exclusiva não mostra overlays."],
+  "Show on hover": ["Mostrar al pasar el ratón", "Mostrar ao passar o mouse"],
+  "Pointing at the faded HUD shows it in full. Off: it stays see-through until there's a reason to look": ["Al apuntar al HUD atenuado se muestra entero. Desactivado: sigue transparente hasta que haya algo que mirar", "Apontar para o HUD esmaecido mostra ele inteiro. Desligado: fica transparente até ter algo para ver"],
 };

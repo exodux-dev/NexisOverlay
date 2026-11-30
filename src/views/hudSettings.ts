@@ -18,7 +18,7 @@ export interface HudSettings {
   y: number | null;
   /** Size multiplier, 0.7..1.6. */
   scale: number;
-  /** Panel background opacity, 0.4..1 (text stays fully opaque). */
+  /** Panel background opacity, 0.15..1 (text stays fully opaque). */
   opacity: number;
   /** Widget toggles (key names kept from v1 so stored settings keep working). */
   showNextItem: boolean;
@@ -38,6 +38,8 @@ export interface HudSettings {
   idleDim: boolean;
   /** Panel opacity while faded, 0.05..0.6. */
   idleOpacity: number;
+  /** While faded: pointing at the panel shows it in full (off by default: it stays see-through). */
+  hoverWake: boolean;
   /** Glowing arrow over League's own ability bar on the ability to level next. */
   levelArrows: boolean;
   /** Where League's Q W E R sit: horizontal center (fraction of width), vertical center (fraction
@@ -98,7 +100,7 @@ export const HUD_DEFAULTS: HudSettings = {
   x: null,
   y: null,
   scale: 1,
-  opacity: 0.92,
+  opacity: 0.55,
   showNextItem: false,
   showThreats: false,
   showSkillOrder: false,
@@ -117,6 +119,7 @@ export const HUD_DEFAULTS: HudSettings = {
   barGap: 0.0435,
   idleDim: true,
   idleOpacity: 0.2,
+  hoverWake: false,
   order: [...HUD_WIDGETS],
   compact: true,
   slim: true,
@@ -126,7 +129,7 @@ export const HUD_DEFAULTS: HudSettings = {
 };
 
 export const HUD_SCALE = { min: 0.7, max: 1.6 } as const;
-export const HUD_OPACITY = { min: 0.4, max: 1 } as const;
+export const HUD_OPACITY = { min: 0.15, max: 1 } as const;
 
 export const HUD_POSITIONS: Array<{ value: HudPosition; label: string }> = [
   { value: "top-left", label: "Top left" },
@@ -249,6 +252,7 @@ export function normalizeHud(raw: unknown): HudSettings {
         }),
     idleDim: bool("idleDim"),
     idleOpacity: clampNum(r.idleOpacity, HUD_IDLE_OPACITY.min, HUD_IDLE_OPACITY.max, HUD_DEFAULTS.idleOpacity),
+    hoverWake: bool("hoverWake"),
     order: normalizeOrder(r.order),
     compact: bool("compact"),
     slim: bool("slim"),

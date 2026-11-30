@@ -499,8 +499,9 @@ function HoverFade({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
-  // Cursor position only (never clicks): hovering a faded HUD shows it in full.
-  const watch = hud.hoverMode !== "off" || dim;
+  // Cursor position only (never clicks): hovering a faded HUD shows it in full, if that's on.
+  const wake = dim && hud.hoverWake;
+  const watch = hud.hoverMode !== "off" || wake;
   useEffect(() => {
     if (!watch) {
       setOver(false);
@@ -529,7 +530,7 @@ function HoverFade({
     };
   }, [watch]);
   const opacity = dim
-    ? over
+    ? over && wake
       ? 1
       : hud.idleOpacity
     : !over || hud.hoverMode === "off"
@@ -539,7 +540,7 @@ function HoverFade({
         : hud.hoverOpacity;
   return (
     <div
-      className={`nl-hover ${dim && !over ? "nl-idle" : ""}`}
+      className={`nl-hover ${dim && !(over && wake) ? "nl-idle" : ""}`}
       style={{ opacity, transition: "opacity 300ms ease" }}
     >
       <HudCard

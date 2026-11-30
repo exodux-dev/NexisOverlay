@@ -711,9 +711,17 @@ function HudLayoutCard() {
             checked={hud.idleDim}
             onChange={(v) => updateHud({ idleDim: v })}
             label="Fade during play"
-            sub="Mostly see-through while you play; fully visible when you're dead, have gold for your next item, have a skill point, see augments, in the first 90 s, or hover it"
+            sub="Mostly see-through while you play; fully visible when you're dead, have gold for your next item, have a skill point, see augments, or in the first 90 s"
           />
           {hud.idleDim && <Slider label="Opacity while faded" value={idleOpacity} min={HUD_IDLE_OPACITY.min} max={HUD_IDLE_OPACITY.max} step={0.05} format={pct0} onChange={setIdleOpacity} />}
+          {hud.idleDim && (
+            <Toggle
+              checked={hud.hoverWake}
+              onChange={(v) => updateHud({ hoverWake: v })}
+              label="Show on hover"
+              sub="Pointing at the faded HUD shows it in full. Off: it stays see-through until there's a reason to look"
+            />
+          )}
           <Toggle
             checked={hud.levelArrows}
             onChange={(v) => updateHud({ levelArrows: v })}
