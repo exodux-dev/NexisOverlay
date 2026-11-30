@@ -708,7 +708,7 @@ function ChampionTable({ games, data, focus, onFocus }: { games: MatchRecord[]; 
                 {tx("Games")}
               </SortTh>
               <SortTh k="wr" sort={sort} setSort={setSort}>
-                {tx("Win rate")}
+                {tx("Win rate||table header")}
               </SortTh>
               <SortTh k="kda" sort={sort} setSort={setSort} className="num">
                 KDA
@@ -719,7 +719,7 @@ function ChampionTable({ games, data, focus, onFocus }: { games: MatchRecord[]; 
                 </SortTh>
               )}
               <th className="hi-col-aug">{tx("Top augment")}</th>
-              <th className="hi-col-items">{tx("Core items")}</th>
+              <th className="hi-col-items">{tx("Core items||table header")}</th>
             </tr>
           </thead>
           <tbody>
@@ -799,7 +799,7 @@ function BestAugments({ games, scope }: { games: MatchRecord[]; scope: string })
     [games],
   );
   return (
-    <Card title="Your best augments" icon="augments" className="hi-best" extra={<span className="hi-scope">{scope === "All champions" ? tx(scope) : scope}</span>}>
+    <Card title="Your best augments" icon="augments" className="hi-best" extra={<span className="hi-scope">{scope === "All champions" ? tx("All champions||history scope") : scope}</span>}>
       {rows.length === 0 ? (
         <p className="hi-sub no-margin">{scope === "All champions" ? tx("Augments show up here once you've taken one in at least 2 games.") : tf("Augments show up here once you've taken one in at least 2 games on {champion}.", { champion: scope })}</p>
       ) : (
@@ -829,7 +829,7 @@ function BestItems({ games, data, scope }: { games: MatchRecord[]; data: StaticD
     [games, data],
   );
   return (
-    <Card title="Your best items" icon="build" className="hi-best" extra={<span className="hi-scope">{scope === "All champions" ? tx(scope) : scope}</span>}>
+    <Card title="Your best items" icon="build" className="hi-best" extra={<span className="hi-scope">{scope === "All champions" ? tx("All champions||history scope") : scope}</span>}>
       {rows.length === 0 ? (
         <p className="hi-sub no-margin">{tx("Finish an item in at least 2 games to see how it performs for you.")}</p>
       ) : (
