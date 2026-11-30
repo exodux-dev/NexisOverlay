@@ -1672,7 +1672,9 @@ export async function init(view: "main" | "hud" = "main") {
     recordedGame = "";
     tabSwitchedFor = "";
     pendingCards = "";
-    set({ live: null, cards: [] });
+    pickTracker = NEW_TRACKER;
+    // The game is over (its record already holds the augments): nothing carries into the next one.
+    set({ live: null, cards: [], myAugments: [], offered: [], scan: { status: "idle" } });
   });
   await bridge.on<ClientInfo>("client-info", (info) => {
     set({ clientInfo: info });
@@ -1683,6 +1685,8 @@ export async function init(view: "main" | "hud" = "main") {
     const fresh = !!cs && !state.champSelect;
     // A real champ select ends the demo game.
     set(cs && state.demo ? { champSelect: cs, demo: false } : { champSelect: cs });
+    // A new game is starting: augments marked in an earlier game don't belong to it.
+    if (fresh && !state.live) set({ myAugments: [], offered: [] });
     if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
     // A new champ select with an assigned role replaces a role picked by hand earlier (even when
     // it's the same role as last time, so a browsed role never leaks into this game's build).

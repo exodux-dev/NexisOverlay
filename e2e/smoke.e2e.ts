@@ -473,6 +473,20 @@ test("history imports past games from the League client, and can hide them", asy
   await expect(page.locator(".hi-match")).toHaveCount(2);
 });
 
+test("augments marked in one game don't carry into the next", async ({ start }) => {
+  const page = await start();
+  await emit(page, "live-game", liveGame());
+  await act(page, "takeAugment", "Eureka");
+  expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual(["Eureka"]);
+  await emit(page, "live-game-ended", null);
+  expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual([]);
+  // Champ select for the next game starts clean too.
+  await act(page, "takeAugment", "Draw Your Sword");
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", champSelect);
+  expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual([]);
+});
+
 test("What's new shows once after an update", async ({ start }) => {
   const page = await start({ settings: { __whatsNew: true } });
   const dialog = page.getByRole("dialog", { name: "What's new in Nexis" });
