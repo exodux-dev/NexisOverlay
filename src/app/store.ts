@@ -1433,13 +1433,18 @@ export function offerConfirmed(count: number, sig: string, pending: string): boo
 let offerActive = false;
 let lastTrace = "";
 
-function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: { lines: OcrLine[]; millis: number } }) {
+function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: { lines: OcrLine[]; millis: number; bright?: number[] } }) {
   if (payload.auto) {
     // Background detection: update the in-game badges quietly.
     const matches = payload.ok && payload.scan ? matchAugments(payload.scan.lines, AUGMENTS) : [];
     // Pick detection from the scans alone (the card left on screen after you choose).
     // A failed scan says nothing about the cards: don't count it as "no cards" for pick detection.
-    const step = payload.ok ? stepPick(pickTracker, matches.map((m) => m.augment.name), Date.now()) : { tracker: pickTracker, picked: undefined };
+    const step = payload.ok
+      ? stepPick(pickTracker, matches.map((m) => m.augment.name), Date.now(), {
+          xs: matches.length >= 3 ? Object.fromEntries(matches.map((m) => [m.augment.name, m.x])) : undefined,
+          bright: payload.scan?.bright,
+        })
+      : { tracker: pickTracker, picked: undefined };
     pickTracker = step.tracker;
     // Pick-detection trace for Settings → Diagnostics: only when what's on screen changes.
     if (currentView === "main" && payload.ok && (pickTracker.offer.length || matches.length)) {

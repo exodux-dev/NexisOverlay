@@ -50,3 +50,26 @@ describe("augment pick detection from scans", () => {
     expect(run([OFFER, ["Eureka"], OFFER], 600).picks).toEqual([]);
   });
 });
+
+describe("pick flash (ARAM: Mayhem: the picked card turns white, the others go dark)", () => {
+  // Brightness strips measured from a real 1440p recording, 24 strips across the card band.
+  const before = [14, 15, 31, 45, 27, 44, 31, 23, 51, 58, 21, 37, 40, 21, 61, 64, 24, 32, 43, 27, 41, 44, 30, 26];
+  const click = [14, 15, 16, 36, 15, 16, 15, 20, 29, 36, 16, 17, 19, 22, 52, 85, 73, 91, 142, 112, 86, 64, 36, 28];
+  const hidden = [14, 15, 16, 20, 15, 16, 15, 17, 16, 20, 16, 17, 19, 22, 18, 20, 21, 19, 22, 18, 20, 19, 18, 17];
+  const offer = ["Upgrade Immolate", "Homeguard", "Escape Plan"];
+  const xs = { "Upgrade Immolate": 0.237, Homeguard: 0.5, "Escape Plan": 0.764 };
+  const seen = () => stepPick(NEW_TRACKER, offer, 0, { xs, bright: before }).tracker;
+
+  it("takes the card that flashes when no card text is readable", () => {
+    const r = stepPick(seen(), [], 250, { bright: click });
+    expect(r.picked).toBe("Escape Plan");
+  });
+  it("ignores normal brightness and hiding the cards (everything dark)", () => {
+    expect(stepPick(seen(), [], 250, { bright: before }).picked).toBeUndefined();
+    expect(stepPick(seen(), [], 250, { bright: hidden }).picked).toBeUndefined();
+  });
+  it("keeps the card positions while the offer stays the same", () => {
+    const t = stepPick(seen(), offer, 100).tracker; // a re-read without positions
+    expect(stepPick(t, [], 350, { bright: click }).picked).toBe("Escape Plan");
+  });
+});

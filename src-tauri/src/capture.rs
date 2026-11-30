@@ -45,6 +45,33 @@ pub struct ScanResult {
     /// Size of the captured monitor in pixels (debug scans only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<(u32, u32)>,
+    /// Average brightness (0..255) of BRIGHT_STRIPS vertical strips across the scanned region,
+    /// left to right. The card you pick flashes white while the others go dark, so pick detection
+    /// can tell which card was taken even when no card text is readable.
+    pub bright: Vec<u8>,
+}
+
+/// Number of vertical brightness strips per scan (see ScanResult::bright).
+pub const BRIGHT_STRIPS: usize = 24;
+
+/// Mean brightness of `n` vertical strips of an RGBA image (every 4th pixel, cheap).
+pub fn strip_brightness(img: &image::RgbaImage, n: usize) -> Vec<u8> {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    if w == 0 || h == 0 || n == 0 {
+        return vec![];
+    }
+    let mut sum = vec![0u64; n];
+    let mut cnt = vec![0u64; n];
+    for y in (0..h).step_by(4) {
+        for x in (0..w).step_by(4) {
+            let p = img.get_pixel(x as u32, y as u32);
+            let luma = (p[0] as u64 * 299 + p[1] as u64 * 587 + p[2] as u64 * 114) / 1000;
+            let i = (x * n / w).min(n - 1);
+            sum[i] += luma;
+            cnt[i] += 1;
+        }
+    }
+    sum.iter().zip(&cnt).map(|(s, c)| s.checked_div(*c).unwrap_or(0) as u8).collect()
 }
 
 /// Width of the debug preview image.
@@ -104,6 +131,8 @@ pub fn scan(region: Region, mask: &[Region], debug: bool) -> Result<ScanResult, 
             }
         }
     }
+
+    let bright = strip_brightness(&crop, BRIGHT_STRIPS);
 
     let max_dim = OcrEngine::MaxImageDimension().map_err(|e| e.to_string())?;
     if crop.width() > max_dim || crop.height() > max_dim {
@@ -166,7 +195,7 @@ pub fn scan(region: Region, mask: &[Region], debug: bool) -> Result<ScanResult, 
         });
     }
 
-    Ok(ScanResult { lines, width: cw, height: ch, millis: started.elapsed().as_millis(), preview, screen })
+    Ok(ScanResult { lines, width: cw, height: ch, millis: started.elapsed().as_millis(), preview, screen, bright })
 }
 
 /// Downscaled PNG (data URL) of a screenshot, for the calibration preview.
@@ -244,6 +273,19 @@ pub fn scan(_region: Region, _mask: &[Region], _debug: bool) -> Result<ScanResul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn strips_follow_brightness_left_to_right() {
+        let mut img = image::RgbaImage::from_pixel(240, 40, image::Rgba([20, 20, 20, 255]));
+        for y in 0..40 {
+            for x in 160..240 {
+                img.put_pixel(x, y, image::Rgba([240, 240, 240, 255]));
+            }
+        }
+        let b = strip_brightness(&img, 3);
+        assert_eq!(b.len(), 3);
+        assert!(b[0] < 30 && b[1] < 30 && b[2] > 200);
+    }
+
     #[test]
     fn crop_rect_stays_on_screen() {
         assert_eq!(crop_rect(Region::default(), 1920, 1080), (268, 172, 1382, 496));

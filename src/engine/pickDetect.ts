@@ -4,6 +4,9 @@
 //  - for PICK_MS in a row (it lingers on screen), or
 //  - right before the whole augment screen closes and stays closed for CLOSED_MS (ARAM: Mayhem:
 //    the picked card flies away fast).
+//  - or, at the moment of the pick, as the one card whose column flashes bright while the others
+//    go dark (ARAM: Mayhem: the picked card turns into a white flash and no card text is readable;
+//    the scan reports the brightness of vertical strips across the card band).
 // A hover tooltip can hide the other cards for a moment, but then the full offer comes back, so
 // it isn't taken as a pick. Everything is measured in time, not scans, because scans run faster
 // while cards are on screen. A screen that closes with no single card seen leaves the pick
@@ -19,6 +22,29 @@ export interface PickTracker {
   emptySince?: number;
   /** The last card seen alone since the offer was last read in full (the likely pick). */
   last?: string;
+  /** Where each offered card sits across the scanned band (0..1), for the pick flash. */
+  xs?: Record<string, number>;
+}
+
+/** Brightness at a card's column: the mean of its strip and its neighbors. */
+function columnBrightness(bright: number[], x: number): number {
+  const n = bright.length;
+  const i = Math.min(n - 1, Math.max(0, Math.floor(x * n)));
+  const part = bright.slice(Math.max(0, i - 1), Math.min(n, i + 2));
+  return part.reduce((a, b) => a + b, 0) / part.length;
+}
+
+/** The pick flash: one offered card's column far brighter than every other card's. */
+export const FLASH_MIN = 70;
+export const FLASH_RATIO = 2.5;
+export function flashPick(xs: Record<string, number> | undefined, bright: number[] | undefined): string | undefined {
+  if (!xs || !bright?.length) return undefined;
+  const cols = Object.entries(xs)
+    .map(([name, x]) => ({ name, b: columnBrightness(bright, x) }))
+    .sort((a, b) => b.b - a.b);
+  if (cols.length < 2) return undefined;
+  const [top, second] = cols;
+  return top.b >= FLASH_MIN && top.b >= FLASH_RATIO * Math.max(1, second.b) ? top.name : undefined;
 }
 
 export const NEW_TRACKER: PickTracker = { offer: [] };
@@ -30,26 +56,37 @@ export const CLOSED_MS = 1000;
 /** No card this long: the offer is forgotten. */
 const FORGET_MS = 3000;
 
-export function stepPick(t: PickTracker, names: string[], now: number): { tracker: PickTracker; picked?: string } {
+export function stepPick(
+  t: PickTracker,
+  names: string[],
+  now: number,
+  scan?: { xs?: Record<string, number>; bright?: number[] },
+): { tracker: PickTracker; picked?: string } {
   const inOffer = names.filter((n) => t.offer.includes(n));
   if (names.length >= 3) {
     // A (new or re-read) full offer; a reroll swaps the cards and starts over.
     const same = names.length === t.offer.length && names.every((n) => t.offer.includes(n));
-    return { tracker: same ? { offer: t.offer } : { offer: [...names] } };
+    const xs = scan?.xs ?? (same ? t.xs : undefined);
+    return { tracker: same ? { offer: t.offer, ...(xs ? { xs } : {}) } : { offer: [...names], ...(xs ? { xs } : {}) } };
   }
   if (!t.offer.length) return { tracker: t };
+  // The pick flash: the chosen card turns white while the others go dark (nothing readable).
+  if (inOffer.length <= 1) {
+    const flash = flashPick(t.xs, scan?.bright);
+    if (flash) return { tracker: NEW_TRACKER, picked: flash };
+  }
   if (inOffer.length === 1 && names.length === 1) {
     const name = inOffer[0];
     const since = t.single === name && t.singleSince !== undefined ? t.singleSince : now;
     if (now - since >= PICK_MS) return { tracker: NEW_TRACKER, picked: name };
-    return { tracker: { offer: t.offer, single: name, singleSince: since, last: name } };
+    return { tracker: { offer: t.offer, single: name, singleSince: since, last: name, xs: t.xs } };
   }
   if (!inOffer.length) {
     const since = t.emptySince ?? now;
     if (t.last && now - since >= CLOSED_MS) return { tracker: NEW_TRACKER, picked: t.last };
     if (now - since >= FORGET_MS) return { tracker: NEW_TRACKER };
-    return { tracker: { offer: t.offer, emptySince: since, last: t.last } };
+    return { tracker: { offer: t.offer, emptySince: since, last: t.last, xs: t.xs } };
   }
   // Two cards still readable: in between, nothing decided yet.
-  return { tracker: { offer: t.offer, last: t.last } };
+  return { tracker: { offer: t.offer, last: t.last, xs: t.xs } };
 }
