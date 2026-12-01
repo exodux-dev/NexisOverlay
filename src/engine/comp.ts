@@ -88,7 +88,8 @@ function trait(c: CompChampion, t: CompTrait): number {
   return COMP_OVERRIDES[c.id]?.[t] ?? ARCHETYPE_COMP[c.archetype]?.[t] ?? 0;
 }
 
-function curveOf(c: CompChampion): [number, number, number] {
+/** A champion's power curve [early, mid, late] (0..3, curated estimate). */
+export function curveOf(c: CompChampion): [number, number, number] {
   return CURVE_OVERRIDES[c.id] ?? ARCHETYPE_CURVE[c.archetype] ?? [2, 2, 2];
 }
 

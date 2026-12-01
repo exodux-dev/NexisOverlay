@@ -20,10 +20,17 @@ interface Props {
   className?: string;
   /** "/" anywhere (outside a text field) focuses this box. */
   slashFocus?: boolean;
+  /** Called with the typed text as it changes (e.g. to filter a grid next to the box). */
+  onQuery?: (q: string) => void;
 }
 
-export function ChampionSearch({ champions, onPick, current, placeholder = "Search a champion…", exclude = [], label = "Search champion", className = "", slashFocus = false }: Props) {
+export function ChampionSearch({ champions, onPick, current, placeholder = "Search a champion…", exclude = [], label = "Search champion", className = "", slashFocus = false, onQuery }: Props) {
   const [q, setQ] = useState("");
+  const onQueryRef = useRef(onQuery);
+  useEffect(() => {
+    onQueryRef.current = onQuery;
+  });
+  useEffect(() => onQueryRef.current?.(q), [q]);
   const [sel, setSel] = useState(0);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);

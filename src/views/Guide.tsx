@@ -4,20 +4,18 @@
 import { tf, t as tx } from "../i18n";
 import { te } from "../i18nText";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
-import { actions, useApp, useChampionSpells, useDerived, type Derived } from "../app/store";
-import { ChampionPicker } from "../ui/ChampionPicker";
-import { ChampionSearch } from "../ui/ChampionSearch";
+import { actions, useChampionDetail, useChampionSpells, useDerived, type Derived } from "../app/store";
 import { FavStar } from "../ui/FavStar";
 import type { ChampionGuide, CoachAdvice, SkillKey } from "../engine/guide";
-import type { Archetype, Champion, ChampionSpell } from "../engine/types";
-import { recentChampions, topPicks } from "../engine/home";
-import { findChampion } from "../engine/staticData";
+import { championProfile, type ChampionProfile } from "../engine/guideFacts";
+import type { Archetype, ChampionSpell } from "../engine/types";
 import { Card, Pill, Segmented, type Tone } from "../ui/controls";
 import { ARCHETYPE_LABEL, gold } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon } from "../ui/icons";
 import { AbilityTip } from "../ui/GameTips";
-import { ArenaPlacement } from "../ui/arenaText";
+import { Abilities, AtAGlance, BestAugments, BuildPreview, EnemySummary, GuideHero, Profile, RiotTips, YourRecord, useGuideTierRow } from "./GuidePanels";
+import { GuideSearchBox, GuideStart } from "./GuideStart";
 import { STACK_PLANS } from "../data/stackGoals";
 import { APHELIOS_INFO, STANDARD_BURNS, pairNote, simulateBurns } from "../data/aphelios";
 import type { ApheliosWeapon } from "../engine/live";
@@ -253,18 +251,19 @@ function SkillOrder({ d, spells }: { d: Derived; spells: ChampionSpell[] }) {
       }
     >
       <div className="gd-skill-top">
-        <div className="gd-abilities">
-          {(["P", "Q", "W", "E", "R"] as const).map((k) => {
-            const s = byKey.get(k);
-            return (
-              <div key={k} className="gd-ability">
-                <SpellIcon spell={s} k={k} size={42} rank={k === "P" ? undefined : rankOf(k)} />
-                <span className="gd-ability-name" title={s?.name}>
-                  {s?.name ?? (k === "P" ? tx("Passive") : "—")}
+        <div className="gd-max gd-start-seq">
+          <span className="eyebrow">{tx("Levels 1–3")}</span>
+          <div className="gd-max-row">
+            {d.levelOrder.slice(0, 3).map((k, i) => (
+              <Fragment key={i}>
+                {i > 0 && <Icon name="chevron" size={14} className="gd-max-arrow" />}
+                <span className="gd-max-chip">
+                  <SpellIcon spell={byKey.get(k)} k={k} size={30} rank={d.levelOrder.slice(0, i + 1).filter((x) => x === k).length} />
+                  <span className="gd-max-key">{k}</span>
                 </span>
-              </div>
-            );
-          })}
+              </Fragment>
+            ))}
+          </div>
         </div>
         <div className="gd-max">
           <span className="eyebrow">{tx("Max order")}</span>
@@ -426,6 +425,7 @@ function Coach({ d }: { d: Derived }) {
           )}
         </>
       )}
+      <EnemySummary d={d} />
     </Card>
   );
 }
@@ -632,7 +632,7 @@ function Combos({ g, spells, champ }: { g: ChampionGuide; spells: ChampionSpell[
 
 type PlayTab = "overview" | FightKind;
 
-function HowToPlay({ g, archetype, weapons }: { g?: ChampionGuide; archetype: Archetype; weapons: boolean }) {
+function HowToPlay({ g, archetype, weapons, d, profile }: { g?: ChampionGuide; archetype: Archetype; weapons: boolean; d: Derived; profile: ChampionProfile }) {
   const fights = FIGHTS.filter((f) => g?.fights?.[f.id]);
   const [tab, setTab] = useState<PlayTab>("overview");
   const active: PlayTab = tab === "overview" || fights.some((f) => f.id === tab) ? tab : "overview";
@@ -672,143 +672,29 @@ function HowToPlay({ g, archetype, weapons }: { g?: ChampionGuide; archetype: Ar
           </li>
         ))}
       </ol>
+      {active === "overview" && <Profile d={d} profile={profile} />}
     </Card>
   );
 }
 
 // ------------------------------------------------------------------ view
 
-/** Champion picker for the guide (outside a game; in a game the guide follows your champion). */
-function GuidePicker({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const champions = useApp((s) => s.data?.champions ?? []);
-  if (!open) return null;
-  return (
-    <ChampionPicker
-      title={tx("Show the guide for…")}
-      champions={champions}
-      onPick={(c) => {
-        actions.setExploreChampion(c.id);
-        onClose();
-      }}
-      onClose={onClose}
-    />
-  );
-}
-
-/** Big champion search + "All champions" (same as the Build tab); the grid closes back to the search. */
-function GuideSearch({ hint }: { hint?: string }) {
-  const champions = useApp((s) => s.data?.champions ?? []);
-  const base = useDerived().baseChampion;
-  const [picking, setPicking] = useState(false);
-  return (
-    <div className="explore explore-v2 gd-search">
-      <div className="explore-pick">
-        <ChampionSearch champions={champions} current={base} onPick={(c) => actions.setExploreChampion(c.id)} label={tx("Search champions for a guide")} slashFocus />
-        <button type="button" className="btn explore-all" onClick={() => setPicking(true)} title={tx("Browse every champion")}>
-          <Icon name="grid" size={15} />
-          {tx("All champions")}
-        </button>
-        {base && <FavStar id={base.id} name={base.name} size={18} className="explore-fav" />}
-      </div>
-      {hint && <p className="gd-search-hint dim">{hint}</p>}
-      <GuidePicker open={picking} onClose={() => setPicking(false)} />
-    </div>
-  );
-}
-
-/** One labelled row of champion chips; a click opens that champion's guide (same as the search). */
-function StartRow({ title, icon, champs }: { title: string; icon: "history" | "star" | "tiers"; champs: Champion[] }) {
-  if (!champs.length) return null;
-  return (
-    <section className="gd-start-row" aria-label={title}>
-      <h3 className="gd-start-title">
-        <Icon name={icon} size={13} />
-        {title}
-      </h3>
-      <div className="gd-start-chips">
-        {champs.map((c) => (
-          <button key={c.id} type="button" className="gd-start-chip" onClick={() => actions.setExploreChampion(c.id)} title={tf("{name} guide", { name: c.name })}>
-            <GameIcon src={c.icon} name={c.name} size={28} />
-            <span>{c.name}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/** Empty state under the search: recently played, favorites and this patch's top picks. */
-function GuideStart({ d }: { d: Derived }) {
-  const data = useApp((s) => s.data);
-  const history = useApp((s) => s.history);
-  const picks = useApp((s) => s.recentPicks);
-  const favorites = useApp((s) => s.settings.favorites);
+export default function Guide() {
+  const d = useDerived();
+  const base = d.baseChampion;
+  const spells = useChampionSpells(base?.id);
+  const detail = useChampionDetail(base?.id);
   const mode = d.gameMode;
-  const rows = useApp((s) => s.tierLists[mode]?.rows);
   useEffect(() => {
     void actions.loadTierList(mode);
   }, [mode]);
-  const { recent, favs, top } = useMemo(() => {
-    if (!data) return { recent: [], favs: [], top: [] };
-    const pick = (ids: string[]) => ids.map((id) => findChampion(data, id)).filter((c): c is Champion => !!c);
-    const recent = pick(recentChampions(history, picks, { limit: 8, known: (id) => !!findChampion(data, id) }).map((r) => r.id));
-    const seen = new Set(recent.map((c) => c.id));
-    const favs = pick(favorites ?? []).filter((c) => !seen.has(c.id)).slice(0, 8);
-    for (const c of favs) seen.add(c.id);
-    const top = pick(topPicks(rows, 16, mode === "sr" ? "mid" : undefined).map((r) => r.championKey))
-      .filter((c) => !seen.has(c.id))
-      .slice(0, 8);
-    return { recent, favs, top };
-  }, [data, history, picks, favorites, rows, mode]);
-  return (
-    <div className="gd-start">
-      <StartRow title={tx("Recently played")} icon="history" champs={recent} />
-      <StartRow title={tx("Favorites")} icon="star" champs={favs} />
-      <StartRow title={tx("Strong this patch")} icon="tiers" champs={top} />
-      {!recent.length && !favs.length && !top.length && <p className="gd-start-empty dim">{tx("Pick a champion above to see its guide.")}</p>}
-    </div>
-  );
-}
+  const row = useGuideTierRow(d);
+  const champ = d.champion ?? base;
+  const profile = useMemo(() => (champ ? championProfile(champ) : undefined), [champ]);
 
-function Hero({ d }: { d: Derived }) {
-  const base = d.baseChampion!;
-  const v = d.variant;
-  return (
-    <div className="gd-hero">
-      <GameIcon src={base.icon} name={base.name} size={48} className="gd-hero-icon" />
-      <div className="gd-hero-text">
-        <span className="eyebrow">{tx("Champion guide")}</span>
-        <div className="gd-hero-name">
-          {base.name}
-          <span className="gd-hero-arch">{tx(ARCHETYPE_LABEL[(d.champion ?? base).archetype])}</span>
-        </div>
-        {d.gameMode === "arena" && <ArenaPlacement stats={d.championStats} className="gd-hero-arena small" />}
-      </div>
-      {v && d.variants.length > 1 && (
-        <div className="gd-hero-style">
-          <span className="eyebrow">{tx("Build style")}</span>
-          <Segmented<string>
-            size="sm"
-            label={tx("Build style")}
-            value={v.id}
-            onChange={(id) => void actions.setBuildStyle(base.id, id)}
-            options={d.variants.map((x) => ({ value: x.id, label: x.label, hint: x.blurb ?? ARCHETYPE_LABEL[x.archetype] }))}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function Guide() {
-  const d = useDerived();
-  const spells = useChampionSpells(d.baseChampion?.id);
-  const base = d.baseChampion;
-
-  if (!base) {
+  if (!base || !champ || !profile) {
     return (
       <div className="view view-guide">
-        <GuideSearch hint={tx("Skill order, combos and matchup tips for the champion you play.")} />
         <GuideStart d={d} />
       </div>
     );
@@ -816,33 +702,42 @@ export default function Guide() {
 
   const g = d.guide;
   const weapons = base.id === "Aphelios";
-  const archetype = (d.champion ?? base).archetype;
+  const archetype = champ.archetype;
   const showCoach = d.advice.length > 0 || (d.game?.enemies.length ?? 0) > 0;
   return (
     <div className="view view-guide">
-      {d.mode === "explore" && <GuideSearch />}
-      <Hero d={d} />
-      <SkillOrder d={d} spells={spells} />
-      {showCoach && <Coach d={d} />}
-      <StackGoals champ={base.id} mode={d.gameMode} />
-      {base.id === "Aphelios" && <ApheliosBurnOrder />}
-      {g ? (
-        <>
-          <Mechanics g={g} champ={base.id} />
-          <div className="gd-cols">
-            <HowToPlay g={g} archetype={archetype} weapons={weapons} />
-            <Combos g={g} spells={spells} champ={base.id} />
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="gd-nodata">
-            <Icon name="info" size={14} />
-            {tf("No detailed guide for {name} yet — showing {style} fundamentals.", { name: base.name, style: tx(ARCHETYPE_LABEL[archetype]).toLowerCase() })}
-          </div>
-          <HowToPlay archetype={archetype} weapons={false} />
-        </>
+      {d.mode === "explore" && (
+        <div className="gd-search">
+          <GuideSearchBox current={base} />
+          <FavStar id={base.id} name={base.name} size={18} className="explore-fav" />
+        </div>
       )}
+      <GuideHero d={d} detail={detail} row={row} />
+      {showCoach && <Coach d={d} />}
+      <div className="gd-layout">
+        <div className="gd-main">
+          <Abilities spells={spells} />
+          <SkillOrder d={d} spells={spells} />
+          <StackGoals champ={base.id} mode={d.gameMode} />
+          {base.id === "Aphelios" && <ApheliosBurnOrder />}
+          {g && <Mechanics g={g} champ={base.id} />}
+          {!g && (
+            <div className="gd-nodata">
+              <Icon name="info" size={14} />
+              {tf("No detailed guide for {name} yet — showing {style} fundamentals.", { name: base.name, style: tx(ARCHETYPE_LABEL[archetype]).toLowerCase() })}
+            </div>
+          )}
+          <HowToPlay g={g} archetype={archetype} weapons={weapons} d={d} profile={profile} />
+          {g && <Combos g={g} spells={spells} champ={base.id} />}
+        </div>
+        <aside className="gd-side" aria-label={tx("Champion overview")}>
+          <AtAGlance d={d} detail={detail} profile={profile} />
+          <BuildPreview d={d} />
+          <BestAugments d={d} />
+          <YourRecord d={d} />
+          <RiotTips name={base.name} detail={detail} />
+        </aside>
+      </div>
       <p className="gd-foot">
         <Icon name="shield" size={12} />
         {tx("Reference guide — Nexis never gives real-time in-fight prompts (Riot third-party policy).")}

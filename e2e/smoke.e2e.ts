@@ -879,6 +879,57 @@ test("Guide: champion search and All champions", async ({ start }) => {
   await expect(page.locator(".gd-hero-name")).toContainText("Ahri");
 });
 
+test("Guide start page: full champion grid with class filter, typed filter and tiers", async ({ start }) => {
+  const page = await start();
+  await act(page, "setTab", "guide");
+  const grid = page.getByRole("list", { name: "Champions" });
+  const tiles = grid.getByRole("listitem");
+  const total = await storeValue<number>(page, "(s) => s.data.champions.length");
+  await expect(tiles).toHaveCount(total);
+  // The mode's tier list puts tier badges on the tiles (HexMayhem fixture for ARAM: Mayhem).
+  await expect(grid.locator(".tl-badge").first()).toBeVisible();
+  // Class chips narrow the grid to Riot's class tag.
+  await page.getByRole("group", { name: "Class" }).getByRole("button", { name: "Marksman" }).click();
+  const marksmen = await storeValue<number>(page, "(s) => s.data.champions.filter((c) => c.tags.includes('Marksman')).length");
+  await expect(tiles).toHaveCount(marksmen);
+  await expect(grid.getByRole("listitem", { name: "Jinx guide" })).toBeVisible();
+  await expect(grid.getByRole("listitem", { name: "Malphite guide" })).toHaveCount(0);
+  // Typing in the search filters the grid too.
+  await page.getByRole("group", { name: "Class" }).getByRole("button", { name: "All classes" }).click();
+  await page.getByRole("combobox", { name: "Search champions for a guide" }).fill("jinx");
+  await expect(tiles.first()).toHaveAccessibleName("Jinx guide");
+  await expect.poll(() => tiles.count()).toBeLessThan(total);
+  // Sorting by name puts the grid in alphabetical order.
+  await page.getByRole("combobox", { name: "Search champions for a guide" }).fill("");
+  await page.getByRole("radiogroup", { name: "Sort champions" }).getByRole("radio", { name: "Name" }).click();
+  const names = await grid.locator(".gd-tile-name").allInnerTexts();
+  expect(names.slice(0, 5)).toEqual([...names].sort((a, b) => a.localeCompare(b)).slice(0, 5));
+  // A tile opens that champion's guide.
+  await grid.getByRole("listitem", { name: "Ahri guide" }).click();
+  await expect(page.locator(".gd-hero-name")).toContainText("Ahri");
+});
+
+test("Guide champion page: hero, abilities with Data Dragon text, Riot tips and side panels", async ({ start }) => {
+  const page = await start();
+  await act(page, "setExploreChampion", "Ahri");
+  await act(page, "setTab", "guide");
+  const hero = page.locator(".gd-hero");
+  await expect(hero.locator(".gd-hero-name")).toContainText("the Nine-Tailed Fox");
+  await expect(hero.locator(".tl-badge")).toBeVisible();
+  const abilities = page.locator(".gd-abils-card");
+  await expect(abilities.locator(".gd-abil")).toHaveCount(5);
+  await expect(abilities).toContainText("Orb of Deception");
+  await expect(abilities).toContainText("Cooldown");
+  await expect(abilities.locator(".gd-abil-desc").first()).not.toBeEmpty();
+  await expect(page.locator(".gd-rtips")).toContainText("Playing against Ahri");
+  await expect(page.locator(".gd-glance")).toContainText("Magic damage");
+  await expect(page.locator(".gd-profile")).toContainText("Strengths");
+  // ARAM: Mayhem has augments: the best ones for the champion are listed with a grade.
+  await expect(page.locator(".gd-augs .gd-aug").first()).toBeVisible();
+  await page.locator(".gd-buildprev").getByRole("button", { name: "Full build" }).click();
+  await expect(page.locator('[data-tab="build"]')).toHaveAttribute("aria-current", "page");
+});
+
 test("Augments: Look for next lists the best picks left per rarity", async ({ start }) => {
   const page = await start();
   await act(page, "setExploreChampion", "Ahri");
