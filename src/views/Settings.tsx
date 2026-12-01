@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { t as tx } from "../i18n";
 import { LANGUAGES, tf, t as tr, type Lang } from "../i18n";
 import {
@@ -28,7 +28,22 @@ import { PLAYSTYLES, displayPatch, gold } from "../ui/format";
 import { Icon, type IconName } from "../ui/icons";
 import { HudCard, hudHasContent, sampleHudModel, useHudModel } from "./MiniHud";
 import { useLeagueClientConnected } from "../ui/ImportToLeague";
-import { DiagnosticsSection } from "./Diagnostics";
+import { DetectionTest, DiagnosticsSection, GamePreviewToggle } from "./Diagnostics";
+import {
+  Advanced,
+  Block,
+  GoToSectionCtx,
+  Group,
+  RangeRow,
+  ResetZone,
+  Row,
+  SearchingCtx,
+  SectionHead,
+  ToggleRow,
+  onSettingsSection,
+  takePendingSection,
+  type SettingsSection,
+} from "./settingsUi";
 import { KofiMark } from "../ui/KofiMark";
 import { BAR, HUD_DEFAULTS, HUD_HOVER_OPACITY, HUD_IDLE_OPACITY, HUD_OPACITY, HUD_POSITIONS, HUD_SCALE, WIDGET_FLAG, activeHudPreset, hudFrac, hudOf, hudPreset, moveWidget, presetFrac, type HudPosition, type HudPreset, type HudSettings, type HudWidget } from "./hudSettings";
 
@@ -160,14 +175,20 @@ function KeybindRow({ field, label, hint, value, others }: { field: HotkeyField;
   const dup = value && others.includes(value);
 
   return (
-    <div className="kb-row">
-      <div className="field-text">
-        <span className="field-label">{tr(label)}</span>
-        <span className="field-hint">{tr(hint)}</span>
-        {recording && error && <span className="field-hint warn-text">{error}</span>}
-        {!recording && dup && <span className="field-hint err">{tx("Same shortcut as another action")}</span>}
-        {!recording && conflict && <span className="field-hint warn-text">{tf("May clash with {what}", { what: conflict })}</span>}
-      </div>
+    <Row
+      title={label}
+      hint={
+        recording && error ? (
+          <span className="warn-text">{error}</span>
+        ) : !recording && dup ? (
+          <span className="err">{tx("Same shortcut as another action")}</span>
+        ) : !recording && conflict ? (
+          <span className="warn-text">{tf("May clash with {what}", { what: conflict })}</span>
+        ) : (
+          hint
+        )
+      }
+    >
       <button
         ref={btn}
         type="button"
@@ -179,7 +200,7 @@ function KeybindRow({ field, label, hint, value, others }: { field: HotkeyField;
       >
         {recording ? <span className="kb-rec">{preview || tr("Press keys…")}</span> : <Kbd>{value}</Kbd>}
       </button>
-    </div>
+    </Row>
   );
 }
 
@@ -196,88 +217,86 @@ function announceHotkey(label: string, combo: string, others: string[]) {
   toast(`${tr(label)}: ${combo}`, "good", { id, detail: tr("Shortcut saved") });
 }
 
-function ConflictsCard() {
-  const s = useApp((st) => st.settings);
-  const mine = new Set([s.hotkeyToggle, s.hotkeyScan, s.hotkeyHud, s.hotkeyHudEdit]);
-  return (
-    <Card title="Shortcuts to avoid" icon="warning">
-      <ul className="ref conflicts">
-        {Object.entries(KNOWN_HOTKEY_CONFLICTS).map(([combo, what]) => (
-          <li key={combo} className={mine.has(combo) ? "is-hit" : ""}>
-            <Kbd>{combo}</Kbd>
-            <span className="dim small">{what}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
 function HotkeysSection() {
   const s = useApp((st) => st.settings);
   const errors = useApp((st) => st.hotkeyErrors);
   const all: Record<HotkeyField, string> = { hotkeyToggle: s.hotkeyToggle, hotkeyScan: s.hotkeyScan, hotkeyHud: s.hotkeyHud, hotkeyHudEdit: s.hotkeyHudEdit };
   const others = (f: HotkeyField) => (Object.keys(all) as HotkeyField[]).filter((k) => k !== f).map((k) => all[k]);
   const isDefault = (Object.keys(all) as HotkeyField[]).every((k) => all[k] === DEFAULT_SETTINGS[k]);
+  const mine = new Set(Object.values(all));
   return (
-    <Card
-      title="Keybinds"
-      icon="settings"
-      extra={
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={isDefault}
-          onClick={() =>
-            void actions
-              .updateSettings({
-                hotkeyToggle: DEFAULT_SETTINGS.hotkeyToggle,
-                hotkeyScan: DEFAULT_SETTINGS.hotkeyScan,
-                hotkeyHud: DEFAULT_SETTINGS.hotkeyHud,
-                hotkeyHudEdit: DEFAULT_SETTINGS.hotkeyHudEdit,
-              })
-              .then(() => {
-                const errors = getState().hotkeyErrors;
-                if (errors.length) toast(tr("Couldn't register the default shortcuts"), "bad", { id: "hotkey", detail: errors[0] });
-                else toast(tr("Shortcuts reset to defaults"), "good", { id: "hotkey" });
-              })
-          }
-        >
-          {tr("Reset to defaults")}
-        </button>
-      }
-    >
-      <KeybindRow field="hotkeyToggle" label="Show / hide overlay" hint="Opens this window over the game" value={s.hotkeyToggle} others={others("hotkeyToggle")} />
-      <KeybindRow field="hotkeyScan" label="Scan augments" hint="Reads the augment cards on screen" value={s.hotkeyScan} others={others("hotkeyScan")} />
-      <KeybindRow field="hotkeyHud" label="Toggle in-game HUD" hint="Shows / hides the passive layer" value={s.hotkeyHud} others={others("hotkeyHud")} />
-      <KeybindRow
-        field="hotkeyHudEdit"
-        label="Edit HUD layout"
-        hint="Drag / resize the mini HUD in game · Esc finishes"
-        value={s.hotkeyHudEdit}
-        others={others("hotkeyHudEdit")}
-      />
-      {errors.length > 0 && (
-        <div className="warn">
-          <Icon name="warning" size={16} />
-          <div>
-            {errors.map((e, i) => (
-              <div key={i}>{e}</div>
+    <>
+      <SectionHead title="Hotkeys" sub="Global shortcuts that also work in game." />
+      <Group
+        title="Shortcuts"
+        note={
+          <>
+            {tr("Click a shortcut and press the new combination.")} <Kbd>Esc</Kbd> {tr("cancels,")} <Kbd>Backspace</Kbd> {tr("disables it.")}
+          </>
+        }
+      >
+        <KeybindRow field="hotkeyToggle" label="Show / hide overlay" hint="Opens this window over the game" value={s.hotkeyToggle} others={others("hotkeyToggle")} />
+        <KeybindRow field="hotkeyScan" label="Scan augments" hint="Reads the augment cards on screen" value={s.hotkeyScan} others={others("hotkeyScan")} />
+        <KeybindRow field="hotkeyHud" label="Toggle in-game HUD" hint="Shows / hides the passive layer" value={s.hotkeyHud} others={others("hotkeyHud")} />
+        <KeybindRow field="hotkeyHudEdit" label="Edit HUD layout" hint="Drag / resize the mini HUD in game · Esc finishes" value={s.hotkeyHudEdit} others={others("hotkeyHudEdit")} />
+        {errors.length > 0 && (
+          <Block>
+            <div className="warn">
+              <Icon name="warning" size={16} />
+              <div>
+                {errors.map((e, i) => (
+                  <div key={i}>{e}</div>
+                ))}
+              </div>
+            </div>
+          </Block>
+        )}
+      </Group>
+      <Advanced label="Shortcuts to avoid">
+        <Block search="Shortcuts to avoid">
+          <p className="sg-hint no-margin">{tr("Shortcuts are global, so avoid League binds (Alt+Q/W/E, Ctrl+Q/W/E/R) and other overlays.")}</p>
+          <ul className="ref conflicts">
+            {Object.entries(KNOWN_HOTKEY_CONFLICTS).map(([combo, what]) => (
+              <li key={combo} className={mine.has(combo) ? "is-hit" : ""}>
+                <Kbd>{combo}</Kbd>
+                <span className="dim small">{what}</span>
+              </li>
             ))}
-          </div>
-        </div>
-      )}
-      <p className="dim small no-margin kb-help">
-        {tr("Click a shortcut and press the new combination.")} <Kbd>Esc</Kbd> {tr("cancels,")} <Kbd>Backspace</Kbd> {tr("disables it.")}{" "}
-        {tr("Shortcuts are global, so avoid League binds (Alt+Q/W/E, Ctrl+Q/W/E/R) and other overlays.")}
-      </p>
-    </Card>
+          </ul>
+        </Block>
+      </Advanced>
+      <ResetZone>
+        <Row title="Reset shortcuts" hint="Puts all four shortcuts back to their defaults">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={isDefault}
+            onClick={() =>
+              void actions
+                .updateSettings({
+                  hotkeyToggle: DEFAULT_SETTINGS.hotkeyToggle,
+                  hotkeyScan: DEFAULT_SETTINGS.hotkeyScan,
+                  hotkeyHud: DEFAULT_SETTINGS.hotkeyHud,
+                  hotkeyHudEdit: DEFAULT_SETTINGS.hotkeyHudEdit,
+                })
+                .then(() => {
+                  const errors = getState().hotkeyErrors;
+                  if (errors.length) toast(tr("Couldn't register the default shortcuts"), "bad", { id: "hotkey", detail: errors[0] });
+                  else toast(tr("Shortcuts reset to defaults"), "good", { id: "hotkey" });
+                })
+            }
+          >
+            {tr("Reset to defaults")}
+          </button>
+        </Row>
+      </ResetZone>
+    </>
   );
 }
 
 // ------------------------------------------------------------------ inputs
 
-function TextSetting({ value, placeholder, onCommit, mono }: { value: string; placeholder: string; onCommit: (v: string) => void; mono?: boolean }) {
+function TextSetting({ value, placeholder, onCommit, mono, label }: { value: string; placeholder: string; onCommit: (v: string) => void; mono?: boolean; label: string }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   const commit = () => draft.trim() !== value && onCommit(draft.trim());
@@ -287,6 +306,7 @@ function TextSetting({ value, placeholder, onCommit, mono }: { value: string; pl
       value={draft}
       placeholder={placeholder}
       spellCheck={false}
+      aria-label={tr(label)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && commit()}
@@ -294,46 +314,9 @@ function TextSetting({ value, placeholder, onCommit, mono }: { value: string; pl
   );
 }
 
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  format,
-  onChange,
-  hint,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  format: (v: number) => string;
-  onChange: (v: number) => void;
-  hint?: string;
-}) {
-  return (
-    <label className="slider">
-      <span className="slider-top">
-        <span className="field-label">{tr(label)}</span>
-        <span className="slider-val tnum">{format(value)}</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ "--fill": `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
-      />
-      {hint && <span className="field-hint">{tr(hint)}</span>}
-    </label>
-  );
-}
-
 const pct0 = (v: number) => `${Math.round(v * 100)}%`;
+const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`;
+const signedPct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 
 // ------------------------------------------------------------------ appearance
 
@@ -392,18 +375,17 @@ function AppearanceSection() {
 
   return (
     <>
-      <Card title="Theme" icon="spark">
-        <div className="swatches">
-          {(Object.keys(THEME_PRESETS) as ThemePreset[]).map((id) => (
-            <ThemeSwatch key={id} id={id} active={t.preset === id} onPick={() => updateTheme({ preset: id })} />
-          ))}
-        </div>
-        <div className="accent-row">
-          <div className="field-text">
-            <span className="field-label">{tr("Accent color")}</span>
-            <span className="field-hint">{t.accent ? tr("Custom accent") : tf("{theme} default", { theme: preset.label })}</span>
+      <SectionHead title="Appearance" sub="Theme, size and the Nexis window." />
+      <Group title="Theme">
+        <Block search="Theme colors">
+          <div className="swatches">
+            {(Object.keys(THEME_PRESETS) as ThemePreset[]).map((id) => (
+              <ThemeSwatch key={id} id={id} active={t.preset === id} onPick={() => updateTheme({ preset: id })} />
+            ))}
           </div>
-          <div className="accent-controls">
+        </Block>
+        <Row title="Accent color" hint={t.accent ? tr("Custom accent") : tf("{theme} default", { theme: preset.label })}>
+          <span className="accent-controls">
             <label className="color-pick" style={{ background: accent }}>
               <input
                 type="color"
@@ -419,12 +401,13 @@ function AppearanceSection() {
             <button type="button" className="btn btn-ghost btn-sm" disabled={!t.accent} onClick={() => updateTheme({ accent: "" })}>
               {tr("Reset to preset")}
             </button>
-          </div>
-        </div>
-      </Card>
-      <Card title="Layout" icon="build">
-        <Slider
-          label="UI scale"
+          </span>
+        </Row>
+      </Group>
+      <Group title="Size">
+        <RangeRow
+          title="UI scale"
+          hint="Makes everything in Nexis bigger or smaller"
           value={scale}
           min={0.85}
           max={1.25}
@@ -435,11 +418,7 @@ function AppearanceSection() {
             setScale(v);
           }}
         />
-        <div className="field-row">
-          <div className="field-text">
-            <span className="field-label">{tr("Density")}</span>
-            <span className="field-hint">{tr("Compact fits more on screen")}</span>
-          </div>
+        <Row title="Density" hint="Compact fits more on screen">
           <Segmented<ThemeSettings["density"]>
             size="sm"
             label="Density"
@@ -450,9 +429,15 @@ function AppearanceSection() {
               { value: "compact", label: "Compact" },
             ]}
           />
-        </div>
-        <Slider
-          label="Corner radius"
+        </Row>
+      </Group>
+      <Group title="Window" className="sg-window">
+        <WindowSettings />
+      </Group>
+      <Advanced>
+        <RangeRow
+          title="Corner radius"
+          hint="Roundness of cards and buttons"
           value={radius}
           min={6}
           max={20}
@@ -463,7 +448,7 @@ function AppearanceSection() {
             setRadius(v);
           }}
         />
-        <Toggle
+        <ToggleRow
           checked={s.seeThroughWindow}
           onChange={(v) => {
             void update({ seeThroughWindow: v });
@@ -471,278 +456,95 @@ function AppearanceSection() {
               detail: tr(v ? "The window will be see-through (uses more GPU; the mouse can feel less smooth over it)." : "The window will be solid (smoothest)."),
             });
           }}
-          label="See-through window"
-          sub="Lets the game show through the overlay. Uses more GPU, and on some PCs the mouse feels less smooth over it. Applies after a restart."
+          title="See-through window"
+          hint="Lets the game show through. Applies after a restart"
+          tip="Lets the game show through the overlay. Uses more GPU, and on some PCs the mouse feels less smooth over it. Applies after a restart."
         />
         {s.seeThroughWindow && (
-        <Slider
-          label="Background opacity"
-          value={opacity}
-          min={0.6}
-          max={1}
-          step={0.01}
-          format={pct0}
-          hint="Lower values let the game show through the glass."
-          onChange={(v) => {
-            setVar("--opacity", String(v));
-            setOpacity(v);
-          }}
-        />
+          <RangeRow
+            sub
+            title="Background opacity"
+            hint="Lower values let the game show through the glass."
+            value={opacity}
+            min={0.6}
+            max={1}
+            step={0.01}
+            format={pct0}
+            onChange={(v) => {
+              setVar("--opacity", String(v));
+              setOpacity(v);
+            }}
+          />
         )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm reset-look"
-          onClick={() => {
-            void actions.updateSettings({ theme: { ...DEFAULT_THEME, badgeScale: t.badgeScale }, opacity: DEFAULT_SETTINGS.opacity });
-            toast(tr("Appearance reset to defaults"), "good", { id: "appearance", detail: tf("{theme} theme, 100% scale", { theme: THEME_PRESETS[DEFAULT_THEME.preset].label }) });
-          }}
-        >
-          {tr("Reset appearance")}
-        </button>
-      </Card>
-      <Card title="Window" icon="window">
-        <WindowSettings />
-      </Card>
+      </Advanced>
+      <ResetZone>
+        <Row title="Reset appearance" hint="Theme, accent, scale, density and corners back to defaults">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              void actions.updateSettings({ theme: { ...DEFAULT_THEME, badgeScale: t.badgeScale }, opacity: DEFAULT_SETTINGS.opacity });
+              toast(tr("Appearance reset to defaults"), "good", { id: "appearance", detail: tf("{theme} theme, 100% scale", { theme: THEME_PRESETS[DEFAULT_THEME.preset].label }) });
+            }}
+          >
+            {tr("Reset appearance")}
+          </button>
+        </Row>
+      </ResetZone>
     </>
   );
 }
 
-// ------------------------------------------------------------------ in-game overlay
-
-function ScanRegion({ region }: { region: Settings["scanRegion"] }) {
-  const [r, setR] = useDebounced(region, (scanRegion) => update({ scanRegion }));
-  const set = (k: keyof Settings["scanRegion"], v: number) => {
-    const next = { ...r, [k]: v };
-    next.w = Math.min(next.w, 1 - next.x);
-    next.h = Math.min(next.h, 1 - next.y);
-    setR(next);
-  };
-  return (
-    <Card title="Augment scan region" icon="scan" className="span-2">
-      <div className="region">
-        <div className="region-sliders">
-          <Slider label="Region left" value={r.x} min={0} max={0.9} step={0.01} format={pct0} onChange={(v) => set("x", v)} />
-          <Slider label="Region top" value={r.y} min={0} max={0.9} step={0.01} format={pct0} onChange={(v) => set("y", v)} />
-          <Slider label="Region width" value={r.w} min={0.1} max={1} step={0.01} format={pct0} onChange={(v) => set("w", v)} />
-          <Slider label="Region height" value={r.h} min={0.1} max={1} step={0.01} format={pct0} onChange={(v) => set("h", v)} />
-        </div>
-        <div className="region-preview" aria-label={tr("Scan region preview")}>
-          <div className="screen">
-            <div className="screen-cards">
-              <span />
-              <span />
-              <span />
-            </div>
-            <div className="screen-rect" style={{ left: pct0(r.x), top: pct0(r.y), width: pct0(r.w), height: pct0(r.h) }} />
-          </div>
-          <span className="dim small">{tx("Part of your screen captured when scanning. The three cards mark where augments appear.")}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => update({ scanRegion: DEFAULT_SETTINGS.scanRegion })}>
-            {tr("Reset region")}
-          </button>
-        </div>
-      </div>
-    </Card>
-  );
-}
+// ------------------------------------------------------------------ in-game HUD
 
 /** Saves `settings.hud` (merged onto the latest stored value). */
 const updateHud = (patch: Partial<HudSettings>) => void actions.updateSettings({ hud: { ...hudOf(getState().settings), ...patch } });
 
-const HUD_WIDGET_INFO: Record<HudWidget, { label: string; sub: string }> = {
-  shop: { label: "Shop", sub: "What to buy on your next back and what you're saving for (falls back to the next build item)" },
-  path: { label: "Core build", sub: "Your six core items, owned ones checked off, the next one highlighted" },
-  skill: { label: "Skill order", sub: "Max order — and the next ability to level when a skill point is free" },
-  threats: { label: "Enemy damage & threats", sub: "AD / AP / true damage split, plus flags like healing, tanks or heavy CC" },
-  augments: { label: "Augments", sub: "The augments you've taken this game (ARAM: Mayhem / Arena)" },
-  stats: { label: "Stats (you vs average)", sub: "A small table: CS/min, gold/min, kill participation, KDA and level against the game average, plus next buy and skill to level" },
-  farm: { label: "Farming (CS/min)", sub: "Your CS per minute — green at 7+ for lanes, 6+ for jungle on Summoner's Rift" },
-  power: { label: "Team power", sub: "Team item-gold difference and your lane's (Summoner's Rift), from the scoreboard" },
+const HUD_WIDGET_INFO: Record<HudWidget, { label: string; hint: string; tip: string }> = {
+  shop: { label: "Shop", hint: "Your next buy and what you're saving for", tip: "What to buy on your next back and what you're saving for (falls back to the next build item)" },
+  path: { label: "Core build", hint: "Your six core items, the next one highlighted", tip: "Your six core items, owned ones checked off, the next one highlighted" },
+  skill: { label: "Skill order", hint: "Max order and the next ability to level", tip: "Max order — and the next ability to level when a skill point is free" },
+  threats: { label: "Enemy damage & threats", hint: "AD / AP split and flags like healing or tanks", tip: "AD / AP / true damage split, plus flags like healing, tanks or heavy CC" },
+  augments: { label: "Augments", hint: "The augments you've taken this game", tip: "The augments you've taken this game (ARAM: Mayhem / Arena)" },
+  stats: { label: "Stats (you vs average)", hint: "CS, gold, kill share and KDA vs the game", tip: "A small table: CS/min, gold/min, kill participation, KDA and level against the game average, plus next buy and skill to level" },
+  farm: { label: "Farming (CS/min)", hint: "Your CS per minute, green when on pace", tip: "Your CS per minute — green at 7+ for lanes, 6+ for jungle on Summoner's Rift" },
+  power: { label: "Team power", hint: "Team and lane item-gold difference", tip: "Team item-gold difference and your lane's (Summoner's Rift), from the scoreboard" },
 };
 
 /** Approximate on-screen width of the HUD (% of a 16:9 screen) for the position sketch. */
 const hudWidthPct = (h: HudSettings) => (h.collapsed ? 5.5 : h.compact ? 9.5 : 14) * h.scale;
 
-function HudLayoutCard() {
+function HudSection() {
   const s = useApp((st) => st.settings);
   const data = useApp((st) => st.data);
+  const go = useContext(GoToSectionCtx);
   const hud = hudOf(s);
   const live = useHudModel();
   const [scale, setScale] = useDebounced(hud.scale, (v) => updateHud({ scale: v }), 150);
   const [opacity, setOpacity] = useDebounced(hud.opacity, (v) => updateHud({ opacity: v }), 150);
   const [hoverOpacity, setHoverOpacity] = useDebounced(hud.hoverOpacity, (v) => updateHud({ hoverOpacity: v }), 150);
   const [idleOpacity, setIdleOpacity] = useDebounced(hud.idleOpacity, (v) => updateHud({ idleOpacity: v }), 150);
-  const [barX, setBarX] = useDebounced(hud.barX, (v) => updateHud({ barX: v }), 120);
-  const [barY, setBarY] = useDebounced(hud.barY, (v) => updateHud({ barY: v }), 120);
-  const [barGap, setBarGap] = useDebounced(hud.barGap, (v) => updateHud({ barGap: v }), 120);
   const view: HudSettings = { ...hud, scale, opacity };
   const usingLive = hudHasContent({ ...hud, collapsed: false }, live) && (live.path.length > 0 || !!live.next || !!live.shop);
   const model = usingLive ? live : sampleHudModel(data);
   const anyWidget = hud.order.some((w) => hud[WIDGET_FLAG[w]]);
-  const frac = hudFrac(hud);
-  const custom = hud.x !== null;
-  const pick = (position: HudPosition) => updateHud({ position, x: null, y: null });
-  const edit = () => {
-    void setHudEdit(true, true);
-    if (!isTauri) toast(tr("Layout editing runs in the desktop app"), "info", { detail: tr("Open the HUD view (?view=hud) to try it in a browser.") });
-  };
 
   return (
-    <Card title="Mini HUD" icon="build" className="span-2">
-      <div className={`hudset ${s.hudEnabled ? "" : "is-off"}`}>
-        <div className="hudset-col">
-          <div className="hudset-screen" aria-label={tr("HUD position on screen")}>
-            <span className="hudset-game g-score" />
-            <span className="hudset-game g-chat" />
-            <span className="hudset-game g-bar" />
-            <span className="hudset-game g-map" />
-            {HUD_POSITIONS.map((p) => {
-              const f = presetFrac(p.value);
-              const here = Math.abs(f.x - frac.x) < 0.02 && Math.abs(f.y - frac.y) < 0.02;
-              if (here) return null;
-              return (
-                <button
-                  key={p.value}
-                  type="button"
-                  aria-label={`${tr("Move the HUD")}: ${tr(p.label)}`}
-                  title={tr(p.label)}
-                  className="hudset-spot hudset-preset"
-                  style={{ "--fx": String(f.x), "--fy": String(f.y), width: `${hudWidthPct(view)}%` } as CSSProperties}
-                  onClick={() => pick(p.value)}
-                >
-                  <span>{tr(p.label)}</span>
-                </button>
-              );
-            })}
-            <span
-              className={`hudset-spot active ${hud.collapsed ? "is-pill" : ""}`}
-              style={{ "--fx": String(frac.x), "--fy": String(frac.y), width: `${hudWidthPct(view)}%`, "--hud-a": String(opacity) } as CSSProperties}
-              title={tr((custom ? "Your custom position" : HUD_POSITIONS.find((p) => p.value === hud.position)?.label) ?? "")}
-            >
-              <span className="hudset-skel">
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-            </span>
-          </div>
-          <div className="hudset-edit">
-            <button type="button" className="btn btn-primary btn-sm" onClick={edit}>
-              <Icon name="spark" size={14} />
-              {tr("Edit layout in game")}
-            </button>
-            <span className="dim small">
-              {tr("Or press")} <Kbd>{s.hotkeyHudEdit || "—"}</Kbd> {tr("in game: drag the HUD anywhere, resize it from the corner,")} <Kbd>Esc</Kbd> {tr("when done.")}
-            </span>
-          </div>
-          <div className="field-row">
-            <div className="field-text">
-              <span className="field-label">{tr("Look")}</span>
-              <span className="field-hint">{tr("Minimal (default): a tiny stats table (you vs the game average, next buy, skill to level). Standard: a slim panel with your next buy, what you are saving for and the skill to level. Full: every widget, titles and tips.")}</span>
-            </div>
-            <Segmented<HudPreset | "custom">
-              size="sm"
-              label={tr("HUD preset")}
-              value={activeHudPreset(hud) ?? "custom"}
-              onChange={(p) => p !== "custom" && updateHud(hudPreset(p))}
-              options={[
-                { value: "minimal", label: "Minimal" },
-                { value: "standard", label: "Standard" },
-                { value: "full", label: "Full" },
-                ...(activeHudPreset(hud) ? [] : [{ value: "custom" as const, label: "Custom" }]),
-              ]}
-            />
-          </div>
-          <Slider label="HUD size" value={scale} min={HUD_SCALE.min} max={HUD_SCALE.max} step={0.05} format={pct0} onChange={setScale} />
-          <Slider
-            label="Panel opacity"
-            value={opacity}
-            min={HUD_OPACITY.min}
-            max={HUD_OPACITY.max}
-            step={0.01}
-            format={pct0}
-            hint="Only the panel fades — text and icons stay fully readable."
-            onChange={setOpacity}
-          />
-          <div className="field">
-            <span className="field-label">{tr("When your mouse is over it")}</span>
-            <Segmented<HudSettings["hoverMode"]>
-              size="sm"
-              label={tr("When your mouse is over it")}
-              value={hud.hoverMode}
-              onChange={(hoverMode) => updateHud({ hoverMode })}
-              options={[
-                { value: "off", label: "Keep" },
-                { value: "fade", label: "Fade" },
-                { value: "hide", label: "Hide" },
-              ]}
-            />
-            <span className="field-hint">
-              {tr(
-                hud.hoverMode === "off"
-                  ? "The panel stays as it is when you mouse over it."
-                  : hud.hoverMode === "fade"
-                    ? "The panel turns see-through while your mouse is over it, so you can see the game behind it."
-                    : "The panel disappears while your mouse is over it and comes back when you move away.",
-              )}
-            </span>
-          </div>
-          {hud.hoverMode === "fade" && (
-            <Slider
-              label="Opacity on hover"
-              value={hoverOpacity}
-              min={HUD_HOVER_OPACITY.min}
-              max={HUD_HOVER_OPACITY.max}
-              step={0.05}
-              format={pct0}
-              onChange={setHoverOpacity}
-            />
-          )}
-          <Toggle
-            checked={s.hudPerMode}
-            onChange={(v) => void actions.updateSettings({ hudPerMode: v, ...(v ? {} : { hudByMode: {} }) })}
-            label="Separate layout per mode"
-            sub={
-              s.hudPerMode
-                ? tf("Mayhem, ARAM, Arena and Rift each keep their own HUD. You're editing the {mode} layout.", { mode: MODE_LABEL[effectiveMode(getState())] })
-                : "Give Mayhem, ARAM, Arena and Rift their own HUD position and widgets"
-            }
-          />
-          <Toggle
-            checked={hud.idleDim}
-            onChange={(v) => updateHud({ idleDim: v })}
-            label="Fade during play"
-            sub="Mostly see-through while you play; fully visible when you're dead, have gold for your next item, see augments, or in the first 90 s"
-          />
-          {hud.idleDim && <Slider label="Opacity while faded" value={idleOpacity} min={HUD_IDLE_OPACITY.min} max={HUD_IDLE_OPACITY.max} step={0.05} format={pct0} onChange={setIdleOpacity} />}
-          {hud.idleDim && (
-            <Toggle
-              checked={hud.hoverWake}
-              onChange={(v) => updateHud({ hoverWake: v })}
-              label="Show on hover"
-              sub="Pointing at the faded HUD shows it in full. Off: it stays see-through until there's a reason to look"
-            />
-          )}
-          <Toggle
-            checked={hud.levelArrows}
-            onChange={(v) => updateHud({ levelArrows: v })}
-            label="Level-up arrow on League's ability bar"
-            sub="When you have a skill point, a glowing arrow appears over the ability your build levels next, on the game's own bottom bar"
-          />
-          {hud.levelArrows && (
-            <div className="field-stack">
-              <Slider label="Ability bar: left / right" value={barX} min={BAR.x.min} max={BAR.x.max} step={0.001} format={(v) => `${(v * 100).toFixed(1)}%`} onChange={setBarX} />
-              <Slider label="Ability bar: up / down" value={barY} min={BAR.y.min} max={BAR.y.max} step={0.001} format={(v) => `${(v * 100).toFixed(1)}%`} onChange={setBarY} />
-              <Slider label="Ability bar: spacing" value={barGap} min={BAR.gap.min} max={BAR.gap.max} step={0.001} format={(v) => `${(v * 100).toFixed(1)}%`} onChange={setBarGap} hint="Match League's HUD scale (Settings → Interface)." />
-              {isTauri && (
-                <button type="button" className="btn btn-sm" onClick={() => void setHudPreview(true)}>
-                  {tr("Line up on the game screen")}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="hudset-col">
+    <>
+      <SectionHead title="In-game HUD" sub="The small panel Nexis draws over your game." />
+      <Group title="HUD">
+        <ToggleRow
+          checked={s.hudEnabled}
+          onChange={(v) => update({ hudEnabled: v })}
+          title="In-game HUD"
+          hint={
+            <>
+              {tr("Build, shop and skill tips over the game")} · <Kbd>{s.hotkeyHud}</Kbd>
+            </>
+          }
+          tip="Shop advice, core build, skill order and enemy threats, drawn passively over the game"
+        />
+        <Block search="HUD preview" className={s.hudEnabled ? "" : "is-off"}>
           <div className="hudset-stage nl-tokens" aria-label="HUD preview">
             <span className="hudset-stage-tag">{tr(usingLive ? "Preview · your current game" : "Preview · sample build")}</span>
             {anyWidget || hud.collapsed ? (
@@ -751,10 +553,57 @@ function HudLayoutCard() {
               <span className="hudset-empty">{tx("All widgets are off \u2014 turn one on below to show the HUD in game.")}</span>
             )}
           </div>
-          <div className="hudset-mods" role="list" aria-label={tr("HUD widgets (top to bottom)")}>
-            {hud.order.map((w, i) => (
-              <div key={w} className="hudset-mod" role="listitem">
-                <Toggle checked={hud[WIDGET_FLAG[w]]} onChange={(v) => updateHud({ [WIDGET_FLAG[w]]: v })} label={HUD_WIDGET_INFO[w].label} sub={HUD_WIDGET_INFO[w].sub} />
+        </Block>
+        <Row
+          title="Look"
+          hint="How much the HUD shows"
+          tip="Minimal (default): a tiny stats table (you vs the game average, next buy, skill to level). Standard: a slim panel with your next buy, what you are saving for and the skill to level. Full: every widget, titles and tips."
+        >
+          <Segmented<HudPreset | "custom">
+            size="sm"
+            label={tr("HUD preset")}
+            value={activeHudPreset(hud) ?? "custom"}
+            onChange={(p) => p !== "custom" && updateHud(hudPreset(p))}
+            options={[
+              { value: "minimal", label: "Minimal" },
+              { value: "standard", label: "Standard" },
+              { value: "full", label: "Full" },
+              ...(activeHudPreset(hud) ? [] : [{ value: "custom" as const, label: "Custom" }]),
+            ]}
+          />
+        </Row>
+        <RangeRow title="HUD size" value={scale} min={HUD_SCALE.min} max={HUD_SCALE.max} step={0.05} format={pct0} onChange={setScale} />
+        <RangeRow
+          title="Panel opacity"
+          hint="Only the panel fades — text and icons stay fully readable."
+          value={opacity}
+          min={HUD_OPACITY.min}
+          max={HUD_OPACITY.max}
+          step={0.01}
+          format={pct0}
+          onChange={setOpacity}
+        />
+        <Row title="Position" hint="Drag the HUD anywhere in game, or pick a corner">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => go("detection")}>
+            {tr("Detection & layout")}
+            <Icon name="chevron" size={13} />
+          </button>
+        </Row>
+      </Group>
+      <Group title="What it shows" note="Top to bottom; use the arrows to reorder.">
+        <div role="list" aria-label={tr("HUD widgets (top to bottom)")} className="sg-list">
+          {hud.order.map((w, i) => (
+            <div key={w} role="listitem" className="sg-row sg-toggle" data-search={tr(HUD_WIDGET_INFO[w].tip)}>
+              <span className="sg-text">
+                <span className="sg-title">
+                  {tr(HUD_WIDGET_INFO[w].label)}
+                  <span className="sg-tip" title={tr(HUD_WIDGET_INFO[w].tip)} role="img" aria-label={tr(HUD_WIDGET_INFO[w].tip)}>
+                    <Icon name="info" size={12} />
+                  </span>
+                </span>
+                <span className="sg-hint">{tr(HUD_WIDGET_INFO[w].hint)}</span>
+              </span>
+              <span className="sg-control">
                 <span className="hudset-order">
                   <button type="button" className="btn btn-ghost btn-xs" disabled={i === 0} aria-label={tf("Move {name} up", { name: tr(HUD_WIDGET_INFO[w].label) })} onClick={() => updateHud({ order: moveWidget(hud.order, w, -1) })}>
                     ▲
@@ -769,89 +618,224 @@ function HudLayoutCard() {
                     ▼
                   </button>
                 </span>
-              </div>
-            ))}
-          </div>
-          <div className="hudset-extras">
-            <Toggle checked={hud.showTips} onChange={(v) => updateHud({ showTips: v })} label="Show tips" sub="Shop tips, why each item is suggested and the game phase on the HUD" />
-            <Toggle checked={hud.collapsed} onChange={(v) => updateHud({ collapsed: v })} label="Collapse to a pill" sub="Just the next buy (and a skill point reminder) in a tiny pill" />
-            <Toggle checked={hud.compact} onChange={(v) => updateHud({ compact: v })} label="Compact" sub="Icons only — a narrow strip with no labels" />
-            <Toggle
-              checked={hud.deathShop}
-              onChange={(v) => updateHud({ deathShop: v })}
-              label="Shop view while dead"
-              sub="While you're dead the HUD opens up with the shop first (and your respawn time), then goes back to your layout"
-            />
-            <Toggle
-              checked={hud.pickReminder}
-              onChange={(v) => updateHud({ pickReminder: v })}
-              label="Augment pick reminder"
-              sub="When augment cards are detected, a reminder to mark your pick in Nexis shows for ~8 seconds"
-            />
-            <Toggle
-              checked={hud.showHint}
-              onChange={(v) => updateHud({ showHint: v })}
-              label="Full-view hint"
-              sub={
-                <>
-                  {tr("A small")} <Kbd>{s.hotkeyToggle}</Kbd> {tr("reminder at the bottom of the HUD")}
-                </>
-              }
-            />
-          </div>
-          <div className="hudset-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void actions.updateSettings({ hud: { ...HUD_DEFAULTS, order: [...HUD_DEFAULTS.order] } })}>
-              {tr("Reset HUD to defaults")}
-            </button>
-          </div>
+                <Toggle checked={hud[WIDGET_FLAG[w]]} onChange={(v) => updateHud({ [WIDGET_FLAG[w]]: v })} />
+              </span>
+            </div>
+          ))}
         </div>
-      </div>
-    </Card>
-  );
-}
-
-function OverlaySection() {
-  const s = useApp((st) => st.settings);
-  const [offset, setOffset] = useDebounced(s.badgeOffset, (v) => update({ badgeOffset: v }));
-  const [badge, setBadge] = useDebounced(s.theme.badgeScale, (v) => updateTheme({ badgeScale: v }));
-  return (
-    <>
-      <Card title="In-game layer" icon="spark">
-        <Toggle
-          checked={s.hudEnabled}
-          onChange={(v) => update({ hudEnabled: v })}
-          label="In-game HUD"
-          sub={
+      </Group>
+      <Group title="Behavior">
+        <ToggleRow
+          checked={hud.idleDim}
+          onChange={(v) => updateHud({ idleDim: v })}
+          title="Fade during play"
+          hint="See-through while you play, full when it matters"
+          tip="Mostly see-through while you play; fully visible when you're dead, have gold for your next item, see augments, or in the first 90 s"
+        />
+        {hud.idleDim && <RangeRow sub title="Opacity while faded" value={idleOpacity} min={HUD_IDLE_OPACITY.min} max={HUD_IDLE_OPACITY.max} step={0.05} format={pct0} onChange={setIdleOpacity} />}
+        {hud.idleDim && (
+          <ToggleRow
+            sub
+            checked={hud.hoverWake}
+            onChange={(v) => updateHud({ hoverWake: v })}
+            title="Show on hover"
+            hint="Pointing at the faded HUD shows it in full"
+            tip="Pointing at the faded HUD shows it in full. Off: it stays see-through until there's a reason to look"
+          />
+        )}
+        <Row
+          title="When your mouse is over it"
+          hint={
+            hud.hoverMode === "off"
+              ? "The panel stays as it is."
+              : hud.hoverMode === "fade"
+                ? "The panel turns see-through."
+                : "The panel hides until you move away."
+          }
+        >
+          <Segmented<HudSettings["hoverMode"]>
+            size="sm"
+            label={tr("When your mouse is over it")}
+            value={hud.hoverMode}
+            onChange={(hoverMode) => updateHud({ hoverMode })}
+            options={[
+              { value: "off", label: "Keep" },
+              { value: "fade", label: "Fade" },
+              { value: "hide", label: "Hide" },
+            ]}
+          />
+        </Row>
+        {hud.hoverMode === "fade" && (
+          <RangeRow sub title="Opacity on hover" value={hoverOpacity} min={HUD_HOVER_OPACITY.min} max={HUD_HOVER_OPACITY.max} step={0.05} format={pct0} onChange={setHoverOpacity} />
+        )}
+        <ToggleRow
+          checked={hud.deathShop}
+          onChange={(v) => updateHud({ deathShop: v })}
+          title="Shop view while dead"
+          hint="Opens the shop and your respawn time while you're dead"
+          tip="While you're dead the HUD opens up with the shop first (and your respawn time), then goes back to your layout"
+        />
+        <ToggleRow
+          checked={hud.pickReminder}
+          onChange={(v) => updateHud({ pickReminder: v })}
+          title="Augment pick reminder"
+          hint="A short reminder to mark your augment pick"
+          tip="When augment cards are detected, a reminder to mark your pick in Nexis shows for ~8 seconds"
+        />
+        <ToggleRow
+          checked={hud.levelArrows}
+          onChange={(v) => updateHud({ levelArrows: v })}
+          title="Level-up arrow on League's ability bar"
+          hint="Points at the ability to level next"
+          tip="When you have a skill point, a glowing arrow appears over the ability your build levels next, on the game's own bottom bar"
+        />
+      </Group>
+      <Advanced>
+        <ToggleRow
+          checked={s.hudPerMode}
+          onChange={(v) => void actions.updateSettings({ hudPerMode: v, ...(v ? {} : { hudByMode: {} }) })}
+          title="Separate layout per mode"
+          hint={
+            s.hudPerMode
+              ? tf("You're editing the {mode} layout.", { mode: MODE_LABEL[effectiveMode(getState())] })
+              : "Mayhem, ARAM, Arena and Rift each keep their own HUD"
+          }
+          tip="Give Mayhem, ARAM, Arena and Rift their own HUD position and widgets"
+        />
+        <ToggleRow checked={hud.showTips} onChange={(v) => updateHud({ showTips: v })} title="Show tips" hint="Why each item is suggested, and the game phase" tip="Shop tips, why each item is suggested and the game phase on the HUD" />
+        <ToggleRow checked={hud.collapsed} onChange={(v) => updateHud({ collapsed: v })} title="Collapse to a pill" hint="Just the next buy (and a skill point reminder) in a tiny pill" />
+        <ToggleRow checked={hud.compact} onChange={(v) => updateHud({ compact: v })} title="Compact" hint="Icons only — a narrow strip with no labels" />
+        <ToggleRow
+          checked={hud.showHint}
+          onChange={(v) => updateHud({ showHint: v })}
+          title="Full-view hint"
+          hint={
             <>
-              {tr("Shop advice, core build, skill order and enemy threats, drawn passively over the game")} · <Kbd>{s.hotkeyHud}</Kbd>
+              {tr("A small")} <Kbd>{s.hotkeyToggle}</Kbd> {tr("reminder at the bottom of the HUD")}
             </>
           }
         />
-        <Toggle
-          checked={s.autoDetectAugments}
-          onChange={(v) => update({ autoDetectAugments: v })}
-          label="Auto-detect augments"
-          sub="Shows tier badges on the augment cards automatically"
-        />
-        <Toggle
+      </Advanced>
+      <ResetZone>
+        <Row title="Reset HUD" hint="Look, widgets, position and fading back to defaults">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void actions.updateSettings({ hud: { ...HUD_DEFAULTS, order: [...HUD_DEFAULTS.order] } })}>
+            {tr("Reset HUD to defaults")}
+          </button>
+        </Row>
+      </ResetZone>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ detection & layout
+
+function HudPositionPicker() {
+  const s = useApp((st) => st.settings);
+  const hud = hudOf(s);
+  const frac = hudFrac(hud);
+  const custom = hud.x !== null;
+  const pick = (position: HudPosition) => updateHud({ position, x: null, y: null });
+  return (
+    <div className="hudset-screen" aria-label={tr("HUD position on screen")}>
+      <span className="hudset-game g-score" />
+      <span className="hudset-game g-chat" />
+      <span className="hudset-game g-bar" />
+      <span className="hudset-game g-map" />
+      {HUD_POSITIONS.map((p) => {
+        const f = presetFrac(p.value);
+        const here = Math.abs(f.x - frac.x) < 0.02 && Math.abs(f.y - frac.y) < 0.02;
+        if (here) return null;
+        return (
+          <button
+            key={p.value}
+            type="button"
+            aria-label={`${tr("Move the HUD")}: ${tr(p.label)}`}
+            title={tr(p.label)}
+            className="hudset-spot hudset-preset"
+            style={{ "--fx": String(f.x), "--fy": String(f.y), width: `${hudWidthPct(hud)}%` } as CSSProperties}
+            onClick={() => pick(p.value)}
+          >
+            <span>{tr(p.label)}</span>
+          </button>
+        );
+      })}
+      <span
+        className={`hudset-spot active ${hud.collapsed ? "is-pill" : ""}`}
+        style={{ "--fx": String(frac.x), "--fy": String(frac.y), width: `${hudWidthPct(hud)}%`, "--hud-a": String(hud.opacity) } as CSSProperties}
+        title={tr((custom ? "Your custom position" : HUD_POSITIONS.find((p) => p.value === hud.position)?.label) ?? "")}
+      >
+        <span className="hudset-skel">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function DetectionSection() {
+  const s = useApp((st) => st.settings);
+  const hud = hudOf(s);
+  const [region, setRegion] = useDebounced(s.scanRegion, (scanRegion) => update({ scanRegion }));
+  const [offset, setOffset] = useDebounced(s.badgeOffset, (v) => update({ badgeOffset: v }));
+  const [badge, setBadge] = useDebounced(s.theme.badgeScale, (v) => updateTheme({ badgeScale: v }));
+  const [barX, setBarX] = useDebounced(hud.barX, (v) => updateHud({ barX: v }), 120);
+  const [barY, setBarY] = useDebounced(hud.barY, (v) => updateHud({ barY: v }), 120);
+  const [barGap, setBarGap] = useDebounced(hud.barGap, (v) => updateHud({ barGap: v }), 120);
+  const setR = (k: keyof Settings["scanRegion"], v: number) => {
+    const next = { ...region, [k]: v };
+    next.w = Math.min(next.w, 1 - next.x);
+    next.h = Math.min(next.h, 1 - next.y);
+    setRegion(next);
+  };
+  const edit = () => {
+    void setHudEdit(true, true);
+    if (!isTauri) toast(tr("Layout editing runs in the desktop app"), "info", { detail: tr("Open the HUD view (?view=hud) to try it in a browser.") });
+  };
+
+  return (
+    <>
+      <SectionHead title="Detection & layout" sub="What Nexis reads from your screen, and where things go." />
+      <Group title="Screen reading" note="Nexis only looks at your screen: no game memory, no mouse or keyboard input.">
+        <ToggleRow checked={s.autoDetectAugments} onChange={(v) => update({ autoDetectAugments: v })} title="Auto-detect augments" hint="Shows tier badges on the augment cards automatically" />
+        <ToggleRow
           checked={s.detectPicks}
           onChange={(v) => update({ detectPicks: v })}
-          label="Detect your pick"
-          sub="Marks the augment you choose when only that card is left on screen (reads the screen only, never your mouse)"
+          title="Detect your pick"
+          hint="Marks the augment you choose"
+          tip="Marks the augment you choose when only that card is left on screen (reads the screen only, never your mouse)"
         />
-        <Toggle
+        <ToggleRow
           checked={s.shopDetect}
           onChange={(v) => update({ shopDetect: v })}
-          label="Detect the shop"
-          sub="Shows what to buy on the HUD while League's shop is open (reads a small part of the screen twice a second)"
+          title="Detect the shop"
+          hint="Buy advice on the HUD while League's shop is open"
+          tip="Shows what to buy on the HUD while League's shop is open (reads a small part of the screen twice a second)"
         />
-      </Card>
-      <Card title="Tier badges" icon="augments">
-        <div className="field-row">
-          <div className="field-text">
-            <span className="field-label">{tr("Badge position")}</span>
-            <span className="field-hint">{tr("Above keeps the reroll buttons under the cards clear")}</span>
-          </div>
+      </Group>
+      <Group title="HUD position">
+        <Block search="HUD position on screen Move the HUD" className={s.hudEnabled ? "" : "is-off"}>
+          <HudPositionPicker />
+        </Block>
+        <Row
+          title="Edit layout in game"
+          hint={
+            <>
+              {tr("Drag and resize the HUD in game")} · <Kbd>{s.hotkeyHudEdit || "—"}</Kbd>
+            </>
+          }
+          tip="Or press the Edit HUD layout hotkey in game: drag the HUD anywhere, resize it from the corner, Esc when done."
+        >
+          <button type="button" className="btn btn-primary btn-sm" onClick={edit}>
+            <Icon name="spark" size={14} />
+            {tr("Edit layout in game")}
+          </button>
+        </Row>
+      </Group>
+      <Group title="Augment tier badges">
+        <Row title="Badge position" hint="Above keeps the reroll buttons under the cards clear">
           <Segmented<"above" | "below">
             size="sm"
             label={tr("Badge position")}
@@ -862,21 +846,57 @@ function OverlaySection() {
               { value: "below", label: "Below cards" },
             ]}
           />
-        </div>
-        <Slider label="Badge size" value={badge} min={0.75} max={1.5} step={0.05} format={pct0} onChange={setBadge} />
-        <Slider
-          label="Badge vertical offset"
-          value={offset}
-          min={-0.1}
-          max={0.1}
-          step={0.005}
-          format={(v) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`}
-          hint="Nudge the badges if they overlap the cards at your resolution."
-          onChange={setOffset}
-        />
-      </Card>
-      <HudLayoutCard />
-      <ScanRegion region={s.scanRegion} />
+        </Row>
+        <RangeRow title="Badge size" value={badge} min={0.75} max={1.5} step={0.05} format={pct0} onChange={setBadge} />
+      </Group>
+      <Group title="Test detection">
+        <Block search="Test augment detection calibration">
+          <DetectionTest />
+        </Block>
+        <GamePreviewToggle />
+      </Group>
+      <Advanced label="Advanced: scan region & positions">
+        <RangeRow title="Region left" value={region.x} min={0} max={0.9} step={0.005} format={pct0} onChange={(v) => setR("x", v)} />
+        <RangeRow title="Region top" value={region.y} min={0} max={0.9} step={0.005} format={pct0} onChange={(v) => setR("y", v)} />
+        <RangeRow title="Region width" value={region.w} min={0.1} max={1} step={0.005} format={pct0} onChange={(v) => setR("w", v)} />
+        <RangeRow title="Region height" value={region.h} min={0.1} max={1} step={0.005} format={pct0} onChange={(v) => setR("h", v)} />
+        <Block search="Augment scan region preview">
+          <div className="sg-region">
+            <div className="screen" aria-label={tr("Scan region preview")}>
+              <div className="screen-cards">
+                <span />
+                <span />
+                <span />
+              </div>
+              <div className="screen-rect" style={{ left: pct0(region.x), top: pct0(region.y), width: pct0(region.w), height: pct0(region.h) }} />
+            </div>
+            <span className="sg-hint">{tx("Part of your screen captured when scanning. The three cards mark where augments appear.")}</span>
+          </div>
+        </Block>
+        <RangeRow title="Badge vertical offset" hint="Nudge the badges if they overlap the cards at your resolution." value={offset} min={-0.1} max={0.1} step={0.0025} format={signedPct} onChange={setOffset} />
+        <RangeRow title="Ability bar: left / right" hint="Where the level-up arrow sits" value={barX} min={BAR.x.min} max={BAR.x.max} step={0.001} format={pct1} onChange={setBarX} />
+        <RangeRow title="Ability bar: up / down" value={barY} min={BAR.y.min} max={BAR.y.max} step={0.001} format={pct1} onChange={setBarY} />
+        <RangeRow title="Ability bar: spacing" hint="Match League's HUD scale (Settings → Interface)." value={barGap} min={BAR.gap.min} max={BAR.gap.max} step={0.001} format={pct1} onChange={setBarGap} />
+        {isTauri && (
+          <Row title="Line up on the game screen" hint="Shows the arrows in game while you adjust them">
+            <button type="button" className="btn btn-sm" onClick={() => void setHudPreview(true)}>
+              {tr("Line up on the game screen")}
+            </button>
+          </Row>
+        )}
+      </Advanced>
+      <ResetZone>
+        <Row title="Reset scan region" hint="Back to the default capture area">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => update({ scanRegion: DEFAULT_SETTINGS.scanRegion })}>
+            {tr("Reset region")}
+          </button>
+        </Row>
+        <Row title="Reset region & badge offset" hint="Scan region and badge offset back to defaults">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void actions.updateSettings({ scanRegion: DEFAULT_SETTINGS.scanRegion, badgeOffset: DEFAULT_SETTINGS.badgeOffset })}>
+            {tx("Reset region & offset")}
+          </button>
+        </Row>
+      </ResetZone>
     </>
   );
 }
@@ -890,13 +910,12 @@ function AutostartToggle() {
   }, []);
   if (on === null) return null; // browser preview / not available
   return (
-    <Toggle
+    <ToggleRow
       checked={on}
-      onChange={(v) =>
-        void setAutostart(v).then(setOn, (e) => toast(`${tr("Couldn't change Launch with Windows")}: ${String(e)}`, "warn"))
-      }
-      label="Launch with Windows"
-      sub="Adds Nexis to your Windows startup apps (removed again when you turn this off)"
+      onChange={(v) => void setAutostart(v).then(setOn, (e) => toast(`${tr("Couldn't change Launch with Windows")}: ${String(e)}`, "warn"))}
+      title="Launch with Windows"
+      hint="Starts Nexis when Windows starts"
+      tip="Adds Nexis to your Windows startup apps (removed again when you turn this off)"
     />
   );
 }
@@ -906,9 +925,13 @@ function GeneralSection() {
   const [startGold, setStartGold] = useDebounced(s.startGold, (v) => update({ startGold: v }));
   return (
     <>
-      <Card title="Overlay behavior" icon="spark">
-        <div className="field">
-          <span className="field-label">{tr("In champ select")}</span>
+      <SectionHead title="General" sub="When Nexis opens, language and the League client." />
+      <Group title="Overlay behavior">
+        <Row
+          title="In champ select"
+          hint={!s.autoShowChampSelect ? "Nothing opens; use the hotkey when you want it." : s.champSelectFull ? "Opens the full overlay with the pick helper." : "A slim bar over the client with your best picks."}
+          tip="Pick bar: a slim bar over the League client with your pick and the best ones you can still get. Click a champion (or Expand, or the hotkey) to open the full overlay."
+        >
           <Segmented<"off" | "compact" | "full">
             size="sm"
             label={tr("In champ select")}
@@ -920,18 +943,53 @@ function GeneralSection() {
               { value: "off", label: "Don't open" },
             ]}
           />
-          <span className="field-hint">
-            {tr(
-              !s.autoShowChampSelect
-                ? "Nothing opens in champ select; use the hotkey when you want it."
-                : s.champSelectFull
-                  ? "Opens the full overlay with the pick helper and your build."
-                  : "A slim bar over the League client with your pick and the best ones you can still get. Click a champion (or Expand, or the hotkey) to open the full overlay.",
-            )}
-          </span>
-        </div>
-        <div className="field">
-          <span className="field-label">{tr("Live game order")}</span>
+        </Row>
+        <ToggleRow
+          checked={s.autoHideInGame}
+          onChange={(v) => update({ autoHideInGame: v })}
+          title="Hide when the game starts"
+          hint={
+            <>
+              {tr("Reopen any time with")} <Kbd>{s.hotkeyToggle}</Kbd>
+            </>
+          }
+        />
+        <ToggleRow checked={s.showPostGame} onChange={(v) => update({ showPostGame: v })} title="Post-game summary" hint="Opens a short recap of your game when it ends" />
+        <ToggleRow
+          checked={s.alwaysOnTop}
+          onChange={(v) => update({ alwaysOnTop: v })}
+          title="Keep Nexis on top"
+          hint="Stays above other windows"
+          tip="Keeps the Nexis window above all other windows. Off: it behaves like a normal window and goes behind whatever you click (the in-game HUD always stays over the game)."
+        />
+        <ToggleRow checked={s.startHidden} onChange={(v) => update({ startHidden: v })} title="Start hidden in the tray" hint="Launch quietly; open with the hotkey, the tray icon or champ select" />
+        <AutostartToggle />
+      </Group>
+      <Group title="Language & privacy">
+        <Row title="Language" hint="Champion, item and augment names stay in English." tip="Menus, cards and settings. Champion, item and augment names stay in English.">
+          <Dropdown<Lang>
+            className="settings-dd"
+            label="Language"
+            value={s.language}
+            align="right"
+            options={LANGUAGES}
+            onChange={(language) => update({ language })}
+            trigger={<span className="settings-dd-value">{LANGUAGES.find((l) => l.value === s.language)?.label ?? s.language}</span>}
+          />
+        </Row>
+        <ToggleRow
+          checked={s.streamerMode}
+          onChange={(v) => update({ streamerMode: v })}
+          title="Streamer mode"
+          hint="Hides player names and Riot IDs"
+          tip="Hides every player name and Riot ID (players show as their champion), so Nexis is safe to show on stream"
+        />
+      </Group>
+      <Group title="Builds & live game">
+        <Row title="Default playstyle" hint={`${tr(PLAYSTYLES.find((p) => p.value === s.playstyle)?.hint ?? "")}.`} tip="Also switchable from the top bar." stack>
+          <Segmented<Playstyle> size="sm" label={tr("Default playstyle")} options={PLAYSTYLES} value={s.playstyle} onChange={(playstyle) => update({ playstyle })} />
+        </Row>
+        <Row title="Live game order" hint={s.liveOrder === "build" ? "Your build first, then both teams." : "Both teams first, then your build."}>
           <Segmented<Settings["liveOrder"]>
             size="sm"
             label={tr("Live game order")}
@@ -942,181 +1000,105 @@ function GeneralSection() {
               { value: "build", label: "Build first" },
             ]}
           />
-          <span className="field-hint">
-            {tr(s.liveOrder === "build" ? "The Live game page shows your build first, then both teams." : "The Live game page shows both teams and their damage first, then your build.")}
-          </span>
-        </div>
-        <Toggle
-          checked={s.startHidden}
-          onChange={(v) => update({ startHidden: v })}
-          label="Start hidden in the tray"
-          sub="Launch quietly; open with the hotkey, the tray icon or champ select"
-        />
-        <AutostartToggle />
-        <Toggle
-          checked={s.autoHideInGame}
-          onChange={(v) => update({ autoHideInGame: v })}
-          label="Hide when the game starts"
-          sub={
-            <>
-              {tr("Never covers your screen at spawn — reopen any time with")} <Kbd>{s.hotkeyToggle}</Kbd>
-            </>
-          }
-        />
-        <Toggle checked={s.showPostGame} onChange={(v) => update({ showPostGame: v })} label="Post-game summary" sub="Opens a short recap of your game when it ends" />
-        <div className="field-row">
-          <div className="field-text">
-            <span className="field-label">{tr("Language")}</span>
-            <span className="field-hint">{tr("Menus, cards and settings. Champion, item and augment names stay in English.")}</span>
-          </div>
-          <Dropdown<Lang>
-            className="settings-dd"
-            label="Language"
-            value={s.language}
-            align="right"
-            options={LANGUAGES}
-            onChange={(language) => update({ language })}
-            trigger={<span className="settings-dd-value">{LANGUAGES.find((l) => l.value === s.language)?.label ?? s.language}</span>}
-          />
-        </div>
-        <Toggle
-          checked={s.alwaysOnTop}
-          onChange={(v) => update({ alwaysOnTop: v })}
-          label="Keep Nexis on top"
-          sub="Keeps the Nexis window above all other windows. Off: it behaves like a normal window and goes behind whatever you click (the in-game HUD always stays over the game)."
-        />
-        <Toggle checked={s.streamerMode} onChange={(v) => update({ streamerMode: v })} label="Streamer mode" sub="Hides every player name and Riot ID (players show as their champion), so Nexis is safe to show on stream" />
-      </Card>
-      <Card title="Builds" icon="build">
-        <div className="field-stack">
-          <span className="field-label">{tr("Default playstyle")}</span>
-          <Segmented<Playstyle> size="sm" label={tr("Default playstyle")} options={PLAYSTYLES} value={s.playstyle} onChange={(playstyle) => update({ playstyle })} />
-          <span className="field-hint">{tr(PLAYSTYLES.find((p) => p.value === s.playstyle)?.hint ?? "")}. {tr("Also switchable from the top bar.")}</span>
-        </div>
-        <Slider
-          label="Starting gold"
+        </Row>
+      </Group>
+      <LeagueClientGroup />
+      <DiscordGroup />
+      <Advanced>
+        <RangeRow
+          title="Starting gold"
+          hint="ARAM Mayhem starting gold — used for the starting items suggestion."
           value={startGold}
           min={500}
           max={3000}
           step={50}
           format={(v) => `${gold(v)}g`}
-          hint="ARAM Mayhem starting gold — used for the starting items suggestion."
           onChange={setStartGold}
         />
-      </Card>
-      <LeagueClientCard />
-      <Card title="Quick reference" icon="info">
-        <ul className="ref">
-          <li>
-            <span>{tx("Show / hide overlay")}</span>
-            <Kbd>{s.hotkeyToggle}</Kbd>
-          </li>
-          <li>
-            <span>{tx("Scan augments")}</span>
-            <Kbd>{s.hotkeyScan}</Kbd>
-          </li>
-          <li>
-            <span>{tx("Toggle in-game HUD")}</span>
-            <Kbd>{s.hotkeyHud}</Kbd>
-          </li>
-        </ul>
-        <p className="dim small no-margin">{tx("The overlay opens automatically when a game starts; it never sends inputs to the game.")}</p>
-      </Card>
-      <DiscordCard />
+      </Advanced>
     </>
   );
 }
 
 /** Optional Discord status. Needs the user's own (free) Discord application ID. */
-function DiscordCard() {
+function DiscordGroup() {
   const d = useApp((st) => st.settings.discord);
   const [id, setId] = useState(d.appId);
   const valid = /^\d{15,22}$/.test(id.trim());
   return (
-    <Card title="Discord status" icon="user">
-      <Toggle
+    <Group title="Discord status">
+      <ToggleRow
         checked={d.enabled}
         onChange={(v) => update({ discord: { ...d, enabled: v } })}
-        label="Show on Discord"
-        sub="Your Discord profile shows “Playing Ahri · ARAM: Mayhem” during games and champ select. Off by default; only talks to the Discord app on this PC."
+        title="Show on Discord"
+        hint="“Playing Ahri · ARAM: Mayhem” on your profile"
+        tip="Your Discord profile shows “Playing Ahri · ARAM: Mayhem” during games and champ select. Off by default; only talks to the Discord app on this PC."
       />
-      <div className="field">
-        <span className="field-label">{tr("Discord application ID")}</span>
-        <div className="discord-id-row">
-          <input
-            className="input"
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            onBlur={() => update({ discord: { ...d, appId: id.trim() } })}
-            placeholder={`${tr("e.g.")} 1234567890123456789`}
-            aria-label="Discord application ID"
-            inputMode="numeric"
-            spellCheck={false}
-          />
-        </div>
-        <span className={`field-hint ${id && !valid ? "err" : ""}`}>
-          {id && !valid
-            ? tr("That doesn't look like an application ID (15–22 digits).")
-            : tr("One-time setup: open discord.com/developers/applications, click New Application, name it “Nexis Overlay”, then copy its Application ID here.")}
-        </span>
-      </div>
-    </Card>
+      <Row
+        title="Discord application ID"
+        hint={id && !valid ? <span className="err">{tr("That doesn't look like an application ID (15–22 digits).")}</span> : "One-time setup, see the tip"}
+        tip="One-time setup: open discord.com/developers/applications, click New Application, name it “Nexis Overlay”, then copy its Application ID here."
+      >
+        <input
+          className="input sg-input"
+          value={id}
+          onChange={(e) => setId(e.target.value)}
+          onBlur={() => update({ discord: { ...d, appId: id.trim() } })}
+          placeholder={`${tr("e.g.")} 1234567890123456789`}
+          aria-label="Discord application ID"
+          inputMode="numeric"
+          spellCheck={false}
+        />
+      </Row>
+    </Group>
   );
 }
 
 /** Opt-in "Import to League" — the only feature that writes anything, and only to the League client. */
-function LeagueClientCard() {
+function LeagueClientGroup() {
   const li = useApp((st) => st.settings.leagueImport);
   const connected = useLeagueClientConnected();
   const set = (patch: Partial<Settings["leagueImport"]>) => update({ leagueImport: { ...li, ...patch } });
   const anyOn = li.runes || li.itemSets;
   return (
-    <Card
+    <Group
       title="League client"
-      icon="external"
       className="league-client-card"
       extra={
         <Pill tone={connected ? "green" : "muted"} dot title={tr(connected ? "The League client is running" : "The League client isn't running (or not detected yet)")}>
           {tr(connected ? "Client connected" : "Client not detected")}
         </Pill>
       }
+      note={
+        <span
+          className="sg-note-tip"
+          title={`${tr("Import to League")} ${tr("is the only Nexis feature that writes anything — and only to the")} ${tr("League client")} ${tr("(rune pages and item sets), never to the game. It uses Riot's own client endpoints, the same ones companion apps like Blitz or U.GG use.")}`}
+        >
+          {tr('Off by default. Nexis only replaces rune pages and item sets whose name starts with "Nexis:".')}
+        </span>
+      }
     >
-      <div className="league-client-note">
-        <Icon name="info" size={15} />
-        <div>
-          <p>
-            <b>{tr("Import to League")}</b> {tr("is the only Nexis feature that writes anything — and only to the")} <b>{tr("League client")}</b>{" "}
-            {tr("(rune pages and item sets), never to the game. It uses Riot's own client endpoints, the same ones companion apps like Blitz or U.GG use.")}
-          </p>
-          <p className="dim">{tr('Off by default. Nexis only replaces rune pages and item sets whose name starts with "Nexis:".')}</p>
-        </div>
-      </div>
-      <Toggle checked={li.runes} onChange={(v) => set({ runes: v })} label="Import rune pages" sub={'Creates "Nexis: <champion>" with the recommended runes and shards'} />
-      <Toggle
-        checked={li.itemSets}
-        onChange={(v) => set({ itemSets: v })}
-        label="Import item sets"
-        sub="Starting items, core build, boots and situational counters in the in-game shop"
-      />
-      <Toggle
+      <ToggleRow checked={li.runes} onChange={(v) => set({ runes: v })} title="Import rune pages" hint={'Creates "Nexis: <champion>" with the recommended runes and shards'} />
+      <ToggleRow checked={li.itemSets} onChange={(v) => set({ itemSets: v })} title="Import item sets" hint="Starting items, core build and counters in the shop" tip="Starting items, core build, boots and situational counters in the in-game shop" />
+      <ToggleRow
         checked={li.auto}
         onChange={(v) => set({ auto: v })}
-        label="Import automatically in champ select"
-        sub={
-          anyOn
-            ? "Once per champion, a moment after you lock it in (otherwise use the Import to League button on the Build tab)"
-            : "Turn on rune pages and/or item sets above first"
-        }
+        title="Import automatically in champ select"
+        hint={anyOn ? "Once per champion, right after you lock in" : "Turn on rune pages and/or item sets above first"}
+        tip="Once per champion, a moment after you lock it in (otherwise use the Import to League button on the Build tab)"
       />
-    </Card>
+    </Group>
   );
 }
 
-function WebStatsCard() {
+function DataSection() {
   const s = useApp((st) => st.settings);
   const web = useApp((st) => st.web);
   const gameVersion = useApp((st) => st.data?.version);
-  const pill = !s.webStats ? (
+  const stats = useApp((st) => st.stats);
+  const statsStatus = useApp((st) => st.statsStatus);
+  const statsError = useApp((st) => st.statsError);
+  const webPill = !s.webStats ? (
     <Pill dot>{tr("Off")}</Pill>
   ) : web.status === "ok" ? (
     <Pill tone="green" dot>
@@ -1133,59 +1115,7 @@ function WebStatsCard() {
   ) : (
     <Pill dot>{tr("Idle")}</Pill>
   );
-  const loaded = Object.values(web.champions).filter((c) => typeof c === "object").length;
-  const refresh = () => {
-    const id = toast(tr("Refreshing live stats…"), "info", { id: "refresh", duration: 0 });
-    actions.refreshData().then(
-      () => {
-        const w = getState().web;
-        if (w.status === "error") toast(tr("Couldn't refresh stats"), "bad", { id, detail: w.error ? w.error.replace(/^Error:\s*/, "") : tr("The stats sites didn't respond. Using cached data.") });
-        else toast(tr("Stats refreshed"), "good", { id, detail: w.patch ? `${tr("Patch")} ${displayPatch(w.patch)} · ${w.totalAugments} ${tr("augments")}` : undefined });
-      },
-      (e: unknown) => toast(tr("Couldn't refresh stats"), "bad", { id, detail: e instanceof Error ? e.message : String(e) }),
-    );
-  };
-  return (
-    <Card title="Live ARAM: Mayhem stats" icon="spark" extra={pill}>
-      <Toggle
-        checked={s.webStats}
-        onChange={(v) => update({ webStats: v })}
-        label="Use live web stats"
-        sub="ARAM: Mayhem from HexMayhem; ARAM and Summoner's Rift from OP.GG — per-champion win & pick rates, builds, items, runes, skill orders, summoner spells and augments. Refreshed every 3 h. No API key needed."
-      />
-      {s.webStats && web.status === "ok" && (
-        <span className="field-hint">
-          {tr("Mayhem patch")} {displayPatch(web.patch) ?? "?"}
-          {web.dataDate ? ` · ${tf("data from {date}", { date: web.dataDate })}` : ""} · {web.totalAugments} {tr("augments")} ·{" "}
-          {tf(loaded === 1 ? "{n} champion page loaded" : "{n} champion pages loaded", { n: loaded })}
-          {web.fetchedAt ? ` · ${tf("checked {time}", { time: new Date(web.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}` : ""}
-          {gameVersion && web.patch && !gameVersion.startsWith(web.patch)
-            ? ` · ${tf("game is on {patch}, stats catch up shortly after a patch", { patch: displayPatch(gameVersion) ?? "" })}`
-            : ""}
-        </span>
-      )}
-      {s.webStats && (
-        <div>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={web.status === "loading"} onClick={refresh}>
-            <Icon name="history" size={14} />
-            {tr(web.status === "loading" ? "Refreshing…" : "Refresh stats now")}
-          </button>
-        </div>
-      )}
-      {s.webStats && web.status === "error" && <span className="field-hint err">
-          {web.error} — {tr("falling back to your other data sources.")}
-        </span>}
-      <span className="field-hint">{tr("Reads public pages on hexmayhem.com and op.gg (not affiliated with Nexis). If a site changes or is down, Nexis falls back to the Riot dataset, your own games and baseline builds.")}</span>
-    </Card>
-  );
-}
-
-function DataSection() {
-  const s = useApp((st) => st.settings);
-  const stats = useApp((st) => st.stats);
-  const statsStatus = useApp((st) => st.statsStatus);
-  const statsError = useApp((st) => st.statsError);
-  const statusPill =
+  const statsPill =
     statsStatus === "ok" ? (
       <Pill tone="green" dot>
         {tr("Connected")}
@@ -1201,39 +1131,89 @@ function DataSection() {
     ) : (
       <Pill dot>{tr("Not set")}</Pill>
     );
+  const loaded = Object.values(web.champions).filter((c) => typeof c === "object").length;
+  const refresh = () => {
+    const id = toast(tr("Refreshing live stats…"), "info", { id: "refresh", duration: 0 });
+    actions.refreshData().then(
+      () => {
+        const w = getState().web;
+        if (w.status === "error") toast(tr("Couldn't refresh stats"), "bad", { id, detail: w.error ? w.error.replace(/^Error:\s*/, "") : tr("The stats sites didn't respond. Using cached data.") });
+        else toast(tr("Stats refreshed"), "good", { id, detail: w.patch ? `${tr("Patch")} ${displayPatch(w.patch)} · ${w.totalAugments} ${tr("augments")}` : undefined });
+      },
+      (e: unknown) => toast(tr("Couldn't refresh stats"), "bad", { id, detail: e instanceof Error ? e.message : String(e) }),
+    );
+  };
+  const webDetail =
+    s.webStats && web.status === "ok"
+      ? [
+          `${tr("Mayhem patch")} ${displayPatch(web.patch) ?? "?"}`,
+          web.dataDate ? tf("data from {date}", { date: web.dataDate }) : "",
+          `${web.totalAugments} ${tr("augments")}`,
+          tf(loaded === 1 ? "{n} champion page loaded" : "{n} champion pages loaded", { n: loaded }),
+          web.fetchedAt ? tf("checked {time}", { time: new Date(web.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) : "",
+          gameVersion && web.patch && !gameVersion.startsWith(web.patch) ? tf("game is on {patch}, stats catch up shortly after a patch", { patch: displayPatch(gameVersion) ?? "" }) : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
   return (
     <>
-      <WebStatsCard />
-      <Card title="Win-rate stats (Riot API dataset)" icon="history" extra={statusPill}>
-        <div className="field-stack">
-          <span className="field-label">{tr("Stats source URL")}</span>
-          <TextSetting value={s.statsUrl} placeholder="https://…/stats.json" onCommit={(v) => update({ statsUrl: v })} mono />
-          {statsStatus === "ok" && stats && (
-            <span className="field-hint">
-              {tr("Patch")} {displayPatch(stats.patch)} · {gold(stats.totalGames)} {tr("games")} · {tf("generated {date}", { date: new Date(stats.generatedAt).toLocaleDateString() })}
-            </span>
-          )}
-          {statsStatus === "error" && <span className="field-hint err">{statsError}</span>}
-          <span className="field-hint">
-            {tr("Optional dataset built from the official Riot API — see")} <code>docs/STATS.md</code>. {tr("Without it, Nexis uses curated baselines and your own games.")}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm reset-look"
-          disabled={s.statsUrl === DEFAULT_SETTINGS.statsUrl}
-          onClick={() => update({ statsUrl: DEFAULT_SETTINGS.statsUrl })}
+      <SectionHead title="Data & sources" sub="Where win rates, builds and augment stats come from." />
+      <Group
+        title="Live ARAM: Mayhem stats"
+        extra={webPill}
+        note={<span title={tr("Reads public pages on hexmayhem.com and op.gg (not affiliated with Nexis). If a site changes or is down, Nexis falls back to the Riot dataset, your own games and baseline builds.")}>{tr("If a site is down, Nexis falls back to cached data and baseline builds.")}</span>}
+      >
+        <ToggleRow
+          checked={s.webStats}
+          onChange={(v) => update({ webStats: v })}
+          title="Use live web stats"
+          hint="Win rates, builds and augments from HexMayhem and OP.GG"
+          tip="ARAM: Mayhem from HexMayhem; ARAM and Summoner's Rift from OP.GG — per-champion win & pick rates, builds, items, runes, skill orders, summoner spells and augments. Refreshed every 3 h. No API key needed."
+        />
+        {s.webStats && (
+          <Row
+            sub
+            title="Stats status"
+            hint={web.status === "error" ? <span className="err">{`${web.error ?? ""} — ${tr("falling back to your other data sources.")}`}</span> : webDetail || tr("Refreshed every 3 h.")}
+          >
+            <button type="button" className="btn btn-ghost btn-sm" disabled={web.status === "loading"} onClick={refresh}>
+              <Icon name="history" size={14} />
+              {tr(web.status === "loading" ? "Refreshing…" : "Refresh stats now")}
+            </button>
+          </Row>
+        )}
+      </Group>
+      <Advanced>
+        <Row
+          title="Win-rate stats (Riot API dataset)"
+          hint={
+            statsStatus === "error" ? (
+              <span className="err">{statsError}</span>
+            ) : statsStatus === "ok" && stats ? (
+              `${tr("Patch")} ${displayPatch(stats.patch)} · ${gold(stats.totalGames)} ${tr("games")} · ${tf("generated {date}", { date: new Date(stats.generatedAt).toLocaleDateString() })}`
+            ) : (
+              "Optional dataset built from the official Riot API"
+            )
+          }
+          tip="Optional dataset built from the official Riot API — see docs/STATS.md. Without it, Nexis uses curated baselines and your own games."
         >
-          {tr("Use default source")}
-        </button>
-      </Card>
-      <Card title="League of Legends" icon="settings">
-        <div className="field-stack">
-          <span className="field-label">{tr("Install path")}</span>
-          <TextSetting value={s.leaguePath} placeholder="C:\Riot Games\League of Legends" onCommit={(v) => update({ leaguePath: v })} mono />
-          <span className="field-hint">{tr("Leave empty to detect automatically.")}</span>
-        </div>
-      </Card>
+          {statsPill}
+        </Row>
+        <Row title="Stats source URL" hint="Where the Riot API dataset is downloaded from" stack>
+          <TextSetting label="Stats source URL" value={s.statsUrl} placeholder="https://…/stats.json" onCommit={(v) => update({ statsUrl: v })} mono />
+        </Row>
+        <Row title="League install path" hint="Leave empty to detect automatically." stack>
+          <TextSetting label="Install path" value={s.leaguePath} placeholder="C:\Riot Games\League of Legends" onCommit={(v) => update({ leaguePath: v })} mono />
+        </Row>
+      </Advanced>
+      <ResetZone>
+        <Row title="Default stats source" hint="Puts the stats source URL back to the default">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={s.statsUrl === DEFAULT_SETTINGS.statsUrl} onClick={() => update({ statsUrl: DEFAULT_SETTINGS.statsUrl })}>
+            {tr("Use default source")}
+          </button>
+        </Row>
+      </ResetZone>
     </>
   );
 }
@@ -1491,110 +1471,175 @@ function AboutSection() {
 
 // ------------------------------------------------------------------ view
 
-type Section = "general" | "hotkeys" | "appearance" | "overlay" | "data" | "diagnostics" | "about";
+const NAV: Array<{ label: string; items: Array<{ id: SettingsSection; label: string; icon: IconName }> }> = [
+  {
+    label: "App",
+    items: [
+      { id: "general", label: "General", icon: "build" },
+      { id: "hotkeys", label: "Hotkeys", icon: "keyboard" },
+      { id: "appearance", label: "Appearance", icon: "spark" },
+    ],
+  },
+  {
+    label: "In game",
+    items: [
+      { id: "overlay", label: "In-game HUD", icon: "grid" },
+      { id: "detection", label: "Detection & layout", icon: "scan" },
+    ],
+  },
+  {
+    label: "Data & help",
+    items: [
+      { id: "data", label: "Data & sources", icon: "history" },
+      { id: "diagnostics", label: "Diagnostics", icon: "shield" },
+      { id: "about", label: "About", icon: "info" },
+    ],
+  },
+];
+const SECTION_IDS = NAV.flatMap((g) => g.items.map((i) => i.id));
+const isSection = (v: unknown): v is SettingsSection => SECTION_IDS.includes(v as SettingsSection);
 
-const SECTIONS: Array<{ id: Section; label: string; icon: IconName }> = [
-  { id: "general", label: "General", icon: "build" },
-  { id: "hotkeys", label: "Hotkeys", icon: "settings" },
-  { id: "appearance", label: "Appearance", icon: "spark" },
-  { id: "overlay", label: "In-game overlay", icon: "scan" },
-  { id: "data", label: "Data", icon: "history" },
-  { id: "diagnostics", label: "Diagnostics", icon: "shield" },
-  { id: "about", label: "About", icon: "info" },
+/** Settings sections the search goes through (Diagnostics and About hold no settings). */
+const SEARCHABLE: Array<{ id: SettingsSection; el: () => ReactNode }> = [
+  { id: "general", el: () => <GeneralSection /> },
+  { id: "hotkeys", el: () => <HotkeysSection /> },
+  { id: "appearance", el: () => <AppearanceSection /> },
+  { id: "overlay", el: () => <HudSection /> },
+  { id: "detection", el: () => <DetectionSection /> },
+  { id: "data", el: () => <DataSection /> },
 ];
 
-let lastSection: Section = "general";
+let lastSection: SettingsSection = "general";
 
 export function SettingsView() {
-  const [section, setSection] = useState<Section>(() => {
+  const [section, setSection] = useState<SettingsSection>(() => {
     const fromUrl = new URLSearchParams(window.location.search).get("settings");
-    return SECTIONS.some((s) => s.id === fromUrl) ? (fromUrl as Section) : lastSection;
+    const pending = takePendingSection();
+    return isSection(pending) ? pending : isSection(fromUrl) ? fromUrl : lastSection;
   });
   const errors = useApp((st) => st.hotkeyErrors.length);
   const [q, setQ] = useState("");
   const searching = q.trim().length > 0;
-  const grid = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const [noMatch, setNoMatch] = useState(false);
-  const pick = (s: Section) => {
+  const pick = (s: SettingsSection) => {
     lastSection = s;
     setSection(s);
     setQ("");
+    body.current?.closest(".content")?.scrollTo({ top: 0 });
   };
-  // Search: every section is shown and filtered by text — a card whose title matches stays whole,
-  // otherwise only its matching rows stay. (The grid remounts per query, so styles start clean.)
+  // Other views ask for a section with openSettingsSection() while Settings is already open.
+  useEffect(() => onSettingsSection((s) => isSection(s) && pick(s)), []);
+  // Search: every settings section is shown and filtered by text. A group whose title matches stays
+  // whole; otherwise only its matching rows stay. (The results remount per query, so styles start clean.)
   useEffect(() => {
-    if (!searching || !grid.current) return setNoMatch(false);
+    if (!searching || !results.current) return setNoMatch(false);
     const needle = q.trim().toLowerCase();
     let any = false;
-    for (const card of Array.from(grid.current.querySelectorAll<HTMLElement>(":scope > .card"))) {
-      const title = card.querySelector(".card-title")?.textContent?.toLowerCase() ?? "";
-      if (title.includes(needle)) {
-        any = true;
-        continue;
+    for (const sec of Array.from(results.current.querySelectorAll<HTMLElement>(".sx-sec"))) {
+      let secHit = false;
+      for (const group of Array.from(sec.querySelectorAll<HTMLElement>(".sg-group"))) {
+        const title = group.querySelector(".sg-group-title")?.textContent?.toLowerCase() ?? "";
+        const rows = Array.from(group.querySelectorAll<HTMLElement>(".sg-box > .sg-row, .sg-box > .sg-list > .sg-row, .sg-box > :not(.sg-row):not(.sg-list)"));
+        let hit = false;
+        for (const r of rows) {
+          const text = `${r.textContent ?? ""} ${r.dataset.search ?? ""} ${r.getAttribute("aria-label") ?? ""}`.toLowerCase();
+          const ok = title.includes(needle) || text.includes(needle);
+          r.style.display = ok ? "" : "none";
+          hit ||= ok;
+        }
+        group.style.display = hit ? "" : "none";
+        secHit ||= hit;
       }
-      const rows = Array.from(card.querySelectorAll<HTMLElement>(".toggle-row, .field-row, .field, .kb-row, .hudset-mod"));
-      let hit = false;
-      for (const r of rows) {
-        const ok = (r.textContent ?? "").toLowerCase().includes(needle);
-        r.style.display = ok ? "" : "none";
-        hit ||= ok;
-      }
-      card.style.display = hit ? "" : "none";
-      any ||= hit;
+      sec.style.display = secHit ? "" : "none";
+      any ||= secHit;
     }
     setNoMatch(!any);
   }, [q, searching]);
-  const body: Record<Section, ReactNode> = {
+  const sectionBody: Record<SettingsSection, ReactNode> = {
     general: <GeneralSection />,
-    hotkeys: (
+    hotkeys: <HotkeysSection />,
+    appearance: <AppearanceSection />,
+    overlay: <HudSection />,
+    detection: <DetectionSection />,
+    data: <DataSection />,
+    diagnostics: (
       <>
-        <HotkeysSection />
-        <ConflictsCard />
+        <SectionHead title="Diagnostics" sub="Status checks and a log to attach to bug reports." />
+        <div className="settings-cards">
+          <DiagnosticsSection />
+        </div>
       </>
     ),
-    appearance: <AppearanceSection />,
-    overlay: <OverlaySection />,
-    data: <DataSection />,
-    diagnostics: <DiagnosticsSection />,
-    about: <AboutSection />,
+    about: (
+      <>
+        <SectionHead title="About" sub="Version, fair play, credits and support." />
+        <div className="settings-cards">
+          <AboutSection />
+        </div>
+      </>
+    ),
   };
+  const label = (id: SettingsSection) => NAV.flatMap((g) => g.items).find((i) => i.id === id)?.label ?? id;
   return (
-    <div className="view view-settings">
-      <div className="settings-tabs" role="tablist" aria-label={tr("Settings sections")}>
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={!searching && section === s.id}
-            className={`settings-tab ${!searching && section === s.id ? "active" : ""}`}
-            onClick={() => pick(s.id)}
-            data-section={s.id}
-          >
-            <Icon name={s.icon} size={15} />
-            {tr(s.label)}
-            {s.id === "hotkeys" && errors > 0 && <span className="tab-alert" />}
-          </button>
-        ))}
-        <label className="search search-sm settings-search">
-          <Icon name="search" size={14} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search settings")} aria-label="Search settings" spellCheck={false} />
-        </label>
+    <GoToSectionCtx.Provider value={pick}>
+      <div className="view view-settings sx">
+        <aside className="sx-nav">
+          <label className="search search-sm sx-search">
+            <Icon name="search" size={14} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search settings")} aria-label="Search settings" spellCheck={false} />
+            {searching && (
+              <button type="button" className="sx-search-clear" onClick={() => setQ("")} aria-label={tr("Clear search")}>
+                <Icon name="close" size={12} />
+              </button>
+            )}
+          </label>
+          <div className="sx-nav-list" role="tablist" aria-orientation="vertical" aria-label={tr("Settings sections")}>
+            {NAV.map((g) => (
+              <div key={g.label} className="sx-nav-group" role="presentation">
+                <span className="sx-nav-label">{tr(g.label)}</span>
+                {g.items.map((s) => {
+                  const on = !searching && section === s.id;
+                  return (
+                    <button key={s.id} type="button" role="tab" aria-selected={on} className={`sx-nav-btn ${on ? "active" : ""}`} onClick={() => pick(s.id)} data-section={s.id}>
+                      <Icon name={s.icon} size={15} />
+                      <span className="sx-nav-text">{tr(s.label)}</span>
+                      {s.id === "hotkeys" && errors > 0 && <span className="tab-alert" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </aside>
+        <div className="sx-body" ref={body}>
+          {searching ? (
+            <SearchingCtx.Provider value={true}>
+              <div className="sx-results" key={`search-${q}`} ref={results}>
+                {SEARCHABLE.map((s) => (
+                  <div key={s.id} className={`sx-sec settings-${s.id}`}>
+                    <button type="button" className="sx-sec-link" onClick={() => pick(s.id)}>
+                      {tr(label(s.id))}
+                      <Icon name="chevron" size={13} />
+                    </button>
+                    {s.el()}
+                  </div>
+                ))}
+                {noMatch && (
+                  <p className="dim sx-nomatch">
+                    {tr("No settings match")} “{q}”.
+                  </p>
+                )}
+              </div>
+            </SearchingCtx.Provider>
+          ) : (
+            <div className={`sx-page settings-${section}`} key={section}>
+              {sectionBody[section]}
+            </div>
+          )}
+        </div>
       </div>
-      {searching ? (
-        <div className="settings-grid settings-search-results" key={`search-${q}`} ref={grid}>
-          <GeneralSection />
-          <HotkeysSection />
-          <AppearanceSection />
-          <OverlaySection />
-          <DataSection />
-          {noMatch && <p className="dim">{tr("No settings match")} “{q}”.</p>}
-        </div>
-      ) : (
-        <div className={`settings-grid settings-${section}`} key={section}>
-          {body[section]}
-        </div>
-      )}
-    </div>
+    </GoToSectionCtx.Provider>
   );
 }
