@@ -136,18 +136,19 @@
 
 /* ------------------------------------------------------------------ hotkeys */
 
-/* The backtick is a hairline glyph: draw it larger and name it so "Shift + `" doesn't look like an empty key. */
+/* The backtick is a hairline glyph: draw it larger and centred so "`" doesn't look like an empty key. */
 .kbd.kbd-tick {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  min-width: 2em;
 }
 .kbd-tick-glyph {
-  font-size: 1.5em;
+  font-size: 1.7em;
   font-weight: 800;
   line-height: 0;
   position: relative;
-  top: 0.3em;
+  top: 0.32em;
 }
 
 /* ------------------------------------------------------------------ diagnostics */
