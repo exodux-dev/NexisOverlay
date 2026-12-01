@@ -295,11 +295,73 @@ interface DDChampionDetail {
   data: Record<
     string,
     {
+      title?: string;
+      blurb?: string;
+      lore?: string;
+      tags?: string[];
+      allytips?: string[];
+      enemytips?: string[];
+      info?: { attack?: number; defense?: number; magic?: number; difficulty?: number };
       partype?: string;
       passive: { name: string; description: string; image: { full: string } };
       spells: Array<DDSpellLike & { name: string; description: string; maxrank?: number; image: { full: string } }>;
     }
   >;
+}
+
+/** Riot's per-champion extras (Data Dragon champion/<id>.json): title, lore, tips and 0..10 ratings. */
+export interface ChampionDetail {
+  id: string;
+  title?: string;
+  blurb?: string;
+  lore?: string;
+  tags: string[];
+  /** "Playing as" tips. */
+  allyTips: string[];
+  /** "Playing against" tips. */
+  enemyTips: string[];
+  /** Riot's 0..10 ratings. */
+  info: { attack?: number; defense?: number; magic?: number; difficulty?: number };
+  resource?: string;
+}
+
+/** Splash art of a champion's default skin (not versioned in Data Dragon). */
+export const championSplash = (id: string) => `${DD}/cdn/img/champion/splash/${id}_0.jpg`;
+
+const detailCache = new Map<string, Promise<DDChampionDetail>>();
+/** The raw champion/<id>.json (cached per patch; a failed fetch is retried next time). */
+function championDetailRaw(version: string, championId: string): Promise<DDChampionDetail> {
+  const key = `${version}/${championId}`;
+  let p = detailCache.get(key);
+  if (!p) {
+    p = fetchJson<DDChampionDetail>(`${DD}/cdn/${version}/data/en_US/champion/${championId}.json`, `champ-${version}-${championId}.json`, 24 * 30);
+    p.catch(() => detailCache.delete(key));
+    detailCache.set(key, p);
+  }
+  return p;
+}
+
+const tipText = (tips: string[] | undefined) => (tips ?? []).map((x) => cleanGameText(x).trim()).filter(Boolean);
+
+/** Title, lore, Riot tips and ratings for one champion (lazy, cached); undefined when unavailable. */
+export function loadChampionDetail(version: string, championId: string): Promise<ChampionDetail | undefined> {
+  return championDetailRaw(version, championId)
+    .then((d): ChampionDetail | undefined => {
+      const c = d.data[championId];
+      if (!c) return undefined;
+      return {
+        id: championId,
+        ...(c.title ? { title: c.title } : {}),
+        ...(c.blurb ? { blurb: cleanGameText(c.blurb).trim() } : {}),
+        ...(c.lore ? { lore: cleanGameText(c.lore).trim() } : {}),
+        tags: c.tags ?? [],
+        allyTips: tipText(c.allytips),
+        enemyTips: tipText(c.enemytips),
+        info: c.info ?? {},
+        ...(c.partype && c.partype !== "None" ? { resource: c.partype } : {}),
+      };
+    })
+    .catch(() => undefined);
 }
 
 const spellCache = new Map<string, Promise<ChampionSpell[]>>();
@@ -309,7 +371,7 @@ export function loadChampionSpells(version: string, championId: string): Promise
   const key = `${version}/${championId}`;
   let p = spellCache.get(key);
   if (!p) {
-    p = fetchJson<DDChampionDetail>(`${DD}/cdn/${version}/data/en_US/champion/${championId}.json`, `champ-${version}-${championId}.json`, 24 * 30)
+    p = championDetailRaw(version, championId)
       .then((d) => {
         const c = d.data[championId];
         if (!c) return [];

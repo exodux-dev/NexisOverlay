@@ -38,7 +38,7 @@ import { findChampion, loadStaticData } from "../engine/staticData";
 import { analyzeEnemies, type ThreatReport } from "../engine/threat";
 import { applyVariant, pickVariant, variantsFor, type BuildVariant } from "../engine/variants";
 import { guideFor, levelSequence, matchupAdvice, skillPlanFor, type ChampionGuide, type CoachAdvice, type SkillKey, type SkillPlan } from "../engine/guide";
-import { loadChampionSpells } from "../engine/staticData";
+import { loadChampionDetail, loadChampionSpells, type ChampionDetail } from "../engine/staticData";
 import { shopAdvice, type ShopAdvice } from "../engine/phase";
 import type { ChampionSpell } from "../engine/types";
 import { useEffect, useState } from "react";
@@ -923,6 +923,21 @@ export function useChampionSpells(championId: string | undefined): ChampionSpell
     };
   }, [version, championId]);
   return spells;
+}
+
+/** Riot's title, lore, tips and ratings for a champion (Data Dragon); undefined while loading / unavailable. */
+export function useChampionDetail(championId: string | undefined): ChampionDetail | undefined {
+  const version = useApp((s) => s.data?.version);
+  const [detail, setDetail] = useState<ChampionDetail | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    setDetail(undefined);
+    if (version && championId) void loadChampionDetail(version, championId).then((x) => alive && setDetail(x));
+    return () => {
+      alive = false;
+    };
+  }, [version, championId]);
+  return detail;
 }
 
 // ------------------------------------------------------------------ actions
