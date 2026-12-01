@@ -16,6 +16,7 @@ import {
 } from "../engine/sources/opggProfile";
 import { useApp } from "../app/store";
 import { GameIcon } from "../ui/GameIcon";
+import { PickingIcon } from "../ui/PickingIcon";
 import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
 import "./scout.css";
@@ -148,7 +149,7 @@ export function TagChip({ tag, size = "md", className }: { tag: ScoutTag; size?:
   );
 }
 
-function MoreTags({ tags, className }: { tags: ScoutTag[]; className: string }) {
+export function MoreTags({ tags, className }: { tags: ScoutTag[]; className: string }) {
   if (!tags.length) return null;
   return (
     <Tip
@@ -225,7 +226,7 @@ function PlayerCard({
   return (
     <article className={`sc-card ${player.isMe ? "sc-me" : ""} sc-team-${player.team === "ORDER" ? "blue" : "red"}`} style={style}>
       <div className="sc-portrait">
-        <GameIcon src={player.championIcon} name={player.championName} size={46} />
+        {player.championId ? <GameIcon src={player.championIcon} name={player.championName} size={46} /> : <PickingIcon size={46} />}
         {role && <span className="sc-role">{tx(role)}</span>}
       </div>
       <div className="sc-body">
@@ -371,7 +372,7 @@ export function ScoutStrip({ players, profiles, queue, max = 1, style }: { playe
         const tags = prof ? scoutTags(prof, champOf(p), queue, { position: p.position }).slice(0, max) : [];
         return (
           <div key={p.riotId} className="sc-row">
-            <GameIcon src={p.championIcon} name={p.championName} size={24} />
+            {p.championId ? <GameIcon src={p.championIcon} name={p.championName} size={24} /> : <PickingIcon size={24} />}
             <span className="sc-row-name" title={streamer ? undefined : p.riotId}>
               {streamer ? maskedName(p) : splitId(p.riotId).name}
             </span>

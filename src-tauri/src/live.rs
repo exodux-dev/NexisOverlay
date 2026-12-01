@@ -70,6 +70,15 @@ fn emit_champ_select(app: &AppHandle, change: ChampChange) {
 fn emit_client_info(app: &AppHandle, change: InfoChange) {
     if let Some(phase) = &change.new_phase {
         crate::diag::lcu_phase(phase);
+        // Champ select is over and the game is loading: get the overlay (full or the compact
+        // champ-select view) off the screen right away instead of waiting for the spawn.
+        // Once per game: GameStart → InProgress must not re-hide an overlay you reopened.
+        static HIDDEN_THIS_GAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !hides_overlay(phase) {
+            HIDDEN_THIS_GAME.store(false, Ordering::Relaxed);
+        } else if !HIDDEN_THIS_GAME.swap(true, Ordering::Relaxed) && app.state::<AppState>().flag("autoHideInGame", true) {
+            crate::hide_main(app);
+        }
     }
     let _ = app.emit("client-info", change.info);
 }
@@ -93,6 +102,11 @@ pub fn local_client() -> reqwest::Client {
                 .expect("http client")
         })
         .clone()
+}
+
+/// Client phases where the game is loading or running ("Hide when the game starts").
+fn hides_overlay(phase: &str) -> bool {
+    matches!(phase, "GameStart" | "InProgress")
 }
 
 /// Live Client `gameData.gameMode` values with augment / stat-card offers: ARAM: Mayhem ("KIWI",
@@ -236,6 +250,13 @@ pub async fn run(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn overlay_hides_when_the_game_loads() {
+        assert!(hides_overlay("GameStart"));
+        assert!(hides_overlay("InProgress"));
+        assert!(!hides_overlay("ChampSelect"));
+        assert!(!hides_overlay("EndOfGame"));
+    }
     #[test]
     fn augment_scans_only_in_mayhem_and_arena() {
         assert!(is_augment_mode("KIWI"));

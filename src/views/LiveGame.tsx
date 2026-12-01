@@ -15,6 +15,9 @@ import type { Champion, PlayerState, StaticData } from "../engine/types";
 import { Card, Empty, Segmented, Spinner } from "../ui/controls";
 import { clock } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
+import { PickingIcon } from "../ui/PickingIcon";
+import { MoreTags, TagChip } from "./Scout";
+import { scoutTags, type ScoutTag } from "../engine/sources/opggProfile";
 import { Icon, type IconName } from "../ui/icons";
 import { ItemIcon } from "../ui/ItemIcon";
 import { LiveOffers } from "./Augments";
@@ -60,7 +63,9 @@ function PlayerCard({
   hovering,
   player,
   data,
+  tags,
 }: {
+  tags?: ScoutTag[];
   champion?: Champion;
   name?: string;
   role?: string;
@@ -76,7 +81,7 @@ function PlayerCard({
     <article className={`lp-card ${isMe ? "lp-me" : ""} ${hovering ? "lp-hover" : ""} ${champion ? "" : "lp-empty"}`} data-champion={champion?.id}>
       <div className="lp-head">
         <span className="lp-icon">
-          {champion ? <GameIcon src={champion.icon} name={champion.name} size={38} round /> : <span className="lp-icon-empty" aria-hidden="true" />}
+          {champion ? <GameIcon src={champion.icon} name={champion.name} size={38} round /> : <PickingIcon size={38} round />}
           {player && player.level > 1 && <span className="lp-lvl tnum">{player.level}</span>}
         </span>
         <div className="lp-id">
@@ -93,6 +98,14 @@ function PlayerCard({
         {champion && <span className={`lp-dmg-tag lp-tag-${champion.damage}`}>{tx(DMG_SHORT[champion.damage])}</span>}
       </div>
       {dmg && <DamageBar p={{ damage: dmg }} thin label={champion?.name} />}
+      {tags && tags.length > 0 && (
+        <div className="lp-tags">
+          {tags.slice(0, 2).map((t) => (
+            <TagChip key={t.label} tag={t} size="sm" />
+          ))}
+          <MoreTags tags={tags.slice(2)} className="lp-tag-more" />
+        </div>
+      )}
       {player && (player.kills || player.deaths || player.assists || showItems) ? (
         <div className="lp-game">
           <span className="lp-kda tnum">
@@ -218,8 +231,16 @@ function GameTeams({ d }: { d: Derived }) {
   const champsOf = (ps: PlayerState[]) => ps.map((p) => p.champion).filter((c): c is Champion => !!c);
   const allyChamps = useMemo(() => champsOf(allies), [allies]);
   const enemyChamps = useMemo(() => champsOf(game.enemies), [game.enemies]);
+  const profiles = useApp((s) => s.scout.profiles);
+  const queue = game.gameMode === "CLASSIC" ? "SOLORANKED" : game.gameMode;
+  // OP.GG scouting tags ("First time on X", "Loss streak", …) under each player, once loaded.
+  const tagsOf = (p: PlayerState) => {
+    const prof = p.riotId ? profiles[p.riotId] : undefined;
+    return typeof prof === "object" ? scoutTags(prof, { id: p.champion?.id ?? p.championName, name: p.champion?.name ?? p.championName }, queue, { position: p.position }) : undefined;
+  };
   const card = (p: PlayerState, i: number) => (
     <PlayerCard
+      tags={tagsOf(p)}
       key={`${p.championName}-${i}`}
       champion={p.champion}
       player={p}

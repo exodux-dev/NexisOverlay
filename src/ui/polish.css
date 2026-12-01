@@ -1358,3 +1358,38 @@
 .live-banner-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 /* Leave room so the bar never covers the end of the page. */
 .content-col:has(.live-banner) > .content { padding-bottom: 100px; }
+
+/* Champion not picked yet: grey tile, gold light circling its border. */
+.pick-slot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #2b2f36;
+  isolation: isolate;
+}
+.pick-slot-round { border-radius: 50%; }
+.pick-slot::before {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  z-index: -1;
+  background: conic-gradient(from 0deg, transparent 0deg 250deg, rgba(200, 170, 110, 0.35) 300deg, #f0d79a 345deg, transparent 360deg);
+  animation: pick-slot-spin 2.2s linear infinite;
+}
+.pick-slot::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #353a42, #262a30);
+}
+.pick-slot-round::after { border-radius: 50%; }
+@keyframes pick-slot-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pick-slot::before { animation: none; background: rgba(200, 170, 110, 0.55); }
+}

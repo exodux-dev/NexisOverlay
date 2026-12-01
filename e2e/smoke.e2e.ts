@@ -906,6 +906,8 @@ test("HUD opens a shop view while you're dead", async ({ start, context }) => {
   game.allPlayers[0].respawnTimer = 12.4;
   await emit(hud, "live-game", game);
   await expect(hud.locator(".nl-dead")).toHaveText("Dead · 13s · shop now");
+  // The timer counts down on its own between the game's updates (which come every ~1.5 s).
+  await expect(hud.locator(".nl-dead")).toHaveText("Dead · 11s · shop now", { timeout: 3500 });
   await expect(hud.locator(".nl-collapsed")).toHaveCount(0);
   await expect(hud.locator(".nl-sec").first()).toHaveClass(/nl-sec-shop/);
   game.allPlayers[0].isDead = false;
@@ -1421,4 +1423,21 @@ test("History offers a link to your OP.GG profile once your Riot ID and region a
   await tab(page, "history").click();
   await page.getByRole("button", { name: "Manage history" }).click();
   await expect(page.getByRole("menuitem", { name: /Copy OP\.GG link/ })).toHaveCount(1);
+});
+
+test("loading screen: scouting tags show under players on the Live page", async ({ start }) => {
+  const page = await start();
+  await emit(page, "live-game", liveGame());
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  // A losing streak with lots of deaths on a champion the player hasn't played.
+  const recent = Array.from({ length: 10 }, (_, i) => ({ result: i < 8 ? "LOSE" : "WIN", champion: "Lux", championKey: "Lux", kills: 2, deaths: 11, assists: 4, queue: "ARAM_MAYHEM" }));
+  await page.evaluate((recentGames) => {
+    const w = window as unknown as { __nexis: { devHooks: { set: (p: unknown) => void } } };
+    const profile = { riotId: "Powder#EUW", ranks: [], recent: recentGames, topChampions: [], source: "json" };
+    w.__nexis.devHooks.set({ scout: { region: "na", profiles: { "Powder#EUW": profile } } });
+  }, recent);
+  const card = page.locator(".lp-card", { has: page.locator(".lp-tags") });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(".sc-tag").first()).toBeVisible();
+  if (process.env.SHOT) await page.locator(".lt-game").screenshot({ path: process.env.SHOT });
 });

@@ -440,3 +440,21 @@
   border-radius: 4px;
   background: rgba(var(--ink-rgb), 0.06);
 }
+
+/* OP.GG scouting tags under a player (loading screen / in game). */
+.lp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.lp-tags .sc-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-tags {
+  --sc-good: var(--green);
+  --sc-bad: #ff6b7d;
+  --sc-warn: var(--orange);
+  --sc-info: var(--blue);
+  --sc-r: max(2px, calc(var(--radius) * 0.6));
+}

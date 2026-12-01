@@ -441,7 +441,15 @@ export function MiniHud() {
         <div className="nl-dead" role="status">
           <span className="nl-dead-dot" />
           {t("Dead")}
-          {live.respawnIn ? ` · ${live.respawnIn}s` : ""} · {t("shop now")}
+          {live.respawnIn ? (
+            <>
+              {" · "}
+              <RespawnCountdown seconds={live.respawnIn} />
+            </>
+          ) : (
+            ""
+          )}{" "}
+          · {t("shop now")}
         </div>
       );
       return (
@@ -1632,4 +1640,27 @@ function Icon({
       onError={() => setFailed(src)}
     />
   );
+}
+
+/**
+ * Respawn timer that counts down smoothly. The game's data only arrives every ~1.5 s, so the
+ * timer runs on its own clock and only re-syncs when the game's value drifts from it.
+ */
+function RespawnCountdown({ seconds }: { seconds: number }) {
+  const endAt = useRef(0);
+  const lastSeen = useRef<number | null>(null);
+  const [, tick] = useState(0);
+  // Only a new value from the game can re-sync the clock: on the first value, or when the game
+  // disagrees by more than a second (poll lag stays within that; a new death doesn't).
+  if (seconds !== lastSeen.current) {
+    lastSeen.current = seconds;
+    const now = performance.now();
+    if (!endAt.current || Math.abs((endAt.current - now) / 1000 - seconds) > 1.1) endAt.current = now + seconds * 1000;
+  }
+  useEffect(() => {
+    const id = window.setInterval(() => tick((n) => n + 1), 200);
+    return () => window.clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((endAt.current - performance.now()) / 1000));
+  return <span className="tnum">{left}s</span>;
 }
