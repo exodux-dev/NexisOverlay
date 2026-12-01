@@ -192,13 +192,13 @@ describe("death shop view", () => {
 });
 
 describe("HUD fade during play", () => {
-  it("wakes for death, augments, a skill point, gold for the next item and the opening", async () => {
+  it("wakes for death, augments, gold for the next item and the opening (not a skill point)", async () => {
     const { hudWakeReason } = await import("./hudLogic");
     const mid = { gameTime: 600 };
     expect(hudWakeReason(mid)).toBeUndefined();
     expect(hudWakeReason({ ...mid, dead: true })).toBe("dead");
     expect(hudWakeReason({ ...mid, augmentCards: true })).toBe("augments");
-    expect(hudWakeReason({ ...mid, pendingSkill: 1 })).toBe("skill");
+    expect(hudWakeReason({ ...mid, pendingSkill: 1 } as Parameters<typeof hudWakeReason>[0])).toBeUndefined();
     expect(hudWakeReason({ ...mid, canBuy: true })).toBe("buy");
     expect(hudWakeReason({ gameTime: 30 })).toBe("start");
   });

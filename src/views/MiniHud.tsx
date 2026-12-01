@@ -457,7 +457,6 @@ export function MiniHud() {
     const wake = hudWakeReason({
       dead: live?.me.dead,
       augmentCards: cardsUp,
-      pendingSkill: model.skill?.pending,
       // Your next core item, or any real purchase (800 g+) the shop suggests — not a lone component.
       canBuy:
         !!model.next?.affordable ||
