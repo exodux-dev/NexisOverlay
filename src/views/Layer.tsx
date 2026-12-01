@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { actions, devHooks, getState, registerDemo, useApp, useDerived } from "../app/store";
 import { rerollAdvice, type AugmentScore } from "../engine/augments";
 import type { OcrMatch } from "../engine/ocrMatch";
+import { statName, type StatCardScore } from "../engine/statPicks";
 import { MiniHud, useHudModel } from "./MiniHud";
 import { abilitySlotCss, hudOf } from "./hudSettings";
 import * as bridge from "../bridge";
@@ -49,6 +50,7 @@ export default function Layer() {
     <div className="nl-root" aria-hidden="true" key={lang}>
       <CaptureMask />
       <AugmentBadges />
+      <StatBadges />
       {/* One row at the top center: never stacks down into the badges (720p is tight). */}
       <div className="nl-top-notices">
         <PickReminder />
@@ -147,6 +149,45 @@ function AugmentBadges() {
           score={score}
           best={card.augment.name === shown.bestName}
           style={{ left: `${(region.x + card.x * region.w) * 100}vw`, ...anchor, animationDelay: `${i * 70}ms` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ stat badges
+
+/** Stat Anvil offer: a badge under each stat card, the best one for your champion highlighted. */
+function StatBadges() {
+  const region = useApp((s) => s.settings.scanRegion);
+  const badgeOffset = useApp((s) => s.settings.badgeOffset);
+  const placement = useApp((s) => s.settings.badgePlacement);
+  const { statOfferRanked } = useDerived();
+  const [shown, setShown] = useState<StatCardScore[] | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (statOfferRanked.length) {
+      setShown(statOfferRanked);
+      setVisible(true);
+      return;
+    }
+    setVisible(false);
+    const id = window.setTimeout(() => setShown(null), FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [statOfferRanked]);
+  if (!shown) return null;
+  const anchor = badgeAnchor(region, badgeOffset, placement);
+  const bestName = shown.length >= 2 ? shown[0].card.name : undefined;
+  const ordered = [...shown].sort((a, b) => a.card.x - b.card.x);
+  return (
+    <div key={ordered.map((s) => s.card.name).join("|")} className={`nl-badges nl-stat-badges ${visible ? "nl-in" : "nl-out"}`}>
+      {ordered.map((s, i) => (
+        <Badge
+          key={s.card.name}
+          name={s.card.name}
+          stat={s}
+          best={s.card.name === bestName}
+          style={{ left: `${(region.x + s.card.x * region.w) * 100}vw`, ...anchor, animationDelay: `${i * 70}ms` }}
         />
       ))}
     </div>
@@ -345,9 +386,13 @@ function CalibrationPreview() {
   );
 }
 
-function Badge({ name, score, best, style }: { name: string; score?: AugmentScore; best: boolean; style: CSSProperties }) {
-  const grade = score?.grade ?? "?";
-  const stat = score?.winRate ? (
+function Badge({ name, score, stat: statPick, best, style }: { name: string; score?: AugmentScore; stat?: StatCardScore; best: boolean; style: CSSProperties }) {
+  const grade = statPick?.grade ?? score?.grade ?? "?";
+  const stat = statPick ? (
+    <>
+      {t("Stat pick")} <small>· {statPick.card.stats.map((id) => t(statName(id))).join(" + ")}</small>
+    </>
+  ) : score?.winRate ? (
     <>
       {(score.winRate.rate * 100).toFixed(1)}% {score.winRate.metric === "top4" ? "Top 4" : "WR"}{" "}
       <small>
@@ -360,7 +405,7 @@ function Badge({ name, score, best, style }: { name: string; score?: AugmentScor
   ) : (
     t("Not rated")
   );
-  const reason = score?.reasons[0];
+  const reason = statPick ? statPick.reason : score?.reasons[0];
   return (
     <div className="nl-badge-pos" style={style}>
       <div className={`nl-badge nl-g-${grade.toLowerCase()} ${best ? "nl-best" : ""}`}>

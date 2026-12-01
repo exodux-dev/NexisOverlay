@@ -297,3 +297,33 @@
   background: var(--tier-d);
   color: #fff;
 }
+
+/* ------------------------------------------------------------------ stat picks (Stat Anvil) */
+
+.stat-pick-best {
+  margin-bottom: calc(10px * var(--d));
+  font-weight: 700;
+  color: var(--gold);
+}
+.stat-offer .stat-offer-values {
+  overflow-wrap: anywhere;
+}
+.stat-priority {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.stat-priority li {
+  display: grid;
+  grid-template-columns: 20px minmax(90px, auto) 1fr;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.stat-priority li .dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

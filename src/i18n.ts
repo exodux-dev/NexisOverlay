@@ -1035,4 +1035,28 @@ const DICT: Record<string, [string, string]> = {
 
   // Skill order "Start Q E W" (the starting-gold "Start" has its own entry)
   "Start||skill order": ["Empieza", "Começa"],
+
+  // Stat picks (Stat Anvil cards: engine/statPicks.ts)
+  "Stat pick": ["Elección de estadística", "Escolha de atributo"],
+  "Stat picks": ["Estadísticas a elegir", "Atributos a escolher"],
+  "Take {name}": ["Elige {name}", "Escolha {name}"],
+  "for {name}": ["para {name}", "para {name}"],
+  "Best stats for {name}": ["Mejores estadísticas para {name}", "Melhores atributos para {name}"],
+  "Found {n} stat options": ["{n} opciones de estadísticas encontradas", "{n} opções de atributos encontradas"],
+  Omnivamp: ["Omnivampirismo", "Omnivampirismo"],
+  "Life Steal": ["Robo de vida", "Roubo de vida"],
+  "Attack Damage": ["Daño de ataque", "Dano de ataque"],
+  "Ability Power": ["Poder de habilidad", "Poder de habilidade"],
+  "Attack Speed": ["Velocidad de ataque", "Velocidade de ataque"],
+  "Critical Strike Chance": ["Probabilidad de crítico", "Chance de acerto crítico"],
+  "Magic Resist": ["Resistencia mágica", "Resistência mágica"],
+  "Ability Haste": ["Aceleración de habilidades", "Aceleração de habilidade"],
+  "Move Speed": ["Velocidad de movimiento", "Velocidade de movimento"],
+  "Magic Penetration": ["Penetración mágica", "Penetração mágica"],
+  "Armor Penetration": ["Penetración de armadura", "Penetração de armadura"],
+  Tenacity: ["Tenacidad", "Tenacidade"],
+  "Heal and Shield Power": ["Poder de curación y escudo", "Poder de cura e escudo"],
+  "Adaptive Force": ["Fuerza adaptable", "Força adaptativa"],
+  Mana: ["Maná", "Mana"],
+  "Health Regen": ["Regeneración de vida", "Regeneração de vida"],
 };

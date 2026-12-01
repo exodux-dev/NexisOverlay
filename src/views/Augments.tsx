@@ -6,6 +6,7 @@ import { DataSourceBar } from "../ui/DataSourceBar";
 import { MODE_LABEL as GAME_MODE_LABEL, actions, useApp, webKey, type Derived } from "../app/store";
 import { combosFor, rerollAdvice, synergiesFor, type AugmentScore, type AugmentSynergy } from "../engine/augments";
 import { buildLabel, type AugmentCombo } from "../engine/sources/combos";
+import { statName, type StatCardScore, type StatScore } from "../engine/statPicks";
 import { norm } from "../engine/text";
 import type { AugmentRarity } from "../engine/types";
 import { Card, Empty, Kbd, Meter, Pill, Segmented, SkeletonCard, Spinner } from "../ui/controls";
@@ -151,6 +152,77 @@ function OfferCard({ s, best, ctx }: { s: AugmentScore; best: boolean; ctx: SynC
         {tx("Take")}
       </button>
     </article>
+  );
+}
+
+/** One stat option of a Stat Anvil offer (stat cards, not augments: nothing to "take"). */
+function StatOfferCard({ s, best }: { s: StatCardScore; best: boolean }) {
+  const values = s.card.stats.map((id) => (s.card.values?.[id] !== undefined ? `+${s.card.values[id]} ${tx(statName(id))}` : tx(statName(id))));
+  return (
+    <article className={`offer stat-offer ${best ? "offer-best" : ""}`} data-stat-card={s.card.name}>
+      {best && <span className="ribbon">{tx("#1 Pick")}</span>}
+      <div className="offer-grade-row">
+        <span className={`grade-big g-${s.grade}`}>{s.grade}</span>
+        <div className="offer-score">
+          <span className="offer-hint">{tx(GRADE_HINT[s.grade])}</span>
+          <span className="tnum dim small">{Math.round(s.score * 100)}/100</span>
+        </div>
+      </div>
+      <Meter value={s.score} tone={s.grade === "S" || s.grade === "A" ? "gold" : s.grade === "B" ? "blue" : "muted"} />
+      <h4 className="offer-name">{s.card.name}</h4>
+      <span className="dim small stat-offer-values">{values.join(" · ")}</span>
+      {s.reason && (
+        <ul className="offer-reasons">
+          <li>{te(s.reason)}</li>
+        </ul>
+      )}
+    </article>
+  );
+}
+
+/** "Stat pick": the Stat Anvil cards on screen, ranked for your champion. */
+function StatOfferPanel({ d }: { d: Derived }) {
+  const ranked = d.statOfferRanked;
+  if (!ranked.length) return null;
+  const best = ranked[0];
+  return (
+    <Card
+      title="Stat pick"
+      icon="spark"
+      className="stat-pick-card"
+      extra={
+        <button type="button" className="btn btn-ghost btn-sm" onClick={actions.clearStatOffer}>
+          {tx("Clear")}
+        </button>
+      }
+    >
+      <p className="small no-margin stat-pick-best" role="status">
+        {tf("Take {name}", { name: best.card.name })}
+        {d.baseChampion ? ` · ${tf("for {name}", { name: d.baseChampion.name })}` : ""}
+      </p>
+      <div className="offers">
+        {ranked.map((s, i) => (
+          <StatOfferCard key={s.card.name} s={s} best={i === 0 && ranked.length > 1} />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/** Stat picks priority for your champion: useful even when the scan misses the cards. */
+function StatPriority({ ranked, championName }: { ranked: StatScore[]; championName: string }) {
+  return (
+    <Card title="Stat picks" icon="check" collapseId="stat-picks" extra={<span className="dim small">{tf("Best stats for {name}", { name: championName })}</span>}>
+      <ol className="stat-priority">
+        {ranked.slice(0, 5).map((s) => (
+          <li key={s.id}>
+            <span className={`grade-mini g-${s.grade}`}>{s.grade}</span>
+            <strong>{tx(statName(s.id))}</strong>
+            <span className="dim small">{te(s.reason)}</span>
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
@@ -317,7 +389,11 @@ function ScanBanner() {
             <Icon name="warning" size={14} /> {scan.error}
           </div>
         )}
-        {scan.status === "done" && (
+        {scan.status === "done" && scan.stats ? (
+          <div className="scan-status scan-ok">
+            <Icon name="check" size={14} /> {tf("Found {n} stat options", { n: scan.stats })}
+          </div>
+        ) : scan.status === "done" && (
           <div className="scan-status scan-ok">
             <Icon name="check" size={14} /> {scan.ms !== undefined
               ? tf("Found {n} augments in {ms} ms", { n: scan.matches?.length ?? 0, ms: scan.ms })
@@ -572,6 +648,7 @@ export function AugmentsView({ d }: { d: Derived }) {
       <ChampionBar d={d} />
       <DataSourceBar d={d} />
       <ScanBanner />
+      <StatOfferPanel d={d} />
       <Card
         title="Offered now"
         icon="spark"
@@ -638,6 +715,7 @@ export function AugmentsView({ d }: { d: Derived }) {
           </div>
         )}
       </Card>
+      {d.baseChampion && (d.gameMode === "mayhem" || d.gameMode === "arena") && <StatPriority ranked={d.statPriority} championName={d.baseChampion.name} />}
       {d.baseChampion && (d.gameMode === "mayhem" || d.gameMode === "arena") && <LookForNext ranked={d.allRanked} ctx={synCtx} />}
       {combos?.length && d.baseChampion && d.gameMode === "mayhem" ? <CombosCard ctx={synCtx} championName={d.baseChampion.name} /> : null}
       {statsLoading && (d.gameMode === "mayhem" || d.gameMode === "arena") && d.statsProvider !== "riot" ? (

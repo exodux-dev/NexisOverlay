@@ -33,6 +33,7 @@ import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, source
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
 import { matchAugments, type OcrLine, type OcrMatch } from "../engine/ocrMatch";
+import { isStatOffer, matchStatCards, rankStatCards, rankStats, type StatCard, type StatCardScore, type StatScore } from "../engine/statPicks";
 import { findChampion, loadStaticData } from "../engine/staticData";
 import { analyzeEnemies, type ThreatReport } from "../engine/threat";
 import { applyVariant, pickVariant, variantsFor, type BuildVariant } from "../engine/variants";
@@ -415,6 +416,8 @@ export interface ScanState {
   ms?: number;
   lines?: OcrLine[];
   matches?: OcrMatch[];
+  /** Stat cards read by the scan (a Stat Anvil offer instead of augments). */
+  stats?: number;
 }
 
 /** When no game is running the user can explore any matchup. */
@@ -479,6 +482,8 @@ export interface State {
   scan: ScanState;
   /** Augment cards currently detected on screen (auto-detect), for the in-game badges. */
   cards: OcrMatch[];
+  /** Stat Anvil cards currently offered (scan / auto-detect). Never recorded as augments. */
+  statCards: StatCard[];
   /** League's shop window is open (read from the screen by the backend). */
   shopOpen: boolean;
   /** Who filled `offered`: background detection may replace its own picks, never the user's. */
@@ -536,6 +541,7 @@ let state: State = {
   offered: [],
   scan: { status: "idle" },
   cards: [],
+  statCards: [],
   shopOpen: false,
   offeredSource: "manual",
   tab: "home",
@@ -702,6 +708,10 @@ export interface Derived {
   gameModeDetected: boolean;
   offeredRanked: AugmentScore[];
   allRanked: AugmentScore[];
+  /** The stat cards on offer (Stat Anvil), best first for your champion. */
+  statOfferRanked: StatCardScore[];
+  /** Every stat option ranked for your champion (the "Stat picks" priority list). */
+  statPriority: StatScore[];
   skillPlan?: SkillPlan & { source: "stats" | "curated" | "generic" };
   /** 18 entries: which ability to level at each champion level. */
   levelOrder: SkillKey[];
@@ -744,6 +754,7 @@ function useDerivedCompute(): Derived {
   const web = useApp((s) => s.web);
   const myAugments = useApp((s) => s.myAugments);
   const offered = useApp((s) => s.offered);
+  const statCards = useApp((s) => s.statCards);
 
   // The mode picks the explore starting gold, so a mode switch must rebuild the stand-in game.
   const modeForGame = effectiveMode(state);
@@ -867,6 +878,8 @@ function useDerivedCompute(): Derived {
     () => rankAugments(offered.map(findAugment).filter((a): a is NonNullable<typeof a> => !!a), ctx),
     [offered, ctx],
   );
+  const statPriority = useMemo(() => rankStats({ champion, threat }), [champion, threat]);
+  const statOfferRanked = useMemo(() => rankStatCards(statCards, { champion, threat }), [statCards, champion, threat]);
 
   const skillPlan = useMemo(
     () => (baseChampion ? skillPlanFor(baseChampion, variant, variantIsDefault && statsSource === "global" ? championStats : undefined) : undefined),
@@ -884,7 +897,7 @@ function useDerivedCompute(): Derived {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const power = useMemo(() => scoreboardPower(game, data, { mode: gameMode, myChampion: champion }), [data, game?.me, game?.allies, game?.enemies, game?.gameMode, !game, gameMode, champion]);
   const mode: Derived["mode"] = live ? "live" : demo ? "demo" : champSelect ? "champselect" : "explore";
-  return { game, mode, champion, baseChampion, variants, variant, threat, plan, championStats, statsSource, statsProvider, source, position: lastPosition, roleGame: roleKey, roleOverridden: roles !== NO_OVERRIDES, gameMode, gameModeDetected, offeredRanked, allRanked, skillPlan, levelOrder, guide, advice, shop, power, choiceKey, choice };
+  return { game, mode, champion, baseChampion, variants, variant, threat, plan, championStats, statsSource, statsProvider, source, position: lastPosition, roleGame: roleKey, roleOverridden: roles !== NO_OVERRIDES, gameMode, gameModeDetected, offeredRanked, allRanked, statOfferRanked, statPriority, skillPlan, levelOrder, guide, advice, shop, power, choiceKey, choice };
 }
 
 /** Passive + Q/W/E/R info (names, icons, descriptions) for a champion; [] while loading. */
@@ -1061,6 +1074,9 @@ export const actions = {
   },
   clearOffered() {
     set({ offered: [], scan: { status: "idle" } });
+  },
+  clearStatOffer() {
+    set({ statCards: [] });
   },
   async scan() {
     if (!bridge.isTauri) {
@@ -1443,6 +1459,8 @@ async function recoverUnrecordedGame(snap: GameSnapshot, augments: string[], tim
 
 let missedScans = 0;
 let pendingCards = "";
+let missedStatScans = 0;
+let pendingStats = "";
 let pickTracker: PickTracker = NEW_TRACKER;
 
 /**
@@ -1460,7 +1478,22 @@ let lastTrace = "";
 function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: { lines: OcrLine[]; millis: number; bright?: number[] } }) {
   if (payload.auto) {
     // Background detection: update the in-game badges quietly.
-    const matches = payload.ok && payload.scan ? matchAugments(payload.scan.lines, AUGMENTS) : [];
+    const augMatches = payload.ok && payload.scan ? matchAugments(payload.scan.lines, AUGMENTS) : [];
+    // A Stat Anvil offer (stat cards, not augments): rated separately, never recorded as a pick.
+    const statOffer = payload.ok && payload.scan ? matchStatCards(payload.scan.lines) : undefined;
+    const statsUp = !!statOffer && isStatOffer(statOffer, augMatches.length);
+    const matches = statsUp ? [] : augMatches;
+    if (statsUp) {
+      missedStatScans = 0;
+      const sig = statOffer.cards.map((c) => c.name).join("|");
+      // The "Stat Anvil" label / shard titles are certain; bare stat names need the same cards twice.
+      const confirmed = statOffer.anvil || statOffer.shards >= 2 || offerConfirmed(statOffer.cards.length, sig, pendingStats);
+      pendingStats = sig;
+      if (confirmed && sig !== state.statCards.map((c) => c.name).join("|")) set({ statCards: statOffer.cards });
+    } else if (payload.ok) {
+      pendingStats = "";
+      if (state.statCards.length && ++missedStatScans >= 2) set({ statCards: [] });
+    }
     // Pick detection from the scans alone (the card left on screen after you choose).
     // A failed scan says nothing about the cards: don't count it as "no cards" for pick detection.
     const step = payload.ok
@@ -1507,7 +1540,13 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     set({ scan: { status: "error", error: payload.error ?? "Scan failed" }, tab: "augments" });
     return;
   }
-  const matches = matchAugments(payload.scan.lines, AUGMENTS);
+  const augMatches = matchAugments(payload.scan.lines, AUGMENTS);
+  const statOffer = matchStatCards(payload.scan.lines);
+  if (isStatOffer(statOffer, augMatches.length)) {
+    set({ tab: "augments", scan: { status: "done", ms: payload.scan.millis, lines: payload.scan.lines, matches: [], stats: statOffer.cards.length }, statCards: statOffer.cards });
+    return;
+  }
+  const matches = augMatches;
   set({
     tab: "augments",
     scan: {
@@ -1519,6 +1558,7 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     },
     offered: matches.map((m) => m.augment.name),
     offeredSource: "auto",
+    ...(matches.length ? { statCards: [] } : {}),
   });
 }
 
@@ -1757,7 +1797,7 @@ export async function init(view: "main" | "hud" = "main") {
     pendingCards = "";
     pickTracker = NEW_TRACKER;
     // The game is over (its record already holds the augments): nothing carries into the next one.
-    set({ live: null, cards: [], shopOpen: false, myAugments: [], offered: [], scan: { status: "idle" } });
+    set({ live: null, cards: [], statCards: [], shopOpen: false, myAugments: [], offered: [], scan: { status: "idle" } });
   });
   await bridge.on<ClientInfo>("client-info", (info) => {
     set({ clientInfo: info });

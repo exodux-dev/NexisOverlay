@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 // browser fallbacks (bridge.ts) + `window.__nexis` dev hooks + `nexis:*` events stand in for the
 // Tauri backend, and every external request is answered from e2e/fixtures (see e2e/support.ts).
 
-const PORT = 4319;
+const PORT = Number(process.env.PW_PORT) || 4319;
 // Sandboxes with a preinstalled Chromium (no browser download); CI runs `npx playwright install chromium`.
 const LOCAL_CHROMIUM = "/opt/pw-browsers/chromium";
 

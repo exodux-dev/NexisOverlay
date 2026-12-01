@@ -430,7 +430,7 @@ export function MiniHud() {
   const demo = useApp((s) => s.demo);
   const model = useHudModel();
   const editing = useHudEditing();
-  const cardsUp = useApp((s) => s.cards.length > 0);
+  const cardsUp = useApp((s) => s.cards.length > 0 || s.statCards.length > 0);
   const shopOpen = useApp((s) => s.shopOpen);
 
   if (!editing) {

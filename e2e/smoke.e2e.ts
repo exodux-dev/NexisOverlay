@@ -188,6 +188,61 @@ test("augment offer (Mayhem) shows ranked augments", async ({ start }) => {
   expect([...names].sort()).toEqual([...offer].sort());
 });
 
+// Arena "Stat Anvil" cards (modelled on a real screenshot): "<Stat> Shard" titles, the grey
+// "Stat Anvil" label and value lines whose icon glyph OCR reads as junk. Coordinates are 0..1.
+const statAnvilScan = (auto: boolean) => {
+  const at = (text: string, cx: number, cy: number, w = 0.2) => ({ text, x: cx - w / 2, y: cy - 0.015, w, h: 0.03 });
+  return {
+    ok: true,
+    ...(auto ? { auto: true } : {}),
+    scan: {
+      millis: 40,
+      lines: [
+        at("Attack Damage Shard", 0.18, 0.46),
+        at("Stat Anvil", 0.18, 0.5, 0.06),
+        at("+@ 35 Attack Damage.", 0.18, 0.56, 0.13),
+        at("Ability Power Shard", 0.49, 0.46),
+        at("Stat Anvil", 0.49, 0.5, 0.06),
+        at("+@ 50 Ability Power.", 0.49, 0.56, 0.13),
+        at("Unbreakable Shard", 0.81, 0.46),
+        at("Stat Anvil", 0.81, 0.5, 0.06),
+        at("+O 30 Armor.", 0.81, 0.56, 0.08),
+        at("+© 30 Magic Resist.", 0.81, 0.6, 0.11),
+      ],
+    },
+  };
+};
+
+test("stat offer (Stat Anvil) shows the stat pick for your champion", async ({ start, context }) => {
+  const page = await start();
+  await emit(page, "live-game", liveGame()); // Ahri: ability power first
+  await emit(page, "augment-scan", statAnvilScan(false));
+  await expect(tab(page, "augments")).toHaveAttribute("aria-current", "page");
+  const panel = page.locator(".stat-pick-card");
+  await expect(panel.locator("article.stat-offer")).toHaveCount(3);
+  await expect(panel.locator(".offer-best .offer-name")).toHaveText("Ability Power Shard");
+  await expect(panel.locator(".stat-pick-best")).toContainText("Take Ability Power Shard");
+  await expect(page.locator(".scan-ok")).toContainText("Found 3 stat options");
+  // Priority list for the champion, and nothing recorded as an augment.
+  await expect(page.locator(".stat-priority li").first()).toContainText("Ability Power");
+  expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual([]);
+  expect(await storeValue<string[]>(page, "(s) => s.offered")).toEqual([]);
+
+  // HUD window: background detection draws a badge per stat card, the best one marked.
+  const hud = await context.newPage();
+  await hud.goto("/?view=hud");
+  await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
+  await emit(hud, "live-game", liveGame());
+  await emit(hud, "augment-scan", statAnvilScan(true));
+  const badges = hud.locator(".nl-stat-badges .nl-badge");
+  await expect(badges).toHaveCount(3);
+  await expect(hud.locator(".nl-stat-badges .nl-best .nl-name")).toHaveText("Ability Power Shard");
+  // The cards close: the badges go away.
+  await emit(hud, "augment-scan", { ok: true, auto: true, scan: { millis: 40, lines: [] } });
+  await emit(hud, "augment-scan", { ok: true, auto: true, scan: { millis: 40, lines: [] } });
+  await expect(hud.locator(".nl-stat-badges")).toHaveCount(0);
+});
+
 test("game end shows the post-game summary with timeline", async ({ start }) => {
   const page = await start();
   await emit(page, "client-info", { phase: "InProgress", gameMode: "KIWI", queueId: 2400 });
