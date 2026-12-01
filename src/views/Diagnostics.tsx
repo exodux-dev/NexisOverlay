@@ -1,11 +1,11 @@
 // Settings → Diagnostics: live status of every moving part (League client, Live Client API, window
-// mode, hotkeys, HUD layer, augment OCR, stats sources, storage), the backend's event log, a
-// redacted "Copy diagnostics" report, and augment-detection calibration (test scan with a
-// screenshot preview, scan region + badge offset with a live preview on the in-game layer).
+// mode, hotkeys, HUD layer, augment OCR, stats sources, storage), the backend's event log and a
+// redacted "Copy diagnostics" report. Also the augment-detection test (a scan with a screenshot
+// preview) and the in-game preview toggle used by Settings → Detection & layout.
 
 import { tf, t as tx } from "../i18n";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BUILD, DEFAULT_SETTINGS, REPO_URL, actions, getState, useApp, type Settings } from "../app/store";
+import { useEffect, useMemo, useState } from "react";
+import { BUILD, REPO_URL, getState, useApp, type Settings } from "../app/store";
 import {
   getAppInfo,
   getDiagnostics,
@@ -25,7 +25,8 @@ import {
 import { ago, buildReport, clientEventsStatus, layerText, providerStatus, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
 import { AUGMENTS } from "../engine/augments";
 import { matchAugments, type OcrMatch } from "../engine/ocrMatch";
-import { Card, Empty, Toggle } from "../ui/controls";
+import { Card, Empty } from "../ui/controls";
+import { ToggleRow } from "./settingsUi";
 import { Icon } from "../ui/icons";
 import { toast } from "../ui/Toasts";
 import "./diagnostics.css";
@@ -322,7 +323,6 @@ export function DiagnosticsSection() {
         </ul>
       </Card>
       <LogCard diag={diag} />
-      <CalibrationCard />
     </>
   );
 }
@@ -355,44 +355,6 @@ function LogCard({ diag }: { diag: Diagnostics | null | undefined }) {
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-function MiniSlider({ label, value, min, max, step, format, onChange }: { label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void }) {
-  return (
-    <label className="slider">
-      <span className="slider-top">
-        <span className="field-label">{tx(label)}</span>
-        <span className="slider-val tnum">{format(value)}</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ "--fill": `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
-      />
-    </label>
-  );
-}
-
-/** Local value committed shortly after the user stops dragging (each save re-registers hotkeys). */
-function useCommitted<T>(value: T, commit: (v: T) => void, ms = 200): [T, (v: T) => void] {
-  const [local, setLocal] = useState(value);
-  const timer = useRef<number | undefined>(undefined);
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
-  useEffect(() => setLocal(value), [value]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  return [
-    local,
-    (v: T) => {
-      setLocal(v);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => commitRef.current(v), ms);
-    },
-  ];
-}
-
 interface TestResult {
   payload: ScanDebugPayload;
   region: Settings["scanRegion"];
@@ -402,33 +364,14 @@ interface TestResult {
   at: number;
 }
 
-function CalibrationCard() {
-  const settings = useApp((s) => s.settings);
-  const [region, setRegion] = useCommitted(settings.scanRegion, (scanRegion) => void actions.updateSettings({ scanRegion }));
-  const [offset, setOffset] = useCommitted(settings.badgeOffset, (badgeOffset) => void actions.updateSettings({ badgeOffset }));
+/**
+ * Settings → Detection: a one-off augment scan with the captured screen, the region it read and
+ * what matched. The scan region itself is edited with the sliders under Advanced.
+ */
+export function DetectionTest() {
+  const region = useApp((s) => s.settings.scanRegion);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
-  const [preview, setPreview] = useState(false);
-
-  // Mirror the HUD preview state; always switch it off when leaving this section.
-  useEffect(() => {
-    let alive = true;
-    let off: (() => void) | undefined;
-    void getHudPreview().then((v) => alive && setPreview(v));
-    void on<boolean>("hud-preview", (v) => setPreview(!!v)).then((u) => (alive ? (off = u) : u()));
-    return () => {
-      alive = false;
-      off?.();
-      void setHudPreview(false);
-    };
-  }, []);
-
-  const setR = (k: keyof Settings["scanRegion"], v: number) => {
-    const next = { ...region, [k]: v };
-    next.w = Math.min(next.w, 1 - next.x);
-    next.h = Math.min(next.h, 1 - next.y);
-    setRegion(next);
-  };
 
   const test = async () => {
     setBusy(true);
@@ -451,107 +394,94 @@ function CalibrationCard() {
   const shown = result?.region ?? region;
 
   return (
-    <Card title="Augment detection calibration" icon="scan" className="span-2 diag-card diag-calib">
-      <p className="dim small no-margin">
-        {tx(
-          "Open an augment choice in game (or a screenshot of one, full screen), then run a test. Nexis captures your screen once, shows what it read, and keeps nothing. Adjust the region until the augment names sit inside the box.",
-        )}
-      </p>
-      <div className="diag-calib-grid">
-        <div className="diag-calib-view">
-          <div className="diag-shot" style={scan?.screen ? { aspectRatio: `${scan.screen[0]} / ${scan.screen[1]}` } : undefined}>
-            {scan?.preview ? <img src={scan.preview} alt={tx("Captured screen (downscaled)")} /> : <div className="diag-shot-empty">{tx(busy ? "Capturing…" : "No capture yet")}</div>}
-            <div className="diag-shot-region" style={{ left: pct(shown.x), top: pct(shown.y), width: pct(shown.w), height: pct(shown.h) }}>
-              {scan?.lines.map((l, i) => (
-                <span
-                  key={i}
-                  className={`diag-ocr-box ${lineHit(i) ? "hit" : ""}`}
-                  title={lineHit(i) ? `${l.text} → ${lineHit(i)}` : l.text}
-                  style={{ left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, height: `${l.h * 100}%` }}
-                />
-              ))}
-            </div>
-            {result && (
-              <div className="diag-shot-current" style={{ left: pct(region.x), top: pct(region.y), width: pct(region.w), height: pct(region.h) }} title={tx("Region after your changes")} />
+    <div className="diag-calib-view">
+      <div className="diag-calib-buttons">
+        <button type="button" className="btn btn-sm" onClick={test} disabled={busy}>
+          <Icon name="scan" size={13} />
+          {tx(busy ? "Scanning…" : "Test augment detection")}
+        </button>
+        <span className="dim small">
+          {result && result.payload.ok && scan
+            ? `${tf("{n} lines in {ms} ms", { n: scan.lines.length, ms: scan.millis })} · ${new Date(result.at).toLocaleTimeString()}`
+            : tx("Open an augment choice in game first. One capture, nothing is kept.")}
+        </span>
+      </div>
+      <div className="diag-shot" style={scan?.screen ? { aspectRatio: `${scan.screen[0]} / ${scan.screen[1]}` } : undefined}>
+        {scan?.preview ? <img src={scan.preview} alt={tx("Captured screen (downscaled)")} /> : <div className="diag-shot-empty">{tx(busy ? "Capturing…" : "No capture yet")}</div>}
+        <div className="diag-shot-region" style={{ left: pct(shown.x), top: pct(shown.y), width: pct(shown.w), height: pct(shown.h) }}>
+          {scan?.lines.map((l, i) => (
+            <span
+              key={i}
+              className={`diag-ocr-box ${lineHit(i) ? "hit" : ""}`}
+              title={lineHit(i) ? `${l.text} → ${lineHit(i)}` : l.text}
+              style={{ left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, height: `${l.h * 100}%` }}
+            />
+          ))}
+        </div>
+        {result && <div className="diag-shot-current" style={{ left: pct(region.x), top: pct(region.y), width: pct(region.w), height: pct(region.h) }} title={tx("Region after your changes")} />}
+      </div>
+      {result && !result.payload.ok && (
+        <div className="settings-notice" role="alert">
+          <Icon name="warning" size={15} />
+          <span>{result.payload.error}</span>
+        </div>
+      )}
+      {result?.payload.ok && (
+        <div className="diag-ocr">
+          <div className="diag-matched">
+            <span className="field-label">{tx("Matched augments")}</span>
+            {result.matches.length ? (
+              result.matches.map((m) => (
+                <span key={m.augment.name} className="pill pill-teal">
+                  {m.augment.name} · {Math.round(m.confidence * 100)}%
+                </span>
+              ))
+            ) : (
+              <span className="dim small">
+                {tx("None.")} {tx(scan?.lines.length ? "Text was read but no augment name matched; check the region covers the card titles." : "No text read; the region may be off the cards.")}
+              </span>
             )}
           </div>
-          <div className="diag-calib-buttons">
-            <button type="button" className="btn btn-sm" onClick={test} disabled={busy}>
-              <Icon name="scan" size={13} />
-              {tx(busy ? "Scanning…" : "Test augment detection")}
-            </button>
-            {result && <span className="dim small">{result.payload.ok && scan ? `${tf("{n} lines in {ms} ms", { n: scan.lines.length, ms: scan.millis })} · ${new Date(result.at).toLocaleTimeString()}` : ""}</span>}
-          </div>
-          {result && !result.payload.ok && (
-            <div className="settings-notice" role="alert">
-              <Icon name="warning" size={15} />
-              <span>{result.payload.error}</span>
-            </div>
-          )}
-          {result?.payload.ok && (
-            <div className="diag-ocr">
-              <div className="diag-matched">
-                <span className="field-label">{tx("Matched augments")}</span>
-                {result.matches.length ? (
-                  result.matches.map((m) => (
-                    <span key={m.augment.name} className="pill pill-teal">
-                      {m.augment.name} · {Math.round(m.confidence * 100)}%
-                    </span>
-                  ))
-                ) : (
-                  <span className="dim small">
-                    {tx("None.")} {tx(scan?.lines.length ? "Text was read but no augment name matched; check the region covers the card titles." : "No text read; the region may be off the cards.")}
-                  </span>
-                )}
-              </div>
-              {!!scan?.lines.length && (
-                <ol className="diag-lines mono">
-                  {scan.lines.map((l, i) => (
-                    <li key={i} className={lineHit(i) ? "hit" : ""}>
-                      {l.text}
-                      {lineHit(i) && <span className="diag-line-hit"> → {lineHit(i)}</span>}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+          {!!scan?.lines.length && (
+            <ol className="diag-lines mono">
+              {scan.lines.map((l, i) => (
+                <li key={i} className={lineHit(i) ? "hit" : ""}>
+                  {l.text}
+                  {lineHit(i) && <span className="diag-line-hit"> → {lineHit(i)}</span>}
+                </li>
+              ))}
+            </ol>
           )}
         </div>
-        <div className="diag-calib-controls">
-          <MiniSlider label="Region left" value={region.x} min={0} max={0.9} step={0.005} format={pct} onChange={(v) => setR("x", v)} />
-          <MiniSlider label="Region top" value={region.y} min={0} max={0.9} step={0.005} format={pct} onChange={(v) => setR("y", v)} />
-          <MiniSlider label="Region width" value={region.w} min={0.1} max={1} step={0.005} format={pct} onChange={(v) => setR("w", v)} />
-          <MiniSlider label="Region height" value={region.h} min={0.1} max={1} step={0.005} format={pct} onChange={(v) => setR("h", v)} />
-          <MiniSlider
-            label="Badge vertical offset"
-            value={offset}
-            min={-0.1}
-            max={0.1}
-            step={0.0025}
-            format={(v) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`}
-            onChange={setOffset}
-          />
-          <Toggle
-            checked={preview}
-            onChange={(v) => {
-              setPreview(v);
-              void setHudPreview(v);
-            }}
-            label="Preview on the game screen"
-            sub="Draws the region and sample badges on the in-game layer (click-through, turns off after 3 min)"
-          />
-          <div className="diag-calib-buttons">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => void actions.updateSettings({ scanRegion: DEFAULT_SETTINGS.scanRegion, badgeOffset: DEFAULT_SETTINGS.badgeOffset })}
-            >
-              <Icon name="refresh" size={13} />
-              {tx("Reset region & offset")}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Card>
+      )}
+    </div>
+  );
+}
+
+/** Draws the scan region and sample badges on the in-game layer; always off again when Settings closes. */
+export function GamePreviewToggle() {
+  const [preview, setPreview] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let off: (() => void) | undefined;
+    void getHudPreview().then((v) => alive && setPreview(v));
+    void on<boolean>("hud-preview", (v) => setPreview(!!v)).then((u) => (alive ? (off = u) : u()));
+    return () => {
+      alive = false;
+      off?.();
+      void setHudPreview(false);
+    };
+  }, []);
+  return (
+    <ToggleRow
+      checked={preview}
+      onChange={(v) => {
+        setPreview(v);
+        void setHudPreview(v);
+      }}
+      title="Preview on the game screen"
+      hint="Shows the scan region and sample badges in game"
+      tip="Draws the region and sample badges on the in-game layer (click-through, turns off after 3 min)"
+    />
   );
 }

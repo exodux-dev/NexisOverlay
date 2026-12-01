@@ -476,10 +476,10 @@ test("game end shows the post-game summary with timeline", async ({ start }) => 
 test("settings sections render, including mocked diagnostics", async ({ start }) => {
   const page = await start();
   await tab(page, "settings").click();
-  for (const s of ["general", "hotkeys", "appearance", "overlay", "data", "about"]) {
+  for (const s of ["general", "hotkeys", "appearance", "overlay", "detection", "data", "about"]) {
     await page.locator(`[data-section="${s}"]`).click();
     await expect(page.locator(`[data-section="${s}"]`)).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(`.settings-grid.settings-${s} .card`).first()).toBeVisible();
+    await expect(page.locator(`.sx-page.settings-${s}`).locator(".sg-group, .card").first()).toBeVisible();
   }
   await page.locator('[data-section="diagnostics"]').click();
   await expect(page.locator(".diag-row").first()).toBeVisible();
@@ -1196,6 +1196,46 @@ test("Settings search finds settings across tabs", async ({ start }) => {
   await expect(page.locator(".view-settings")).toContainText("No settings match");
   await search.fill("");
   await expect(page.locator('[data-section="general"]')).toHaveAttribute("aria-selected", "true");
+});
+
+test("Detection & layout: screen reading, positions and calibration in one section", async ({ start }) => {
+  const page = await start({ path: "/?settings=detection" });
+  await tab(page, "settings").click();
+  await expect(page.locator('[data-section="detection"]')).toHaveAttribute("aria-selected", "true");
+  const body = page.locator(".sx-page.settings-detection");
+  for (const label of ["Auto-detect augments", "Detect your pick", "Detect the shop", "Edit layout in game", "Badge position", "Preview on the game screen"])
+    await expect(body.getByText(label, { exact: true }).first()).toBeVisible();
+  await expect(body.getByRole("button", { name: "Test augment detection" })).toBeVisible();
+  // Calibration numbers are folded away under Advanced.
+  await expect(body.getByText("Region left", { exact: true })).toHaveCount(0);
+  const adv = body.getByRole("button", { name: /Advanced/ });
+  await expect(adv).toHaveAttribute("aria-expanded", "false");
+  await adv.click();
+  await expect(body.getByText("Region left", { exact: true })).toBeVisible();
+  await expect(body.getByText("Ability bar: spacing", { exact: true })).toBeVisible();
+  // Toggles save straight away.
+  await body.getByRole("switch").first().click();
+  expect(await storeValue<boolean>(page, "(s) => s.settings.autoDetectAugments")).toBe(false);
+  // The HUD section links over here for positions.
+  await page.locator('[data-section="overlay"]').click();
+  await page.locator(".sx-page.settings-overlay").getByRole("button", { name: "Detection & layout" }).click();
+  await expect(page.locator('[data-section="detection"]')).toHaveAttribute("aria-selected", "true");
+});
+
+test("Settings search opens Advanced rows and jumps to their section", async ({ start }) => {
+  const page = await start();
+  await tab(page, "settings").click();
+  const search = page.getByRole("textbox", { name: "Search settings" });
+  await search.fill("region left");
+  const results = page.locator(".sx-results");
+  await expect(results.getByText("Region left", { exact: true })).toBeVisible();
+  await expect(results.getByText("Auto-detect augments", { exact: true })).toBeHidden();
+  // Matches the longer explanation in the tooltip too.
+  await search.fill("respawn time");
+  await expect(results.getByText("Shop view while dead", { exact: true })).toBeVisible();
+  await results.getByRole("button", { name: "In-game HUD" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator('[data-section="overlay"]')).toHaveAttribute("aria-selected", "true");
 });
 
 test("HUD fades during play and wakes when there's a reason to look", async ({ start, context }) => {

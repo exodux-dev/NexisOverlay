@@ -8,6 +8,7 @@ import { tf, t as tx } from "../i18n";
 import { Spinner } from "./controls";
 import { Icon } from "./icons";
 import { Tip } from "./Tip";
+import { openSettingsSection } from "../views/settingsUi";
 import "./import-league.css";
 
 /** Whether the League client is reachable (polled every 10 s while mounted; cheap on the backend). */
@@ -50,6 +51,7 @@ export function ImportToLeagueButton() {
 
   const onClick = async () => {
     if (!enabled) {
+      openSettingsSection("general");
       actions.setTab("settings");
       return;
     }
