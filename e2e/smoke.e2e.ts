@@ -1213,3 +1213,22 @@ test("keyboard: What's new and the champion picker take focus, Esc closes only t
   await expect(all).toBeFocused();
   expect(await hides()).toBe(0);
 });
+
+test("return-to-game bar shows on other tabs during a live game and goes back", async ({ start }) => {
+  const page = await start();
+  await emit(page, "live-game", liveGame());
+  await tab(page, "build").click();
+  await expect(page.locator(".live-banner")).toHaveCount(0);
+  await tab(page, "history").click();
+  const bar = page.locator(".live-banner");
+  await expect(bar).toContainText("Live game");
+  await bar.getByRole("button", { name: "Return to game" }).click();
+  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  await expect(bar).toHaveCount(0);
+  // Closing it keeps it hidden for the rest of this game.
+  await tab(page, "tiers").click();
+  await page.locator(".live-banner-close").click();
+  await expect(bar).toHaveCount(0);
+  await tab(page, "history").click();
+  await expect(bar).toHaveCount(0);
+});

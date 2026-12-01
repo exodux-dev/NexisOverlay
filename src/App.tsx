@@ -23,6 +23,7 @@ import { BuildView } from "./views/Build";
 import { ChampSelectView } from "./views/ChampSelect";
 import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
+import { LiveGameBanner } from "./ui/LiveGameBanner";
 
 // The Guide view is developed separately; glob-import it so the app still builds if it's absent.
 const guideModules = import.meta.glob<{ default: ComponentType }>("./views/Guide.tsx");
@@ -217,13 +218,16 @@ export default function App() {
       {ready && (
         <div className="body" key={`body-${lang}`}>
           <Nav />
-          <main className="content" key={tab}>
-            <ErrorBoundary label={tab}>
-              <Suspense fallback={null}>
-                <View tab={tab} d={derived} />
-              </Suspense>
-            </ErrorBoundary>
-          </main>
+          <div className="content-col">
+            <main className="content" key={tab}>
+              <ErrorBoundary label={tab}>
+                <Suspense fallback={null}>
+                  <View tab={tab} d={derived} />
+                </Suspense>
+              </ErrorBoundary>
+            </main>
+            <LiveGameBanner />
+          </div>
         </div>
       )}
       {ready && <Onboarding />}
