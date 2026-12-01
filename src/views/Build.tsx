@@ -330,7 +330,7 @@ function MatchupBar({ d }: { d: Derived }) {
         <span className="vs">VS</span>
         <TeamIcons players={game.enemies} />
       </div>
-      {d.mode === "demo" && <span className="demo-flag-pill">{tx("Demo game \u00b7 turn off at the bottom left")}</span>}
+      {d.mode === "demo" && <span className="demo-flag-pill">{tx("Demo game \u00b7 turn off in the menu bar")}</span>}
     </div>
   );
 }
@@ -457,7 +457,7 @@ function ChampSelectPanel() {
       <div className="cs-note">
         <Icon name="info" size={15} />
         {tx("Enemy team appears once the game loads — counters update automatically.")}
-        <button type="button" className="btn btn-sm cs-to-helper" onClick={() => actions.setTab("champselect")}>
+        <button type="button" className="btn btn-sm cs-to-helper" onClick={() => actions.setTab("live")}>
           <Icon name="user" size={13} /> {tx("Pick helper")}
         </button>
       </div>
@@ -685,7 +685,8 @@ function YourBestPicks({ d }: { d: Derived }) {
   );
 }
 
-export function BuildView({ d }: { d: Derived }) {
+/** The build page. `embedded`: inside the Live game page, which shows the teams itself. */
+export function BuildView({ d, embedded = false }: { d: Derived; embedded?: boolean }) {
   const startGold = useApp((s) => s.settings.startGold);
   const data = useApp((s) => s.data);
   const plan = d.plan;
@@ -694,10 +695,10 @@ export function BuildView({ d }: { d: Derived }) {
   const statsLoading = useApp((s) => (d.baseChampion && s.settings.webStats ? s.web.champions[webKey(d.gameMode, d.baseChampion.id, d.position)] === "loading" : false));
   const showSkeleton = statsLoading && (d.statsProvider === "none" || d.statsProvider === "personal");
   return (
-    <div className="view view-build">
-      {d.mode === "explore" && <ExplorePanel d={d} />}
-      {d.mode === "champselect" && <ChampSelectPanel />}
-      {(d.mode === "live" || d.mode === "demo") && d.game && <MatchupBar d={d} />}
+    <div className={`view view-build ${embedded ? "view-build-embedded" : ""}`}>
+      {!embedded && d.mode === "explore" && <ExplorePanel d={d} />}
+      {!embedded && d.mode === "champselect" && <ChampSelectPanel />}
+      {!embedded && (d.mode === "live" || d.mode === "demo") && d.game && <MatchupBar d={d} />}
       {d.baseChampion && (
         <div className="meta-row">
           <StyleBar d={d} />

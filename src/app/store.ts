@@ -44,7 +44,7 @@ import type { ChampionSpell } from "../engine/types";
 import { useEffect, useState } from "react";
 import type { Champion, ChampionStats, GameSnapshot, MatchRecord, PlayerState, Playstyle, StaticData, StatsDataset } from "../engine/types";
 
-export type Tab = "champselect" | "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "settings";
+export type Tab = "live" | "champselect" | "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "settings";
 
 export type { GameModeKind } from "../engine/mode";
 export { modeFromGameMode } from "../engine/mode";
@@ -145,6 +145,8 @@ export interface Settings {
   autoShowChampSelect: boolean;
   /** Champ select opens the full overlay instead of the compact side view. */
   champSelectFull: boolean;
+  /** Live game page during a game: the players (teams, damage split) first, or your build first. */
+  liveOrder: "players" | "build";
   /** Launch to the tray without opening the window (it still opens in champ select / by hotkey). */
   startHidden: boolean;
   /** Hide the overlay when the game starts (so it's never over your screen at spawn). */
@@ -234,6 +236,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoShowChampSelect: true,
   startHidden: false,
   champSelectFull: false,
+  liveOrder: "players",
   autoHideInGame: true,
   showPostGame: true,
   leaguePath: "",
@@ -357,6 +360,7 @@ function finishNormalize(s: Settings): Settings {
   if (typeof s.streamerMode !== "boolean") s.streamerMode = false;
   if (typeof s.srRole !== "string") s.srRole = "";
   if (typeof s.alwaysOnTop !== "boolean") s.alwaysOnTop = false;
+  if (s.liveOrder !== "players" && s.liveOrder !== "build") s.liveOrder = "players";
   if (!LANGUAGES.some((l) => l.value === s.language)) s.language = "en";
   {
     const d = s.discord as Partial<Settings["discord"]> | undefined;
@@ -407,10 +411,12 @@ export interface ChampSelectState {
   /** Your assigned role on Summoner's Rift (top/jungle/middle/bottom/utility), if any. */
   position?: string;
   me?: Champion;
+  /** The champion you're hovering (pick intent) while nothing is locked in; undefined once `me` is set. */
+  hover?: Champion;
   team: Champion[];
   bench: Champion[];
   /** Your team in pick order, with Riot IDs when the client shows them. */
-  mates?: Array<{ riotId?: string; champion?: Champion; position?: string; isMe: boolean }>;
+  mates?: Array<{ riotId?: string; champion?: Champion; position?: string; isMe: boolean; hover?: Champion }>;
 }
 
 export interface ScanState {
@@ -646,7 +652,8 @@ export function currentGame(s: State): GameSnapshot | null {
   // Champ select: your pick, unless you clicked another option (pick helper / pick bar) to see its
   // build; that preview lasts until your own pick changes.
   const preview = s.champSelect && s.explore.source === "manual" && s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined;
-  const champ = preview ?? s.champSelect?.me ?? (s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined);
+  // Nothing locked in yet: the champion you're hovering, so its build shows right away.
+  const champ = preview ?? s.champSelect?.me ?? s.champSelect?.hover ?? (s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined);
   if (!champ) return null;
   const mk = (c: Champion, team: "ORDER" | "CHAOS", isMe = false): PlayerState => ({
     championName: c.name,
@@ -1297,7 +1304,7 @@ export function useLeagueAutoImport(d: Derived) {
 
 interface ChampSelectRaw {
   localPlayerCellId?: number;
-  myTeam?: Array<{ cellId: number; championId: number; assignedPosition?: string; gameName?: string; tagLine?: string; nameVisibilityType?: string }>;
+  myTeam?: Array<{ cellId: number; championId: number; championPickIntent?: number; assignedPosition?: string; gameName?: string; tagLine?: string; nameVisibilityType?: string }>;
   benchChampions?: Array<{ championId: number }>;
   benchEnabled?: boolean;
 }
@@ -1306,9 +1313,13 @@ function parseChampSelect(raw: ChampSelectRaw | null, data: StaticData): ChampSe
   if (!raw || !raw.myTeam) return null;
   const byKey = (k: number) => data.championsByKey.get(k);
   const meCell = raw.myTeam.find((p) => p.cellId === raw.localPlayerCellId);
+  // Hover (pick intent): only while nothing is locked in that slot.
+  const hoverOf = (p: { championId: number; championPickIntent?: number }) => (!byKey(p.championId) && p.championPickIntent ? byKey(p.championPickIntent) : undefined);
+  const hover = meCell ? hoverOf(meCell) : undefined;
   return {
     position: meCell?.assignedPosition || undefined,
     me: meCell ? byKey(meCell.championId) : undefined,
+    ...(hover ? { hover } : {}),
     team: raw.myTeam.map((p) => byKey(p.championId)).filter((c): c is Champion => !!c),
     // Riot IDs only when the client shows them (hidden in ranked solo / duo champ select).
     mates: raw.myTeam.map((p) => ({
@@ -1316,6 +1327,7 @@ function parseChampSelect(raw: ChampSelectRaw | null, data: StaticData): ChampSe
       champion: byKey(p.championId),
       position: p.assignedPosition || undefined,
       isMe: p.cellId === raw.localPlayerCellId,
+      ...(hoverOf(p) ? { hover: hoverOf(p) } : {}),
     })),
     bench: (raw.benchChampions ?? []).map((b) => byKey(b.championId)).filter((c): c is Champion => !!c),
   };
@@ -1367,7 +1379,8 @@ function onLiveGame(raw: AllGameDataRaw) {
     toastedBuild.clear();
     set({ myAugments: [], offered: [], scan: { status: "idle" }, demo: false, intel: [] });
   }
-  if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "build" as Tab } : {}) });
+  const fromChampSelect = !!state.champSelect;
+  if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "live" as Tab } : {}) });
   // Scoreboard intel: what changed since the last snapshot (items completed, levels, fights).
   if (intelPrev && state.data && !snap.loading) {
     const ev = diffSnapshots(intelPrev, snap, state.data);
@@ -1375,10 +1388,11 @@ function onLiveGame(raw: AllGameDataRaw) {
   }
   if (!snap.loading) intelPrev = snap;
   if (currentView === "main" && state.data) timelineRec = stepTimeline(timelineRec, snap, state.data);
-  // Open the scouting view once per game while loading (only matters if the overlay is open).
-  if (snap.loading && tabSwitchedFor !== key && currentView === "main") {
+  // Open the Live game page once per game: on the loading screen, straight from champ select or
+  // from Home (only matters if the overlay is open; never mid-change in Settings).
+  if (tabSwitchedFor !== key && currentView === "main" && !snap.ended && (snap.loading || fromChampSelect || state.tab === "home")) {
     tabSwitchedFor = key;
-    set({ tab: "enemies" });
+    if (state.tab !== "settings") set({ tab: "live" });
   }
   void scoutPlayers(snap, key);
   if (snap.me.champion) rememberChampion(snap.me.champion.id);
@@ -1556,18 +1570,17 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     return;
   }
   if (!payload.ok || !payload.scan) {
-    set({ scan: { status: "error", error: payload.error ?? "Scan failed" }, tab: "augments" });
+    set({ scan: { status: "error", error: payload.error ?? "Scan failed" } });
     return;
   }
   const augMatches = matchAugments(payload.scan.lines, AUGMENTS);
   const statOffer = matchStatCards(payload.scan.lines);
   if (isStatOffer(statOffer, augMatches.length)) {
-    set({ tab: "augments", scan: { status: "done", ms: payload.scan.millis, lines: payload.scan.lines, matches: [], stats: statOffer.cards.length }, statCards: statOffer.cards });
+    set({ scan: { status: "done", ms: payload.scan.millis, lines: payload.scan.lines, matches: [], stats: statOffer.cards.length }, statCards: statOffer.cards });
     return;
   }
   const matches = augMatches;
   set({
-    tab: "augments",
     scan: {
       status: matches.length ? "done" : "error",
       error: matches.length ? undefined : "No augment names recognized. Press the scan hotkey while the augment cards are on screen, or adjust the scan region in Settings.",
@@ -1827,11 +1840,15 @@ export async function init(view: "main" | "hud" = "main") {
     const cs = state.data ? parseChampSelect(raw, state.data) : null;
     const fresh = !!cs && !state.champSelect;
     const prevMe = state.champSelect?.me?.id;
+    const prevHover = state.champSelect?.hover?.id;
     // A real champ select ends the demo game.
     set(cs && state.demo ? { champSelect: cs, demo: false } : { champSelect: cs });
-    // Champ select opens its own tab (not from Settings, mid-change); when it ends that tab goes away.
-    if (fresh && currentView === "main" && state.tab !== "settings") set({ tab: "champselect" });
-    if (!cs && state.tab === "champselect") set({ tab: "build" });
+    // Champ select opens the Live game page (not from Settings, mid-change). When nothing is on any
+    // more (a dodge), App leaves that page for Home; a game starting keeps it.
+    if (fresh && currentView === "main" && state.tab !== "settings") set({ tab: "live" });
+    // A champion browsed by hand before queueing isn't a pick preview: until you hover or lock one,
+    // champ select shows suggested picks.
+    if (fresh && state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, source: "detected" } }));
     // A new game is starting: augments marked in an earlier game don't belong to it.
     if (fresh && !state.live) set({ myAugments: [], offered: [] });
     if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
@@ -1839,6 +1856,12 @@ export async function init(view: "main" | "hud" = "main") {
     // A new champ select with an assigned role replaces a role picked by hand earlier (even when
     // it's the same role as last time, so a browsed role never leaks into this game's build).
     if (fresh && cs?.position && state.settings.srRole && currentView === "main") void actions.updateSettings({ srRole: "" });
+    // A new hover replaces a pick-helper preview, so the build follows what you're hovering.
+    if (cs && !cs.me && cs.hover && cs.hover.id !== prevHover) {
+      const id = cs.hover.id;
+      if (state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, champion: id, source: "detected" } }));
+      if (state.settings.webStats) void ensureChampionStats(effectiveMode(state), id);
+    }
     if (cs?.me) {
       // Only when your pick changes: a champion clicked in the pick helper stays previewed meanwhile.
       if (cs.me.id !== prevMe) rememberChampion(cs.me.id);
@@ -1855,9 +1878,27 @@ export async function init(view: "main" | "hud" = "main") {
   await bridge.on<boolean>("shop-open", (open) => set({ shopOpen: !!open }));
   if (view === "hud") await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
   if (view === "main") {
-    await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" }, tab: "augments" }));
-    await bridge.on<Tab>("navigate", (tab) => set({ tab }));
+    // A scan's result shows on the Live game page (and Augments): it doesn't switch tabs.
+    await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" } }));
+    await bridge.on<Tab>("navigate", (tab) => set({ tab: navigateTarget(tab) }));
   }
+}
+
+/** The League client is past champ select, loading or running the game. */
+function gameStarting(info: ClientInfo | null): boolean {
+  return !!info?.phase && ["GameStart", "InProgress", "Reconnect"].includes(info.phase);
+}
+
+/** Whether the Live game page has something to show: champ select, a game (or one loading), the demo. */
+export function liveTabAvailable(s: State): boolean {
+  return !!s.champSelect || !!s.live || s.demo || gameStarting(s.clientInfo);
+}
+
+/** Backend `navigate` requests: champ select and in-game augment scans land on the Live game page. */
+function navigateTarget(tab: Tab): Tab {
+  if (tab === "champselect") return "live";
+  if (tab === "augments" && (state.live || state.champSelect)) return "live";
+  return tab;
 }
 
 /** Test/dev hook: feed a raw Live Client payload or scan result directly. */

@@ -726,3 +726,56 @@ export function AugmentsView({ d }: { d: Derived }) {
     </div>
   );
 }
+
+/**
+ * Live game page: the augment or stat cards on screen right now, ranked (nothing when no offer is
+ * up). Detection and the scan hotkey fill it; it never switches tabs on its own.
+ */
+export function LiveOffers({ d }: { d: Derived }) {
+  const mine = useApp((s) => s.myAugments);
+  const scan = useApp((s) => s.scan);
+  const combos = useCombos();
+  const synCtx = useMemo<SynCtx>(() => ({ combos, owned: mine, champion: d.champion ?? d.baseChampion }), [combos, mine, d.champion, d.baseChampion]);
+  const offered = d.offeredRanked;
+  const scanning = scan.status === "scanning";
+  const scanError = scan.status === "error" ? scan.error : undefined;
+  if (!offered.length && !d.statOfferRanked.length && !scanning && !scanError) return null;
+  return (
+    <div className="live-offers" role="region" aria-label={tx("Offered now")}>
+      {(scanning || scanError) && (
+        <div className={`live-offers-scan ${scanError ? "scan-error" : ""}`} role="status">
+          {scanning ? <Spinner size={13} /> : <Icon name="warning" size={14} />}
+          <span>{scanning ? tx("Scanning screen…") : tx(scanError ?? "")}</span>
+          {scanError && !offered.length && (
+            <button type="button" className="icon-btn icon-btn-sm" onClick={actions.clearOffered} aria-label={tx("Hide")} title={tx("Hide")}>
+              <Icon name="close" size={13} />
+            </button>
+          )}
+        </div>
+      )}
+      <StatOfferPanel d={d} />
+      {offered.length > 0 && (
+        <Card
+          title="Offered now"
+          icon="spark"
+          className="live-offer-card"
+          extra={
+            <>
+              {d.baseChampion && <Pill tone="teal">{tf("Ranked for {name}", { name: d.baseChampion.name })}</Pill>}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={actions.clearOffered}>
+                {tx("Clear")}
+              </button>
+            </>
+          }
+        >
+          <RerollBanner offered={offered} />
+          <div className="offers">
+            {offered.map((s, i) => (
+              <OfferCard key={s.augment.name} s={s} best={i === 0 && offered.length > 1} ctx={synCtx} />
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

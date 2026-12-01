@@ -930,6 +930,22 @@ function GeneralSection() {
             )}
           </span>
         </div>
+        <div className="field">
+          <span className="field-label">{tr("Live game order")}</span>
+          <Segmented<Settings["liveOrder"]>
+            size="sm"
+            label={tr("Live game order")}
+            value={s.liveOrder}
+            onChange={(liveOrder) => update({ liveOrder })}
+            options={[
+              { value: "players", label: "Players first" },
+              { value: "build", label: "Build first" },
+            ]}
+          />
+          <span className="field-hint">
+            {tr(s.liveOrder === "build" ? "The Live game page shows your build first, then both teams." : "The Live game page shows both teams and their damage first, then your build.")}
+          </span>
+        </div>
         <Toggle
           checked={s.startHidden}
           onChange={(v) => update({ startHidden: v })}

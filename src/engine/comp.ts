@@ -115,6 +115,13 @@ function damageOf(c: CompChampion): { ad: number; ap: number; tr: number } {
   return c.damage === "ad" ? { ad: rest, ap: 0, tr } : { ad: 0, ap: rest, tr };
 }
 
+/** One champion's damage split as shares (ad + ap + true = 1). */
+export function championDamage(c: CompChampion): { ad: number; ap: number; true: number } {
+  const d = damageOf(c);
+  const sum = d.ad + d.ap + d.tr || 1;
+  return { ad: d.ad / sum, ap: d.ap / sum, true: d.tr / sum };
+}
+
 const CARRY = new Set<Champion["archetype"]>(["adc_crit", "adc_onhit", "adc_caster", "mage_dps", "mage_poke", "ap_onhit"]);
 
 export function analyzeComp(champs: CompChampion[], mode: GameModeKind = "sr"): CompProfile {

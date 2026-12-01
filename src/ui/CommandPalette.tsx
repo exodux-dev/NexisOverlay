@@ -20,14 +20,15 @@ interface Command {
   run: () => void;
 }
 
-const TABS: Array<{ tab: Tab; label: string; icon: IconName }> = [
+const TABS: Array<{ tab: Tab; label: string; icon: IconName; keywords?: string }> = [
+  { tab: "live", label: "Live game", icon: "play", keywords: "Live game Champ select" },
   { tab: "home", label: "Home", icon: "home" },
-  { tab: "build", label: "Build", icon: "build" },
+  { tab: "build", label: "Champions", icon: "build", keywords: "Champions Build" },
   { tab: "augments", label: "Augments", icon: "augments" },
   { tab: "guide", label: "Guide", icon: "book" },
   { tab: "tiers", label: "Tier list", icon: "tiers" },
   { tab: "enemies", label: "Players", icon: "enemies" },
-  { tab: "history", label: "History", icon: "history" },
+  { tab: "history", label: "Profile", icon: "history", keywords: "Profile History" },
   { tab: "settings", label: "Settings", icon: "settings" },
 ];
 
@@ -89,7 +90,7 @@ export function CommandPalette() {
       setOpen(false);
     };
     const out: Command[] = [];
-    for (const t of TABS) out.push({ id: `tab:${t.tab}`, group: "Go to", label: tx(t.label), keywords: t.label, icon: t.icon, run: close(() => actions.setTab(t.tab)) });
+    for (const t of TABS) out.push({ id: `tab:${t.tab}`, group: "Go to", label: tx(t.label), keywords: t.keywords ?? t.label, icon: t.icon, run: close(() => actions.setTab(t.tab)) });
     const modes: Array<["auto" | GameModeKind, string]> = [
       ["auto", "Auto-detect mode"],
       ...(Object.keys(MODE_LABEL) as GameModeKind[]).map((m) => [m, MODE_LABEL[m]] as ["auto" | GameModeKind, string]),

@@ -291,7 +291,7 @@ const PLAN_ICON = { win: "spark", spike: "build", watch: "shield" } as const;
 const planText = (pt: GamePlanPoint) => tf(pt.tpl, Object.fromEntries(Object.entries(pt.vars ?? {}).map(([k, v]) => [k, tx(v)])));
 
 /** Loading screen / first two minutes: win condition, first power spike, top threat. */
-function GamePlanCard({ d }: { d: Derived }) {
+export function GamePlanCard({ d }: { d: Derived }) {
   const game = d.game!;
   const points = useMemo(() => {
     const champs = (ps: typeof game.allies) => ps.map((p) => p.champion).filter((c): c is Champion => !!c);
@@ -334,9 +334,14 @@ function TeamComps({ d }: { d: Derived }) {
   return <TeamCompVersusCard mode={d.gameMode} allies={allies} enemies={enemies} />;
 }
 
-export function EnemiesView({ d }: { d: Derived }) {
+/**
+ * The Players page. `embedded`: the details part of the Live game page, which shows the teams,
+ * the game plan and team power itself (so those are left out here).
+ */
+export function EnemiesView({ d, embedded = false }: { d: Derived; embedded?: boolean }) {
   const data = useApp((s) => s.data)!;
   const enemies = d.game?.enemies ?? [];
+  if (!enemies.length && embedded) return null;
   if (!enemies.length) {
     return (
       <div className="view">
@@ -369,11 +374,11 @@ export function EnemiesView({ d }: { d: Derived }) {
   }
   const meters = [...d.threat.meters].sort((a, b) => b.value - a.value);
   return (
-    <div className="view view-enemies">
+    <div className={`view view-enemies ${embedded ? "view-enemies-embedded" : ""}`}>
       {/* Loading screen: scouting first. Once the game runs, scoreboard intel leads. */}
-      {(d.mode === "live" || d.mode === "demo") && d.game && (d.game.loading || d.game.gameTime < 120) && <GamePlanCard d={d} />}
+      {!embedded && (d.mode === "live" || d.mode === "demo") && d.game && (d.game.loading || d.game.gameTime < 120) && <GamePlanCard d={d} />}
       {(d.mode === "live" || d.mode === "demo") && d.game && <RolesCard d={d} />}
-      {(d.mode === "live" || d.mode === "demo") && d.game && !d.game.loading && d.power && <TeamPowerCard power={d.power} />}
+      {!embedded && (d.mode === "live" || d.mode === "demo") && d.game && !d.game.loading && d.power && <TeamPowerCard power={d.power} />}
       {(d.mode === "live" || d.mode === "demo") && d.game && <TeamComps d={d} />}
       {(d.mode === "live" || d.mode === "demo") && d.game && !d.game.loading && <IntelRow d={d} data={data} />}
       {d.mode === "live" && d.game && <Players d={d} />}
@@ -387,15 +392,17 @@ export function EnemiesView({ d }: { d: Derived }) {
           </div>
         </Card>
       </div>
-      <Card title="Enemy team" icon="user" extra={<span className="dim small">{tf("{n} champions", { n: enemies.length })}</span>}>
-        <div className="roster-wrap">
-          <div className="roster">
-            {enemies.map((p, i) => (
-              <EnemyCard key={`${p.championName}-${i}`} p={p} data={data} />
-            ))}
+      {!embedded && (
+        <Card title="Enemy team" icon="user" extra={<span className="dim small">{tf("{n} champions", { n: enemies.length })}</span>}>
+          <div className="roster-wrap">
+            <div className="roster">
+              {enemies.map((p, i) => (
+                <EnemyCard key={`${p.championName}-${i}`} p={p} data={data} />
+              ))}
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }
