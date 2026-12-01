@@ -1,0 +1,66 @@
+/* Champ select tab: pick helper first, then the build you'd take in. */
+.cs-build {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12px * var(--d, 1));
+}
+.cs-build-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 2px;
+}
+.cs-build-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.cs-build-title strong {
+  font-size: 15px;
+}
+.cs-build-spacer {
+  flex: 1;
+}
+.cs-build-full {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cs-to-helper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+}
+
+/* Sidebar: the live Champ select tab (shown only during champ select). */
+.nav-btn.nav-live .nav-icon {
+  position: relative;
+}
+.nav-live-dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 2px rgb(var(--bg-rgb));
+  /* A handful of pulses, then a steady dot: an endless animation would repaint the transparent
+     window every frame for the whole champ select. */
+  animation: nav-live-pulse 1.6s ease-out 8;
+}
+@keyframes nav-live-pulse {
+  0% {
+    box-shadow: 0 0 0 2px rgb(var(--bg-rgb)), 0 0 0 2px color-mix(in srgb, var(--green) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgb(var(--bg-rgb)), 0 0 0 9px color-mix(in srgb, var(--green) 0%, transparent);
+  }
+}
+.nav-live-sep {
+  height: 1px;
+  margin: 2px 10px 4px;
+  background: var(--border);
+}

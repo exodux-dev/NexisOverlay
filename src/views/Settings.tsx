@@ -914,7 +914,7 @@ function GeneralSection() {
             value={!s.autoShowChampSelect ? "off" : s.champSelectFull ? "full" : "compact"}
             onChange={(v) => update({ autoShowChampSelect: v !== "off", champSelectFull: v === "full" })}
             options={[
-              { value: "compact", label: "Compact" },
+              { value: "compact", label: "Pick bar" },
               { value: "full", label: "Full overlay" },
               { value: "off", label: "Don't open" },
             ]}
@@ -925,7 +925,7 @@ function GeneralSection() {
                 ? "Nothing opens in champ select; use the hotkey when you want it."
                 : s.champSelectFull
                   ? "Opens the full overlay with the pick helper and your build."
-                  : "A small window at the side with your build and skill order — it doesn't cover champ select. Expand (or the hotkey) opens the full overlay.",
+                  : "A slim bar over the League client with your pick and the best ones you can still get. Click a champion (or Expand, or the hotkey) to open the full overlay.",
             )}
           </span>
         </div>

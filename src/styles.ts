@@ -20,6 +20,7 @@ import "./ui/runes-spells.css";
 import "./ui/import-league.css";
 import "./views/teamcomp.css";
 import "./views/champselect-helper.css";
+import "./views/champselect-tab.css";
 import "./views/matchups.css";
 import "./views/shop.css";
 import "./ui/intel-feed.css";

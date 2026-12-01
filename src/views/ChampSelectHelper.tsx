@@ -4,8 +4,9 @@
 import { tf, t as tx } from "../i18n";
 import { useMemo, useState } from "react";
 import { useApp } from "../app/store";
-import { POSITION_LABEL, compareTierRows, findTierRow, rowsForPosition, type ChampionTierRow, type TierMode } from "../engine/sources/tierlists";
+import { POSITION_LABEL, type ChampionTierRow, type TierMode } from "../engine/sources/tierlists";
 import { opggPosition } from "../engine/sources/opgg";
+import { pickOptions, pickVerdict, signedPct, type PickOption } from "../engine/pickOptions";
 import { AXIS_LABEL, pickImpact } from "../engine/comp";
 import type { Champion, ChampionStats, StaticData } from "../engine/types";
 import { ArenaPlacement, rateName } from "../ui/arenaText";
@@ -43,33 +44,6 @@ export interface ChampSelectHelperProps {
   meStats?: ChampionStats;
 }
 
-type Source = "you" | "bench" | "team" | "pool";
-interface Option {
-  champ?: Champion;
-  id: string;
-  name: string;
-  source: Source;
-  row?: ChampionTierRow;
-  /** Win-rate difference vs your current pick (fraction), when both are known. */
-  delta?: number;
-}
-
-/** Below this the difference is noise. */
-const EVEN = 0.004;
-const BIG = 0.01;
-
-const signed = (d: number) => `${d >= 0 ? "+" : "−"}${(Math.abs(d) * 100).toFixed(1)}%`;
-
-function verdict(o: Option, arena = false): { text: string; tone: "up" | "even" | "down" | "none" } {
-  if (o.source === "you") return { text: "Your pick", tone: "none" };
-  if (o.delta === undefined) return { text: o.row ? "—" : "No data", tone: "none" };
-  if (arena && o.source === "team") return { text: o.delta !== undefined && o.delta >= BIG ? "Stronger duo pick" : "Duo pick", tone: "none" };
-  if (o.delta >= BIG) return { text: o.source === "team" ? "Ask to trade" : o.source === "bench" ? "Swap if you can" : "Stronger pick", tone: "up" };
-  if (o.delta >= EVEN) return { text: "Slight upgrade", tone: "up" };
-  if (o.delta > -EVEN) return { text: "About even", tone: "even" };
-  return { text: "Keep yours", tone: "down" };
-}
-
 export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onPick, data: dataProp, meStats }: ChampSelectHelperProps) {
   const storeData = useApp((s) => s.data);
   const data = dataProp ?? storeData;
@@ -77,49 +51,10 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
   const pos = isSr ? opggPosition(myPosition) : undefined;
   const loading = rows === undefined;
 
-  const mine = useMemo(() => findTierRow(rows, me?.id, pos), [rows, me, pos]);
-  const offRole = isSr && !!pos && !!mine && mine.position !== pos;
-
-  const options = useMemo<Option[]>(() => {
-    const mk = (champ: Champion | undefined, id: string, source: Source, row = findTierRow(rows, id, pos)): Option => ({
-      champ,
-      id,
-      name: champ?.name ?? id,
-      source,
-      row,
-      delta: row && mine && source !== "you" ? row.winRate - mine.winRate : undefined,
-    });
-    const byWr = (a: Option, b: Option) =>
-      (b.row ? 1 : 0) - (a.row ? 1 : 0) || (b.row && a.row ? b.row.winRate - a.row.winRate || compareTierRows(a.row, b.row) : a.name.localeCompare(b.name));
-
-    if (isSr) {
-      const taken = new Set([...team.map((c) => c.id), me?.id]);
-      const pool = rowsForPosition(rows ?? [], pos)
-        .filter((r) => !taken.has(r.championKey))
-        .sort(compareTierRows)
-        .slice(0, 5);
-      return pool.map((r) => mk(data?.championsById.get(r.championKey), r.championKey, "pool", r));
-    }
-    const list: Option[] = [];
-    const seen = new Set<string>();
-    const add = (c: Champion, s: Source) => {
-      if (seen.has(c.id)) return;
-      seen.add(c.id);
-      list.push(mk(c, c.id, s));
-    };
-    if (me) add(me, "you");
-    bench.forEach((c) => add(c, "bench"));
-    team.forEach((c) => add(c, "team"));
-    return list.sort(byWr);
-  }, [isSr, rows, pos, team, bench, me, mine, data]);
-
-  const best = useMemo(() => {
-    const cands = options.filter((o) => o.source !== "you" && o.row);
-    // Bench champions are free to take; trades need a teammate to agree, so they win only when clearly better.
-    const score = (o: Option) => (o.row?.winRate ?? 0) - (o.source === "team" ? 0.003 : 0);
-    return cands.sort((a, b) => score(b) - score(a))[0];
-  }, [options]);
-  const upgrade = best && (best.delta === undefined ? isSr : best.delta >= EVEN) ? best : undefined;
+  const { mine, offRole, options, upgrade } = useMemo(
+    () => pickOptions({ mode, me, team, bench, rows, myPosition, championsById: data?.championsById }),
+    [mode, me, team, bench, rows, myPosition, data],
+  );
 
   // Team comp: what each bench / pool option would add if it took your slot (an extra note only —
   // the list stays ranked by win rate). Teammate trades keep the same five champions.
@@ -223,7 +158,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
           ) : (
             <div className="csh-list" onMouseLeave={() => setHoverId(undefined)}>
               {options.map((o) => {
-                const v = verdict(o, mode === "arena");
+                const v = pickVerdict(o, mode === "arena");
                 const isBest = !!upgrade && o.id === upgrade.id;
                 return (
                   <button
@@ -257,7 +192,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                     ) : (
                       <span className="csh-opt-tier dim small">{tx("No data")}</span>
                     )}
-                    <span className={`csh-delta csh-tone-${o.delta === undefined ? "none" : v.tone}`}>{o.delta !== undefined ? signed(o.delta) : ""}</span>
+                    <span className={`csh-delta csh-tone-${o.delta === undefined ? "none" : v.tone}`}>{o.delta !== undefined ? signedPct(o.delta) : ""}</span>
                     <span className={`csh-verdict csh-tone-${v.tone}`}>{tx(v.text)}</span>
                     {compNotes.get(o.id) && (
                       <span className={`csh-opt-comp ${compNotes.get(o.id)!.down ? "csh-opt-comp-down" : ""}`} title={tx("What this pick changes in your team comp (win-rate ranking unchanged)")}>
@@ -294,7 +229,7 @@ function Recommendation({
   hasOptions,
   rate,
 }: {
-  upgrade?: Option;
+  upgrade?: PickOption;
   me?: Champion;
   mine?: ChampionTierRow;
   isSr: boolean;
@@ -318,7 +253,7 @@ function Recommendation({
         </span>
         <span>
           <b>
-            {signed(upgrade.delta)} {rate}.
+            {signedPct(upgrade.delta)} {rate}.
           </b>{" "}
           {how}
           {isSr ? "" : ` ${tx("if you can")}`}.

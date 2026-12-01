@@ -272,9 +272,9 @@ const DICT: Record<string, [string, string]> = {
   "Don't open": ["No abrir", "Não abrir"],
   "Nothing opens in champ select; use the hotkey when you want it.": ["No se abre nada en la selección; usa el atajo cuando lo quieras.", "Nada abre na seleção; use o atalho quando quiser."],
   "Opens the full overlay with the pick helper and your build.": ["Abre el overlay completo con el asistente de picks y tu build.", "Abre o overlay completo com o assistente de picks e sua build."],
-  "A small window at the side with your build and skill order — it doesn't cover champ select. Expand (or the hotkey) opens the full overlay.": [
-    "Una ventana pequeña al lado con tu build y orden de habilidades: no tapa la selección. Ampliar (o el atajo) abre el overlay completo.",
-    "Uma janela pequena ao lado com sua build e ordem de habilidades: não cobre a seleção. Expandir (ou o atalho) abre o overlay completo.",
+  "A slim bar over the League client with your pick and the best ones you can still get. Click a champion (or Expand, or the hotkey) to open the full overlay.": [
+    "Una barra fina sobre el cliente de League con tu pick y los mejores que aún puedes conseguir. Haz clic en un campeón (o Ampliar, o el atajo) para abrir el overlay completo.",
+    "Uma barra fina sobre o cliente do League com seu pick e os melhores que você ainda pode pegar. Clique num campeão (ou Expandir, ou o atalho) para abrir o overlay completo.",
   ],
   "Also switchable from the top bar.": ["También se cambia desde la barra superior.", "Também dá para trocar na barra superior."],
   "Menus, cards and settings. Champion, item and augment names stay in English.": [

@@ -20,6 +20,7 @@ import { Logo, TopBar } from "./ui/TopBar";
 import { ResizeGrips, useEscToHide } from "./ui/WindowControls";
 import { AugmentsView } from "./views/Augments";
 import { BuildView } from "./views/Build";
+import { ChampSelectView } from "./views/ChampSelect";
 import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
 
@@ -99,6 +100,8 @@ function TiersTab({ d }: { d: Derived }) {
 
 function View({ tab, d }: { tab: Tab; d: Derived }) {
   switch (tab) {
+    case "champselect":
+      return <ChampSelectView d={d} />;
     case "home":
       return <HomeView d={d} />;
     case "build":
@@ -156,7 +159,7 @@ function useLeaveHomeForGame(ready: boolean, mode: Derived["mode"]) {
   }, [ready, mode]);
 }
 
-/** The window is showing the compact champ-select view (backend `mini-mode` events). */
+/** The window is showing the champ-select pick bar (backend `mini-mode` events). */
 function useMiniMode(): boolean {
   const [mini, setMini] = useState(false);
   useEffect(() => {
@@ -184,7 +187,7 @@ export default function App() {
   useEscToHide();
   useDiscordStatus(derived);
   // Main window on top of other windows only when asked (Settings → General); off by default.
-  // The compact champ-select window always stays on top: it sits beside the League client and is
+  // The champ-select pick bar always stays on top: it sits over the League client and is
   // only useful while visible (it would otherwise open behind the client).
   const onTop = useApp((s) => s.settings.alwaysOnTop);
   const miniOn = useMiniMode();
