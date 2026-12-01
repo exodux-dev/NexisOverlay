@@ -118,8 +118,9 @@
 
 <img src="docs/brand/install.svg" alt="Install in 30 seconds: download the portable zip, unzip and run Nexis Overlay.exe, set League to Borderless." width="100%" />
 
-1. Download **NexisOverlay-portable** from the latest [Build](../../actions/workflows/build.yml) run (or Releases) and unzip it anywhere.
+1. Download **NexisOverlay-portable.zip** from the [latest release](../../releases/latest) and unzip it anywhere.
 2. Run `Nexis Overlay.exe`. It lives in the system tray.
+   If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**. Nexis isn't code-signed yet, so SmartScreen doesn't recognize it; the full source is right here.
 3. In League, set **Video → Window Mode → Borderless** (overlays can't draw over exclusive fullscreen).
 
 Nexis is fully portable: settings, history and caches stay in a `data` folder next to the exe. To move it, move the folder; to remove it, quit from the tray and delete the folder.
