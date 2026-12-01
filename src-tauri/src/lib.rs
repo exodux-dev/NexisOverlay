@@ -173,6 +173,30 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+/// In game, clicking or Alt+Tabbing away from the overlay hides it (instead of leaving it open
+/// behind League). Checked again after a moment so a focus hop inside Nexis doesn't count.
+fn hide_on_blur_in_game(app: &AppHandle, w: &WebviewWindow) {
+    let app = app.clone();
+    w.on_window_event(move |e| {
+        if !matches!(e, tauri::WindowEvent::Focused(false)) {
+            return;
+        }
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            let state = app.state::<AppState>();
+            if !state.in_game.load(Ordering::Relaxed) || state.hud_edit.load(Ordering::Relaxed) || window::is_mini() {
+                return;
+            }
+            if let Some(w) = main_window(&app) {
+                if w.is_visible().unwrap_or(false) && !w.is_focused().unwrap_or(true) {
+                    hide_main(&app);
+                }
+            }
+        });
+    });
+}
+
 fn toggle_main(app: &AppHandle) {
     if let Some(w) = main_window(app) {
         let visible = w.is_visible().unwrap_or(false);
@@ -1032,6 +1056,7 @@ pub fn run() {
                 // Starts hidden (tauri.conf.json) so it appears directly at its saved spot.
                 window::restore(&handle, &w);
                 window::track(&handle, &w);
+                hide_on_blur_in_game(&handle, &w);
                 // "Start hidden in the tray": stay in the tray until the hotkey / tray / champ select.
                 if !handle.state::<AppState>().flag("startHidden", false) {
                     let _ = w.show();

@@ -1454,3 +1454,19 @@ test("right-click shows no browser menu, except in text fields", async ({ start 
   await tab(page, "guide").click();
   expect(await prevented("input")).toBe(false);
 });
+
+test("augments survive a gap in the game's data (same game comes back)", async ({ start }) => {
+  const page = await start();
+  const game = liveGame() as ReturnType<typeof liveGame> & { allPlayers: Array<Record<string, unknown>> };
+  await emit(page, "live-game", game);
+  await act(page, "takeAugment", "Eureka");
+  // The data drops out for a while (looks like the game ended), then the same game is back,
+  // this time with the players listed in another order.
+  await emit(page, "live-game-ended", null);
+  expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual([]);
+  await emit(page, "live-game", { ...game, allPlayers: [...game.allPlayers].reverse() });
+  await expect.poll(() => storeValue<string[]>(page, "(s) => s.myAugments")).toEqual(["Eureka"]);
+  // A poll with no enemies listed doesn't count as a new game either.
+  await emit(page, "live-game", { ...game, allPlayers: game.allPlayers.filter((p) => p.team === game.allPlayers[0].team) });
+  expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual(["Eureka"]);
+});

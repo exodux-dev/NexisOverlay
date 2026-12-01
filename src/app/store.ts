@@ -1359,14 +1359,24 @@ function rememberMode(mode: GameModeKind | undefined) {
   void bridge.saveSettingsRaw(settings, true);
 }
 
+/** Identifies one game: your champion and the enemy champions (sorted). */
+function gameKeyOf(snap: GameSnapshot): string {
+  return `${snap.me.championName}|${snap.enemies.map((e) => e.championName).sort().join(",")}`;
+}
+
+/** Augments of a game that just "ended", kept briefly in case it was only a gap in the data. */
+let parkedAugments: { key: string; augs: string[]; at: number } | null = null;
+const PARK_MS = 10 * 60_000;
+
 function onLiveGame(raw: AllGameDataRaw) {
   const parsed = parseLiveGame(raw, state.data, state.champSelect?.me?.id || state.explore.champion || state.settings.lastChampion);
   if (!parsed) return;
   // Reuse unchanged parts of the previous snapshot (an identical poll keeps the same object).
   const snap = stabilizeSnapshot(state.live, parsed);
-  // New game → reset per-game augment state.
-  const key = `${snap.me.championName}|${snap.enemies.map((e) => e.championName).join(",")}`;
-  if (key !== lastGameKey) {
+  // New game → reset per-game augment state. The key ignores player order, and a snapshot with
+  // no enemies listed (a partial poll) never counts as a new game.
+  const key = gameKeyOf(snap);
+  if (key !== lastGameKey && !(snap.enemies.length === 0 && lastGameKey.startsWith(`${snap.me.championName}|`))) {
     lastGameKey = key;
     intelPrev = null;
     intelPlan = null;
@@ -1377,7 +1387,11 @@ function onLiveGame(raw: AllGameDataRaw) {
       if (currentView === "main") void bridge.setOfferActive(false);
     }
     toastedBuild.clear();
-    set({ myAugments: [], offered: [], scan: { status: "idle" }, demo: false, intel: [] });
+    // The same game coming back after a gap in the game's data (it looked over for a few seconds):
+    // keep the augments you had picked.
+    const parked = parkedAugments && parkedAugments.key === key && Date.now() - parkedAugments.at < PARK_MS ? parkedAugments.augs : [];
+    parkedAugments = null;
+    set({ myAugments: parked, offered: [], scan: { status: "idle" }, demo: false, intel: [] });
   }
   const fromChampSelect = !!state.champSelect;
   if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "live" as Tab } : {}) });
@@ -1823,6 +1837,7 @@ export async function init(view: "main" | "hud" = "main") {
     if (currentView === "main" && state.live && !state.live.loading && recordedGame !== lastGameKey) {
       void recoverUnrecordedGame(state.live, [...state.myAugments], timelineRec?.timeline);
     }
+    if (lastGameKey && state.myAugments.length) parkedAugments = { key: lastGameKey, augs: [...state.myAugments], at: Date.now() };
     lastGameKey = "";
     recordedGame = "";
     tabSwitchedFor = "";
@@ -1850,7 +1865,10 @@ export async function init(view: "main" | "hud" = "main") {
     // champ select shows suggested picks.
     if (fresh && state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, source: "detected" } }));
     // A new game is starting: augments marked in an earlier game don't belong to it.
-    if (fresh && !state.live) set({ myAugments: [], offered: [] });
+    if (fresh && !state.live) {
+      parkedAugments = null; // a new champ select is a new game
+      set({ myAugments: [], offered: [] });
+    }
     if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
     if (fresh) rememberMe(cs?.mates?.find((m) => m.isMe)?.riotId);
     // A new champ select with an assigned role replaces a role picked by hand earlier (even when
