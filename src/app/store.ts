@@ -184,6 +184,8 @@ export interface Settings {
   collapsedCards: string[];
   /** Mark your augment pick automatically when only the chosen card is left on screen. */
   detectPicks: boolean;
+  /** Read the screen for League's shop window, so the HUD shows what to buy only while you shop. */
+  shopDetect: boolean;
   theme: ThemeSettings;
   /** Chosen build style per champion id (see engine/variants.ts). */
   buildStyles: Record<string, string>;
@@ -239,6 +241,7 @@ export const DEFAULT_SETTINGS: Settings = {
   badgeOffset: 0,
   badgePlacement: "above",
   detectPicks: true,
+  shopDetect: true,
   streamerMode: false,
   skipUpdate: "",
   showClientGames: true,
@@ -332,6 +335,7 @@ function finishNormalize(s: Settings): Settings {
   if (s.roleOverrides === undefined) s.roleOverrides = null;
   if (s.badgePlacement !== "above" && s.badgePlacement !== "below") s.badgePlacement = "above";
   if (typeof s.detectPicks !== "boolean") s.detectPicks = true;
+  if (typeof s.shopDetect !== "boolean") s.shopDetect = true;
   if (typeof s.streamerMode !== "boolean") s.streamerMode = false;
   if (typeof s.srRole !== "string") s.srRole = "";
   if (typeof s.alwaysOnTop !== "boolean") s.alwaysOnTop = false;
@@ -461,6 +465,8 @@ export interface State {
   scan: ScanState;
   /** Augment cards currently detected on screen (auto-detect), for the in-game badges. */
   cards: OcrMatch[];
+  /** League's shop window is open (read from the screen by the backend). */
+  shopOpen: boolean;
   /** Who filled `offered`: background detection may replace its own picks, never the user's. */
   offeredSource: "auto" | "manual";
   tab: Tab;
@@ -516,6 +522,7 @@ let state: State = {
   offered: [],
   scan: { status: "idle" },
   cards: [],
+  shopOpen: false,
   offeredSource: "manual",
   tab: "home",
   recentPicks: loadRecentPicks(),
@@ -1733,7 +1740,7 @@ export async function init(view: "main" | "hud" = "main") {
     pendingCards = "";
     pickTracker = NEW_TRACKER;
     // The game is over (its record already holds the augments): nothing carries into the next one.
-    set({ live: null, cards: [], myAugments: [], offered: [], scan: { status: "idle" } });
+    set({ live: null, cards: [], shopOpen: false, myAugments: [], offered: [], scan: { status: "idle" } });
   });
   await bridge.on<ClientInfo>("client-info", (info) => {
     set({ clientInfo: info });
@@ -1762,6 +1769,7 @@ export async function init(view: "main" | "hud" = "main") {
     if (cs && currentView === "main") void actions.loadTierList(effectiveMode(state));
   });
   await bridge.on("augment-scan", onScan);
+  await bridge.on<boolean>("shop-open", (open) => set({ shopOpen: !!open }));
   if (view === "hud") await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
   if (view === "main") {
     await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" }, tab: "augments" }));

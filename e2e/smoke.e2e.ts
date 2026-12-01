@@ -92,6 +92,11 @@ test("live game shows the HUD mini panel and team power", async ({ start, contex
   // Level vs the lobby isn't shown, and BUY only appears when you can shop (dead / game start).
   await expect(hud.locator(".nl-stats")).not.toContainText("LVL");
   await expect(hud.locator(".nl-stats")).not.toContainText("BUY");
+  // League's shop opens (read from the screen): what to buy shows, then hides again.
+  await emit(hud, "shop-open", true);
+  await expect(hud.locator(".nl-stats")).toContainText("BUY");
+  await emit(hud, "shop-open", false);
+  await expect(hud.locator(".nl-stats")).not.toContainText("BUY");
 });
 
 test("augment offer (Mayhem) shows ranked augments", async ({ start }) => {

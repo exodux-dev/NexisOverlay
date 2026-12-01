@@ -875,4 +875,6 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "Show on hover": ["Mostrar al pasar el ratón", "Mostrar ao passar o mouse"],
   "Pointing at the faded HUD shows it in full. Off: it stays see-through until there's a reason to look": ["Al apuntar al HUD atenuado se muestra entero. Desactivado: sigue transparente hasta que haya algo que mirar", "Apontar para o HUD esmaecido mostra ele inteiro. Desligado: fica transparente até ter algo para ver"],
   "Best||pick tag": ["Mejor", "Melhor"],
+  "Detect the shop": ["Detectar la tienda", "Detectar a loja"],
+  "Shows what to buy on the HUD while League's shop is open (reads a small part of the screen twice a second)": ["Muestra qué comprar en el HUD mientras la tienda de League está abierta (lee una pequeña parte de la pantalla dos veces por segundo)", "Mostra o que comprar no HUD enquanto a loja do League está aberta (lê uma pequena parte da tela duas vezes por segundo)"],
 };

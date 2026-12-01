@@ -93,8 +93,8 @@ export interface HudModel {
   phaseLabel?: string;
   /** Current gold (live game only). */
   gold?: number;
-  /** The shop is open to you: dead (ARAM/Mayhem: you only shop at the fountain) or the game just
-   *  started. League doesn't say when the shop window is open, so this is the closest signal. */
+  /** You're shopping: the shop window is open (read from the screen), you're dead (ARAM/Mayhem:
+   *  you only shop at the fountain) or the game just started. */
   canShop?: boolean;
   /** Shop advice from the phase engine (derived.shop). */
   shop?: {
@@ -162,7 +162,8 @@ export function useHudModel(): HudModel {
   const gameMode = derived.gameMode;
   const cs = game?.me.creepScore;
   const gameTimeS = game?.gameTime ?? 0;
-  const canShop = !!game?.me.dead || gameTimeS < SHOP_START_S;
+  const shopOpen = useApp((s) => s.shopOpen);
+  const canShop = shopOpen || !!game?.me.dead || gameTimeS < SHOP_START_S;
   const position = game?.me.position;
   const farm = useMemo(
     () => farmPace({ cs, gameTime: gameTimeS, mode: gameMode, position }),
@@ -430,6 +431,7 @@ export function MiniHud() {
   const model = useHudModel();
   const editing = useHudEditing();
   const cardsUp = useApp((s) => s.cards.length > 0);
+  const shopOpen = useApp((s) => s.shopOpen);
 
   if (!editing) {
     if (!enabled || !(live || demo)) return null;
@@ -464,12 +466,14 @@ export function MiniHud() {
         ),
       gameTime: live ? live.gameTime : 0,
     });
+    // Shopping: show the HUD in full (what to buy).
+    const shopping = shopOpen;
     return (
       <HoverFade
         hud={hud}
         model={model}
         hotkey={hotkey}
-        dim={hud.idleDim && !wake}
+        dim={hud.idleDim && !wake && !shopping}
       />
     );
   }

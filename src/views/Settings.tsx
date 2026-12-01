@@ -838,6 +838,12 @@ function OverlaySection() {
           label="Detect your pick"
           sub="Marks the augment you choose when only that card is left on screen (reads the screen only, never your mouse)"
         />
+        <Toggle
+          checked={s.shopDetect}
+          onChange={(v) => update({ shopDetect: v })}
+          label="Detect the shop"
+          sub="Shows what to buy on the HUD while League's shop is open (reads a small part of the screen twice a second)"
+        />
       </Card>
       <Card title="Tier badges" icon="augments">
         <div className="field-row">

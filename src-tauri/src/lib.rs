@@ -65,6 +65,8 @@ pub struct AppState {
     capture_mask: Mutex<Vec<capture::Region>>,
     /// Augment cards are on screen right now (the app saw an offer): scan faster to catch the pick.
     offer_active: AtomicBool,
+    /// League's shop window is open (read from the screen, see shop_detect_loop).
+    shop_open: AtomicBool,
 }
 
 impl AppState {
@@ -396,6 +398,35 @@ async fn auto_detect_loop(app: AppHandle) {
         } else if !last_error_sent {
             last_error_sent = true;
             let _ = app.emit("augment-scan", payload);
+        }
+    }
+}
+
+/// While in game, check about twice a second whether League's shop window is open (OCR of its tab
+/// row only: a small cropped capture, ~10–20 ms). The HUD shows what to buy only while you shop.
+/// Emits `shop-open` (true / false) when it changes.
+async fn shop_detect_loop(app: AppHandle) {
+    let set = |app: &AppHandle, open: bool| {
+        let state = app.state::<AppState>();
+        if state.shop_open.swap(open, Ordering::Relaxed) != open {
+            let _ = app.emit("shop-open", open);
+        }
+    };
+    loop {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let state = app.state::<AppState>();
+        if !state.in_game.load(Ordering::Relaxed) || !state.flag("shopDetect", true) || state.hud_edit.load(Ordering::Relaxed) {
+            set(&app, false);
+            continue;
+        }
+        if !window::game_in_front(&app) {
+            continue;
+        }
+        let mask = capture_mask(&app);
+        let found = tauri::async_runtime::spawn_blocking(move || capture::scan(capture::SHOP_BAND, &mask, false)).await;
+        if let Ok(Ok(scan)) = found {
+            let texts: Vec<&str> = scan.lines.iter().map(|l| l.text.as_str()).collect();
+            set(&app, capture::shop_header_seen(&texts));
         }
     }
 }
@@ -843,6 +874,7 @@ pub fn run() {
                 lcu_creds: Mutex::new(None),
                 capture_mask: Mutex::new(Vec::new()),
                 offer_active: AtomicBool::new(false),
+                shop_open: AtomicBool::new(false),
             });
 
             // The main window is created here (not from tauri.conf) so "See-through window" can pick
@@ -918,6 +950,7 @@ pub fn run() {
             store::prune_cache(&handle);
             hud::init_window(&handle);
             tauri::async_runtime::spawn(auto_detect_loop(handle.clone()));
+            tauri::async_runtime::spawn(shop_detect_loop(handle.clone()));
             spawn_hotkey_poller(handle.clone());
             tauri::async_runtime::spawn(live::run(handle));
             Ok(())

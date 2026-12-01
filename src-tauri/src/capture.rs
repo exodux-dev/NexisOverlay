@@ -51,6 +51,26 @@ pub struct ScanResult {
     pub bright: Vec<u8>,
 }
 
+/// The band where League's shop window draws its tab row (RECOMMENDED · ALL ITEMS · ITEM SETS),
+/// as fractions of the screen. The shop is centered, so this holds across resolutions.
+pub const SHOP_BAND: Region = Region { x: 0.2, y: 0.11, w: 0.62, h: 0.15 };
+
+/// Whether OCR text from the shop band shows the shop's tab row (English, Spanish, Portuguese).
+pub fn shop_header_seen<S: AsRef<str>>(lines: &[S]) -> bool {
+    const TABS: &[&str] = &[
+        "RECOMMENDED", "ALLITEMS", "ITEMSETS", "BUILDSINTO",
+        "RECOMENDADO", "TODOSLOSOBJETOS", "CONJUNTOSDEOBJETOS",
+        "TODOSOSITENS", "CONJUNTOSDEITENS",
+    ];
+    let text: String = lines
+        .iter()
+        .flat_map(|l| l.as_ref().chars())
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(|c| c.to_uppercase())
+        .collect();
+    TABS.iter().filter(|t| text.contains(*t)).count() >= 1
+}
+
 /// Number of vertical brightness strips per scan (see ScanResult::bright).
 pub const BRIGHT_STRIPS: usize = 24;
 
@@ -273,6 +293,16 @@ pub fn scan(_region: Region, _mask: &[Region], _debug: bool) -> Result<ScanResul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shop_tabs_are_recognized() {
+        assert!(shop_header_seen(&["RECOMMENDED", "ALL ITEMS", "ITEM SETS"]));
+        assert!(shop_header_seen(&["Recommended   All Items"]));
+        assert!(shop_header_seen(&["TODOS LOS OBJETOS"]));
+        assert!(shop_header_seen(&["TODOS OS ITENS"]));
+        assert!(!shop_header_seen(&["DOUBLE KILL", "Ally slain"]));
+        assert!(!shop_header_seen::<&str>(&[]));
+    }
+
     #[test]
     fn strips_follow_brightness_left_to_right() {
         let mut img = image::RgbaImage::from_pixel(240, 40, image::Rgba([20, 20, 20, 255]));
