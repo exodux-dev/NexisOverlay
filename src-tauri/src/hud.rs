@@ -1,5 +1,7 @@
-//! The "hud" window: a full-monitor, transparent, click-through, always-on-top layer that draws
-//! the mini HUD and the augment tier badges. It must never take focus from the game:
+//! The "hud" window: a transparent, click-through, always-on-top layer that draws the mini HUD and
+//! the augment tier badges. It covers the League game window's client area (on whatever monitor,
+//! fullscreen or windowed; see gamewin.rs), else the primary monitor. It must never take focus
+//! from the game:
 //!   * it is created non-focusable (`focusable: false` => WS_EX_NOACTIVATE on Windows, kept by tao
 //!     across every later style change), and
 //!   * it is only `show()`n when hidden, and if Windows still hands it the foreground, the previous
@@ -121,6 +123,48 @@ pub fn poll_edit(app: &AppHandle, esc_now: bool, esc_was: bool, since: std::time
         }
         _ => {}
     }
+}
+
+/// Put the layer back on top of the topmost band (the game, when it comes back to the front, can
+/// end up above it). No activation, no move / resize; no-op while hidden.
+pub fn reassert_topmost(hud: &WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE};
+        if !hud.is_visible().unwrap_or(false) {
+            return;
+        }
+        if let Some(h) = hwnd_of(hud) {
+            unsafe {
+                let _ = SetWindowPos(HWND(h as _), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = hud;
+}
+
+/// Keep the layer out of Alt+Tab (WS_EX_TOOLWINDOW). tao rewrites the extended style whenever the
+/// window's state flags change (show / hide, click-through), so this is re-applied after those and
+/// by the game-window tracker's periodic check. Leaves the other bits (click-through, no-activate)
+/// as they are.
+pub fn keep_tool_window(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW};
+        let Some(h) = window(app).as_ref().and_then(hwnd_of) else { return };
+        unsafe {
+            let hwnd = HWND(h as _);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            if ex != 0 && ex & WS_EX_TOOLWINDOW.0 as isize == 0 {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW.0 as isize);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
 }
 
 #[cfg(windows)]

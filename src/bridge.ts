@@ -322,6 +322,8 @@ export function diagNote(area: "picks" | "ui", msg: string): void {
   if (isTauri) void tauriInvoke("diag_note", { area, msg }).catch(() => {});
 }
 
+export type PixelRect = { x: number; y: number; w: number; h: number };
+
 /** Backend status snapshot (see src-tauri/src/diag.rs + the `diagnostics` command). */
 export interface Diagnostics {
   log: DiagLogEntry[];
@@ -342,7 +344,11 @@ export interface Diagnostics {
   fetch: Record<string, DiagFetch>;
   logFile?: string | null;
   hud: { visible: boolean; editing: boolean; clickThrough: boolean; enabled: boolean; preview: boolean };
-  augment: { autoDetect: boolean; modeHasAugments: boolean; inGame: boolean; gameInFront: boolean; ocrAvailable: boolean };
+  augment: { autoDetect: boolean; modeHasAugments: boolean; gameMode?: string; inGame: boolean; gameInFront: boolean; ocrAvailable: boolean };
+  /** The League game window (physical px, screen coordinates); null when no game window. */
+  gameWindow?: { client: PixelRect; monitor: PixelRect; dpi: number; minimized: boolean; foreground: boolean } | null;
+  /** Where the HUD layer goes and what scans are relative to (game client area, else primary monitor). */
+  layerArea?: PixelRect | null;
   storage: { writable: boolean; portable: boolean };
   platform: string;
 }
