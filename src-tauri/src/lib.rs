@@ -410,9 +410,12 @@ fn on_hotkey(app: &AppHandle, shortcut: &Shortcut) {
     } else {
         return;
     };
-    {
+    // A combo with modifiers reaches us twice per press (the registered shortcut and the key
+    // poller, at most ~40 ms apart): drop the second. A bare key (the ` toggle) only comes from the
+    // poller, which already fires once per press, so it can be spammed with no lockout.
+    if !shortcut.mods.is_empty() {
         let mut last = state.last_fired.lock().unwrap();
-        if last[action].map(|t| t.elapsed() < std::time::Duration::from_millis(350)).unwrap_or(false) {
+        if last[action].map(|t| t.elapsed() < std::time::Duration::from_millis(80)).unwrap_or(false) {
             return;
         }
         last[action] = Some(std::time::Instant::now());
@@ -521,8 +524,8 @@ fn spawn_hotkey_poller(app: AppHandle) {
         let mut esc_was = false;
         let mut edit_since: Option<std::time::Instant> = None;
         loop {
-            // ~30 polls/s: a few GetAsyncKeyState calls each, still far below a key press's length.
-            std::thread::sleep(std::time::Duration::from_millis(30));
+            // ~60 polls/s: a few GetAsyncKeyState calls each, far below even a fast tap's length.
+            std::thread::sleep(std::time::Duration::from_millis(16));
             let state = app.state::<AppState>();
             // HUD layout editor: Esc / focus change always restore click-through (hud.rs).
             if state.hud_edit.load(Ordering::Relaxed) {
