@@ -240,7 +240,11 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                       <span className="csh-opt-title">{o.name}</span>
                       <span className="csh-opt-src">
                         {o.source === "you" ? tx("You") : o.source === "bench" ? tx("Bench") : o.source === "team" ? tx("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank} ${posLabel ? tx(posLabel) : ""}` : tx("Available")}
-                        {isBest && <span className="csh-best-tag">{tx("Best available")}</span>}
+                        {isBest && (
+                          <span className="csh-best-tag" title={tx("Best available")}>
+                            {tx("Best||pick tag")}
+                          </span>
+                        )}
                       </span>
                     </span>
                     {o.row ? (
