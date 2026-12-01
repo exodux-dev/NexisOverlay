@@ -1,0 +1,442 @@
+/* Live game page (LiveGame.tsx). Prefixes: live- (page), lt- (teams card), lp- (player card). */
+
+.view-live {
+  --tc-ally: var(--accent);
+  --tc-enemy: var(--red);
+  --tc-ad: var(--ad);
+  --tc-ap: var(--ap);
+  --tc-true: var(--silver);
+  container-type: inline-size;
+}
+
+/* ---------------------------------------------------------------- page header */
+
+.live-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 2px 2px 0;
+}
+.live-head-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 18%, transparent);
+}
+.live-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.live-head-title {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-family: var(--font-display, inherit);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+}
+.live-head-sub {
+  font-family: var(--font-body, inherit);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.live-head-extra {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* In-page jumps: Players · Build · Threats & intel */
+.live-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nx-main .live-jump-btn,
+.live-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--fr-line);
+  border-radius: 999px;
+  background: var(--fr-surface-2);
+  color: var(--text-2);
+  font: 600 12px/1 var(--font-body, var(--font));
+  cursor: pointer;
+}
+.live-jump-btn:hover {
+  color: var(--text);
+  border-color: var(--fr-line-2);
+}
+.live-jump-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------------------------------------------------------------- sections */
+
+.live-sec {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--d, 1));
+  /* Jump buttons scroll a section to the top without hiding its first line. */
+  scroll-margin-top: 8px;
+}
+.live-sec-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 2px;
+}
+.live-sec-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  margin-right: auto;
+}
+.live-sec-title strong {
+  font-size: 15px;
+}
+.live-sec-label {
+  margin: 6px 0 -2px;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.live-sec-label svg {
+  color: var(--accent);
+}
+.live-sec-label .dim {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.live-hint {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.live-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 26px 10px;
+  text-align: center;
+}
+
+/* Build embedded in the page: the page header already says whose build it is. */
+.view-build-embedded {
+  animation: none;
+}
+.view-enemies-embedded {
+  animation: none;
+}
+
+/* Offers on screen (augments / stat cards) */
+.live-offers {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12px * var(--d, 1));
+}
+.live-offers .card {
+  border-color: color-mix(in srgb, var(--gold, #fbbf24) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold, #fbbf24) 18%, transparent), var(--fr-shadow);
+}
+.live-offers-scan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--fr-r-sm);
+  background: var(--fr-surface-2);
+  border: 1px solid var(--fr-line);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.live-offers-scan > span {
+  flex: 1;
+}
+.live-offers-scan.scan-error {
+  color: var(--orange, #f59e0b);
+}
+
+/* ---------------------------------------------------------------- teams card */
+
+.lt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lt-splits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 28px;
+}
+@container (max-width: 640px) {
+  .lt-splits {
+    grid-template-columns: 1fr;
+  }
+}
+.lt-split {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.lt-split-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.lt-team {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.lt-ally .lt-team {
+  color: var(--tc-ally);
+}
+.lt-enemy .lt-team {
+  color: var(--tc-enemy);
+}
+.lt-split .tc-dmg {
+  height: 10px;
+}
+.lt-team-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lt-row-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lt-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 8px;
+}
+/* Five players: one row whenever they fit. */
+@container (min-width: 760px) {
+  .lt-row {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+  .lt-row:has(> :nth-child(6)) {
+    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  }
+}
+
+/* ---------------------------------------------------------------- player card */
+
+.lp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px 10px;
+  border-radius: var(--fr-r-sm);
+  border: 1px solid var(--fr-line);
+  background: var(--fr-surface-2);
+}
+.lt-enemy .lp-card {
+  border-color: color-mix(in srgb, var(--red) 22%, var(--fr-line));
+}
+.lp-card.lp-me {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.lp-card.lp-hover .lp-icon,
+.lp-card.lp-hover .lp-name {
+  opacity: 0.72;
+}
+.lp-card.lp-empty {
+  border-style: dashed;
+}
+.lp-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.lp-icon {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+.lp-icon-empty {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px dashed var(--fr-line-2);
+}
+.lp-lvl {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgb(var(--bg-rgb));
+  border: 1px solid var(--fr-line-2);
+  color: var(--text);
+}
+.lp-id {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lp-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.lp-player {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lp-you,
+.lp-hovering {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lp-hovering {
+  color: var(--gold-text, #fbbf24);
+}
+.lp-dmg-tag {
+  flex: none;
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--text-2);
+  background: var(--fr-surface-2);
+  border: 1px solid var(--fr-line);
+}
+.lp-dmg-tag.lp-tag-ad {
+  color: #f59e0b;
+  border-color: color-mix(in srgb, #f59e0b 35%, transparent);
+}
+.lp-dmg-tag.lp-tag-ap {
+  color: #a78bfa;
+  border-color: color-mix(in srgb, #8b5cf6 40%, transparent);
+}
+:root[data-theme="light"] .lp-dmg-tag.lp-tag-ad {
+  color: #b45309;
+}
+:root[data-theme="light"] .lp-dmg-tag.lp-tag-ap {
+  color: #6d28d9;
+}
+.lp-card .tc-dmg-thin {
+  height: 5px;
+  opacity: 0.9;
+}
+.lp-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.lp-kda {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.lp-kda .bad {
+  color: var(--red);
+}
+.lp-items {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+/* Narrow window, five to a row: the damage bar already tells the type, so the tag and some of the
+   icon go to give the name room. */
+@container (max-width: 920px) {
+  .lp-card {
+    padding: 8px 8px 9px;
+  }
+  .lp-dmg-tag {
+    display: none;
+  }
+  .lp-head {
+    gap: 7px;
+  }
+  .lp-icon .gicon {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .lp-icon-empty {
+    width: 32px;
+    height: 32px;
+  }
+  .lp-name {
+    font-size: 12.5px;
+  }
+  .lp-game {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+}
+.lp-item-empty {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 4px;
+  background: rgba(var(--ink-rgb), 0.06);
+}

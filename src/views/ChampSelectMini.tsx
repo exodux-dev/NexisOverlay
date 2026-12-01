@@ -21,7 +21,7 @@ const SHORT: Record<string, string> = { "Swap if you can": "Swap||pick bar", "St
 
 function open(id: string) {
   actions.setExploreChampion(id);
-  actions.setTab("build");
+  actions.setTab("live");
   void bridge.setMiniMode(false);
 }
 

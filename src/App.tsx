@@ -1,7 +1,7 @@
 import { Suspense, lazy, memo, useEffect, useState, type ComponentType } from "react";
 import { useDiscordStatus } from "./app/discordStatus";
 import { setLanguage } from "./i18n";
-import { actions, getState, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
+import { actions, getState, liveTabAvailable, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
 import { opggPosition } from "./engine/sources/opgg";
 import * as bridge from "./bridge";
 import { ChampSelectMini } from "./views/ChampSelectMini";
@@ -20,7 +20,7 @@ import { Logo, TopBar } from "./ui/TopBar";
 import { ResizeGrips, useEscToHide } from "./ui/WindowControls";
 import { AugmentsView } from "./views/Augments";
 import { BuildView } from "./views/Build";
-import { ChampSelectView } from "./views/ChampSelect";
+import { LiveGameView } from "./views/LiveGame";
 import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
 import { LiveGameBanner } from "./ui/LiveGameBanner";
@@ -101,8 +101,10 @@ function TiersTab({ d }: { d: Derived }) {
 
 function View({ tab, d }: { tab: Tab; d: Derived }) {
   switch (tab) {
+    // The old Champ select tab is part of the Live game page now.
+    case "live":
     case "champselect":
-      return <ChampSelectView d={d} />;
+      return <LiveGameView d={d} />;
     case "home":
       return <HomeView d={d} />;
     case "build":
@@ -153,11 +155,18 @@ function Failure() {
   );
 }
 
-/** Home is for when nothing is running: once champ select, a live game or the demo starts, show the build. */
-function useLeaveHomeForGame(ready: boolean, mode: Derived["mode"]) {
+/** Home is for when nothing is running: once champ select, a live game or the demo starts, show the
+ *  Live game page. When nothing is on any more (a dodge, the game over, the demo off), the Live game
+ *  page gives way to Home. */
+function useLiveTabFollowsGame(ready: boolean, mode: Derived["mode"]) {
+  const available = useApp(liveTabAvailable);
   useEffect(() => {
-    if (ready && mode !== "explore" && getState().tab === "home") actions.setTab("build");
+    if (ready && mode !== "explore" && getState().tab === "home") actions.setTab("live");
   }, [ready, mode]);
+  useEffect(() => {
+    const tab = getState().tab;
+    if (ready && !available && (tab === "live" || tab === "champselect")) actions.setTab("home");
+  }, [ready, available]);
 }
 
 /** The window is showing the champ-select pick bar (backend `mini-mode` events). */
@@ -195,7 +204,7 @@ export default function App() {
   useEffect(() => {
     if (status === "ready") void bridge.setAlwaysOnTop(onTop || miniOn).catch(() => {});
   }, [onTop, miniOn, status]);
-  useLeaveHomeForGame(status === "ready", derived.mode);
+  useLiveTabFollowsGame(status === "ready", derived.mode);
   usePreloadViews(status === "ready");
 
   const ready = status === "ready";
@@ -215,9 +224,9 @@ export default function App() {
       <TopBar key={`top-${lang}`} derived={ready ? derived : null} />
       {status === "loading" && <Loading />}
       {status === "error" && <Failure />}
+      {ready && <Nav key={`nav-${lang}`} />}
       {ready && (
         <div className="body" key={`body-${lang}`}>
-          <Nav />
           <div className="content-col">
             <main className="content" key={tab}>
               <ErrorBoundary label={tab}>

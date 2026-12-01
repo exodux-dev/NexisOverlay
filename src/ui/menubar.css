@@ -1,0 +1,235 @@
+/* Top menu bar (Nav.tsx): one row of sections under the title bar. Prefix: mb- */
+
+.mb {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 12px 0 14px;
+  position: relative;
+  z-index: 3;
+  border-bottom: 1px solid var(--fr-line);
+  background: linear-gradient(180deg, rgba(var(--panel-rgb), 0.28), rgba(var(--panel-rgb), 0.12));
+}
+.mb-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  height: 100%;
+}
+.mb-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nx-main .mb-item,
+.mb-item {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--fr-r-sm);
+  background: transparent;
+  color: var(--muted);
+  font: 600 13px/1 var(--font-body, var(--font));
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s var(--ease),
+    background 0.15s var(--ease);
+}
+.mb-item:hover {
+  color: var(--text);
+  background: var(--fr-surface-2);
+}
+.mb-item.active {
+  color: var(--text);
+  background: var(--fr-accent-soft);
+}
+/* Underline under the current section (sits on the bar's bottom edge). */
+.mb-item.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.mb-item.active svg {
+  color: var(--accent);
+}
+.mb-item:focus-visible,
+.mb-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.mb-label {
+  display: inline-block;
+}
+
+/* "● Live game": green, with a few pulses while something is on. */
+.mb-item.mb-live {
+  color: var(--text-2);
+}
+.mb-item.mb-live.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.mb-item.mb-live.active::after {
+  background: var(--green);
+}
+.mb-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fr-line-2);
+  flex: none;
+}
+.mb-live-dot.is-on {
+  background: var(--green);
+  /* A handful of pulses, then a steady glow: an endless animation would repaint the transparent
+     window every frame for the whole game. */
+  animation: mb-live-pulse 1.6s ease-out 8;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--green) 70%, transparent);
+}
+@keyframes mb-live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--green) 0%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-live-dot.is-on {
+    animation: none;
+  }
+}
+
+.mb-badge {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 99px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: var(--accent);
+  color: rgb(var(--bg-rgb));
+}
+
+/* Invisible copy of the row, measured to decide what goes into "More". */
+.mb-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 2px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* "More" menu */
+.mb-more {
+  position: relative;
+  flex: none;
+}
+.mb-chev {
+  opacity: 0.7;
+}
+.mb-more-btn[aria-expanded="true"] .mb-chev {
+  transform: rotate(180deg);
+}
+.mb-menu {
+  top: calc(100% + 6px);
+  min-width: 190px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nx-main .mb-menu-item,
+.mb-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--fr-r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: 600 13px/1.2 var(--font-body, var(--font));
+  text-align: left;
+  cursor: pointer;
+}
+.mb-menu-item:hover,
+.mb-menu-item:focus-visible {
+  background: var(--fr-surface-2);
+  color: var(--text);
+}
+.mb-menu-item.active {
+  color: var(--text);
+  background: var(--fr-accent-soft);
+}
+.mb-menu-item.active svg {
+  color: var(--accent);
+}
+.mb-menu-item .mb-badge {
+  margin-left: auto;
+}
+
+/* Right side: Demo switch, Settings and the patch. */
+.nx-main .mb-demo,
+.mb-demo {
+  margin: 0;
+  padding: 4px 10px;
+}
+.nx-main .mb-patch,
+.mb-patch {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 1px solid var(--fr-line);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* The page under the bar no longer has a sidebar next to it. */
+.body {
+  flex-direction: column;
+}
+
+/* Narrow window: icons go first (labels stay), then the patch label. */
+@media (max-width: 900px) {
+  .mb {
+    gap: 8px;
+    padding: 0 8px 0 10px;
+  }
+  .mb-item {
+    padding: 0 9px;
+  }
+  .mb-main .mb-item:not(.mb-live) > svg:first-child {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .mb-patch {
+    display: none;
+  }
+}

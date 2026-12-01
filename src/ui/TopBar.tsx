@@ -19,7 +19,7 @@ const MODE: Record<Derived["mode"], { label: string; cls: string }> = {
 };
 
 /** Drag the top bar to move the window; double-click toggles Compact ⇄ Standard. */
-function onDrag(e: MouseEvent<HTMLElement>) {
+export function dragWindow(e: MouseEvent<HTMLElement>) {
   if (e.button !== 0) return;
   if ((e.target as HTMLElement).closest("button, input, select, a, label, [role=radiogroup], [role=dialog], [role=listbox]")) return;
   if (getState().settings.windowLocked) return;
@@ -161,7 +161,7 @@ export function TopBar({ derived }: { derived: Derived | null }) {
   const inGame = mode === "live" || mode === "demo";
 
   return (
-    <header className={`topbar ${settings.windowLocked ? "locked" : ""}`} onMouseDown={onDrag}>
+    <header className={`topbar ${settings.windowLocked ? "locked" : ""}`} onMouseDown={dragWindow}>
       <Logo />
       {mode && (
         <span className={`mode-chip ${MODE[mode].cls}`}>

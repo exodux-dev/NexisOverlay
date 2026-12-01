@@ -68,13 +68,16 @@ function AxisTip({ axis, p, title }: { axis: CompAxis; p: CompProfile; title?: s
 
 // ------------------------------------------------------------------ damage split
 
-function DamageBar({ p, thin = false, label }: { p: CompProfile; thin?: boolean; label?: string }) {
+export type DamageShares = CompProfile["damage"];
+
+/** AD / AP / true damage bar for a team or one champion (shares sum to 1; all 0 = empty bar). */
+export function DamageBar({ p, thin = false, label }: { p: { damage: DamageShares; count?: number }; thin?: boolean; label?: string }) {
   const { ad, ap } = p.damage;
   const tr = p.damage.true;
   const text = `${label ? `${label}: ` : ""}${tf("{ad} physical, {ap} magic, {tr} true", { ad: pct(ad), ap: pct(ap), tr: pct(tr) })}`;
   return (
     <div className={`tc-dmg ${thin ? "tc-dmg-thin" : ""}`} role="img" aria-label={text}>
-      {p.count ? (
+      {(p.count ?? 1) > 0 && ad + ap + tr > 0 ? (
         <>
           {ad > 0 && <span className="tc-dmg-ad" style={{ width: pct(ad) }} />}
           {ap > 0 && <span className="tc-dmg-ap" style={{ width: pct(ap) }} />}
@@ -85,7 +88,7 @@ function DamageBar({ p, thin = false, label }: { p: CompProfile; thin?: boolean;
   );
 }
 
-function DamageLegend({ p }: { p: CompProfile }) {
+export function DamageLegend({ p }: { p: { damage: DamageShares } }) {
   return (
     <span className="tc-dmg-legend">
       <span>

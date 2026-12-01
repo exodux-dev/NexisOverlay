@@ -56,54 +56,168 @@ test("mode switch changes the stats provider", async ({ start }) => {
   }
 });
 
-test("champ select opens its own tab with the pick helper, team comp and your build", async ({ start }) => {
+/** Champ select before you lock in: your slot hovers `hover` (championPickIntent), or nothing. */
+const hovering = (hover = 0) => ({ ...champSelect, myTeam: champSelect.myTeam.map((m, i) => (i === 0 ? { ...m, championId: 0, championPickIntent: hover } : m)) });
+
+test("top menu bar: sections in one row, keyboard reachable, current one marked", async ({ start }) => {
   const page = await start();
-  await expect(tab(page, "champselect")).toHaveCount(0);
+  const bar = page.getByRole("navigation", { name: "Sections" });
+  await expect(bar).toBeVisible();
+  // Home · Champions · Augments · Guide · Tiers · Profile, then Settings on the right.
+  await expect(bar.locator(".mb-main > .mb-item")).toHaveText(["Home", "Champions", "Augments", "Guide", "Tiers", "Profile"]);
+  await expect(tab(page, "settings")).toBeVisible();
+  // One row: every section sits on the same line, under the title bar.
+  const tops = await bar.locator(".mb-main > .mb-item, .mb-right .mb-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  // No Live game entry while nothing is on.
+  await expect(tab(page, "live")).toHaveCount(0);
+  await tab(page, "build").click();
+  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "home")).not.toHaveAttribute("aria-current", "page");
+  // Keyboard: Tab to a section, Enter opens it.
+  await tab(page, "tiers").focus();
+  await page.keyboard.press("Enter");
+  await expect(tab(page, "tiers")).toHaveAttribute("aria-current", "page");
+  await tab(page, "history").click();
+  await expect(tab(page, "history")).toHaveAttribute("aria-current", "page");
+});
+
+test("top menu bar: a narrow window moves what doesn't fit into More", async ({ start, page: p }) => {
+  // The minimum window size, with longer Portuguese labels and the largest UI scale.
+  await p.setViewportSize({ width: 820, height: 560 });
+  const page = await start({ settings: { language: "pt", theme: { preset: "nexis", accent: "", scale: 1.25, density: "comfortable", badgeScale: 1, radius: 2 } } });
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
   await emit(page, "champ-select", champSelect);
-  // A "Champ select" tab at the top of the sidebar, opened automatically.
-  const cs = tab(page, "champselect");
-  await expect(cs).toHaveAttribute("aria-current", "page");
-  await expect(cs).toContainText("Champ select");
-  await expect(page.locator(".nav > .nav-btn").first()).toHaveAttribute("data-tab", "champselect");
-  const helper = page.getByRole("region", { name: "Pick helper" });
-  await expect(helper).toBeVisible();
-  await expect(helper.locator('[aria-label="Team composition"]')).toBeVisible();
-  await expect(helper.locator(".csh-opt").first()).toBeInViewport();
+  const bar = page.getByRole("navigation", { name: "Seções" });
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  // Nothing spills out of the window: the bar fits, the rest is in the More menu if needed.
+  const width = await bar.evaluate((el) => el.scrollWidth);
+  expect(width).toBeLessThanOrEqual(820);
+  const right = await bar.locator(".mb-right").evaluate((el) => el.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual(820);
+  const more = bar.getByRole("button", { name: /Mais/ });
+  await expect(more).toBeVisible();
+  {
+    await more.focus();
+    await page.keyboard.press("ArrowDown");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const first = menu.getByRole("menuitem").first();
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await more.click();
+    const last = menu.getByRole("menuitem").last();
+    const target = await last.getAttribute("data-tab");
+    await last.click();
+    expect(await storeValue<string>(page, "(s) => s.tab")).toBe(target);
+    await expect(more).toHaveClass(/active/);
+  }
+  // Every section (Live game + six) is reachable: shown in the bar or listed under More.
+  const shown = await bar.locator(".mb-main > .mb-item[data-tab]").count();
+  let listed = 0;
+  if (await more.count()) {
+    await more.click();
+    listed = await page.getByRole("menu").getByRole("menuitem").count();
+    await page.keyboard.press("Escape");
+  }
+  expect(shown + listed).toBe(7);
+});
+
+test("champ select opens the Live game page: your team, your build, pick options", async ({ start }) => {
+  const page = await start();
+  await expect(tab(page, "live")).toHaveCount(0);
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", champSelect);
+  // A "Live game" entry first in the menu bar, opened automatically, with a live dot.
+  const live = tab(page, "live");
+  await expect(live).toHaveAttribute("aria-current", "page");
+  await expect(live).toContainText("Live game");
+  await expect(live.locator(".mb-live-dot.is-on")).toBeVisible();
+  await expect(page.locator(".mb-main > .mb-item").first()).toHaveAttribute("data-tab", "live");
+  // Your team: five cards with a damage bar each, and the team's damage split.
+  const view = page.locator(".view-live");
+  await expect(view.locator(".lt-cs .lp-card")).toHaveCount(5);
+  await expect(view.locator(".lt-cs .lp-me")).toContainText("Ahri");
+  await expect(view.locator(".lt-cs .lt-split .tc-dmg")).toBeVisible();
   await expect(page.locator(".tb-champ-name")).toHaveText("Ahri");
-  // Your build below the helper.
+  // Locked in: your build.
   const build = page.getByRole("region", { name: "Your build" });
   await expect(build).toContainText("Ahri");
   await expect(build.locator(".order-card")).toBeVisible();
-  // The Build tab keeps the build (the helper lives in the Champ select tab now).
+  // Pick options: the pick helper with the team comp.
+  await page.getByRole("radio", { name: "Pick options" }).click();
+  const helper = page.getByRole("region", { name: "Pick helper" });
+  await expect(helper).toBeVisible();
+  await expect(helper.locator('[aria-label="Team composition"]')).toBeVisible();
+  // The Champions (build) page keeps the build; its "Pick helper" button comes back here.
   await tab(page, "build").click();
   await expect(page.locator(".view-build .order-card")).toBeVisible();
   await expect(page.getByRole("region", { name: "Pick helper" })).toHaveCount(0);
   await page.locator(".cs-to-helper").click();
-  await expect(cs).toHaveAttribute("aria-current", "page");
+  await expect(live).toHaveAttribute("aria-current", "page");
 });
 
-test("the Champ select tab goes away when champ select ends", async ({ start }) => {
+test("champ select: suggested picks until you hover, then the hovered champion's build", async ({ start }) => {
+  const page = await start();
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", hovering(0));
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  // Nothing hovered: suggestions, and your slot is still picking.
+  await expect(page.getByRole("region", { name: "Pick helper" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your build" })).toHaveCount(0);
+  await expect(page.locator(".lt-cs .lp-me")).toContainText("Picking");
+  // Hover Ahri (id 103): her build right away, the card marked as a hover.
+  await emit(page, "champ-select", hovering(103));
+  const build = page.getByRole("region", { name: "Your build" });
+  await expect(build).toContainText("Hovering");
+  await expect(build).toContainText("Ahri");
+  await expect(build.locator(".order-card")).toBeVisible();
+  await expect(page.locator(".lt-cs .lp-me")).toContainText("Hovering");
+  await expect(page.locator(".tb-champ-name")).toHaveText("Ahri");
+  // Another hover (Zed, 238) switches the build; locking Ahri in shows "Your build".
+  await emit(page, "champ-select", hovering(238));
+  await expect(build).toContainText("Zed");
+  await expect(page.locator(".tb-champ-name")).toHaveText("Zed");
+  await emit(page, "champ-select", champSelect);
+  await expect(build).toContainText("Your build");
+  await expect(build).toContainText("Ahri");
+});
+
+test("the Live game entry goes away when champ select ends, and stays for the game", async ({ start }) => {
   const page = await start();
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
   await emit(page, "champ-select", champSelect);
-  await expect(tab(page, "champselect")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  // Dodge: back Home, no Live game entry.
   await emit(page, "champ-select", null);
-  await expect(tab(page, "champselect")).toHaveCount(0);
-  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
-  // Dodged, back in champ select: the tab is back; a game starting from it leaves it too.
+  await expect(tab(page, "live")).toHaveCount(0);
+  await expect(tab(page, "home")).toHaveAttribute("aria-current", "page");
+  // Back in champ select: the entry is back; the game loading keeps you on it.
   await emit(page, "champ-select", champSelect);
-  await expect(tab(page, "champselect")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await emit(page, "client-info", { phase: "GameStart", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", null);
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".live-wait")).toContainText("The game is loading");
   const game = liveGame();
+  game.gameData.gameTime = 0;
   await emit(page, "live-game", game);
-  await expect(tab(page, "champselect")).toHaveCount(0);
-  expect(await storeValue<string>(page, "(s) => s.tab")).not.toBe("champselect");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".view-live .lt-game")).toBeVisible();
+  // Game over: the entry goes and the page gives way to Home.
+  await emit(page, "client-info", { phase: "EndOfGame", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "live-game-ended", null);
+  await expect(tab(page, "live")).toHaveCount(0);
+  await expect(tab(page, "home")).toHaveAttribute("aria-current", "page");
 });
 
 test("pick helper: clicking another option previews its build until you go back", async ({ start }) => {
   const page = await start();
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
   await emit(page, "champ-select", champSelect);
+  await page.getByRole("radio", { name: "Pick options" }).click();
   const helper = page.getByRole("region", { name: "Pick helper" });
   await helper.locator(".csh-src-bench").first().click();
   const build = page.getByRole("region", { name: "Your build" });
@@ -135,7 +249,8 @@ test("pick bar over the client lists the best options and opens one", async ({ s
   await chips.first().click();
   // Expands to the full overlay on that champion's build.
   await expect(page.getByRole("region", { name: "Pick bar" })).toHaveCount(0);
-  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Your build" })).toContainText("Previewing");
   await expect(page.locator(".tb-champ-name")).toHaveText(name);
 });
 
@@ -143,8 +258,16 @@ test("live game shows the HUD mini panel and team power", async ({ start, contex
   const game = liveGame();
   const page = await start({ settings: { hud: { showPower: true, showFarm: true, showStats: true, showNextItem: true, compact: false, slim: false } } });
   await emit(page, "live-game", game);
-  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
-  await tab(page, "enemies").click();
+  // The Live game page: players first (both teams, their damage split), team power, then your build.
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  const view = page.locator(".view-live");
+  await expect(view.locator(".lt-game .lt-ally .lp-card")).toHaveCount(5);
+  await expect(view.locator(".lt-game .lt-enemy .lp-card")).toHaveCount(5);
+  await expect(view.locator(".lt-game .lt-split")).toHaveCount(2);
+  await expect(view.locator(".lt-ally .lp-me")).toContainText("Ahri");
+  const order = await view.locator("section.live-sec[id]").evaluateAll((els) => els.map((e) => e.id));
+  expect(order).toEqual(["live-players", "live-build", "live-details"]);
+  await expect(view.locator("#live-build .order-card")).toBeVisible();
   await expect(page.locator(".tp-card")).toBeVisible();
   await expect(page.locator(".tp-card")).toContainText("Team power");
 
@@ -179,13 +302,55 @@ test("augment offer (Mayhem) shows ranked augments", async ({ start }) => {
     ok: true,
     scan: { millis: 40, lines: offer.map((text, i) => ({ text, x: 200 + i * 300, y: 300, w: 180, h: 24 })) },
   });
-  await expect(tab(page, "augments")).toHaveAttribute("aria-current", "page");
+  // Shown at the top of the Live game page; no jump to another tab.
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".view-live > .live-offers")).toBeVisible();
   const cards = page.locator("article.offer");
   await expect(cards).toHaveCount(3);
   await expect(cards.locator(".grade-big")).toHaveCount(3);
   await expect(page.locator(".offer-best .ribbon")).toHaveText("#1 Pick");
   const names = await page.locator(".offer-name").allInnerTexts();
   expect([...names].sort()).toEqual([...offer].sort());
+  // The offer sits above the players and the build.
+  const order = await page.locator(".view-live > *").evaluateAll((els) => els.map((e) => e.className || e.id));
+  expect(order.findIndex((c) => c.includes("live-offers"))).toBeLessThan(order.findIndex((c) => c.includes("live-sec")));
+});
+
+test("augment offers never switch tabs: the bar on other pages says cards are up", async ({ start }) => {
+  const page = await start();
+  await emit(page, "live-game", liveGame());
+  await tab(page, "history").click();
+  await emit(page, "augment-scan-started", null);
+  await emit(page, "augment-scan", {
+    ok: true,
+    scan: { millis: 40, lines: ["Back To Basics", "Clown College", "Draw Your Sword"].map((text, i) => ({ text, x: 200 + i * 300, y: 300, w: 180, h: 24 })) },
+  });
+  await expect.poll(() => storeValue<string[]>(page, "(s) => s.offered")).toHaveLength(3);
+  await expect(tab(page, "history")).toHaveAttribute("aria-current", "page");
+  // The Live game entry carries a badge, and the return bar points at the offer.
+  await expect(tab(page, "live").locator(".mb-badge")).toHaveText("3");
+  const bar = page.locator(".live-banner");
+  await expect(bar).toContainText("Augments offered");
+  await bar.getByRole("button", { name: "Return to game" }).click();
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".live-offers article.offer")).toHaveCount(3);
+  // The backend's "navigate to augments" after a hotkey scan lands on the Live game page in a game.
+  await tab(page, "tiers").click();
+  await emit(page, "navigate", "augments");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+});
+
+test("Live game order setting: build first puts your build above the players", async ({ start }) => {
+  const page = await start();
+  await tab(page, "settings").click();
+  const order = page.getByRole("radiogroup", { name: "Live game order" });
+  await expect(order.getByRole("radio", { name: "Players first" })).toHaveAttribute("aria-checked", "true");
+  await order.getByRole("radio", { name: "Build first" }).click();
+  expect(await storeValue<string>(page, "(s) => s.settings.liveOrder")).toBe("build");
+  await emit(page, "live-game", liveGame());
+  await tab(page, "live").click();
+  const ids = await page.locator(".view-live section.live-sec[id]").evaluateAll((els) => els.map((e) => e.id));
+  expect(ids).toEqual(["live-build", "live-players", "live-details"]);
 });
 
 // Arena "Stat Anvil" cards (modelled on a real screenshot): "<Stat> Shard" titles, the grey
@@ -217,7 +382,13 @@ test("stat offer (Stat Anvil) shows the stat pick for your champion", async ({ s
   const page = await start();
   await emit(page, "live-game", liveGame()); // Ahri: ability power first
   await emit(page, "augment-scan", statAnvilScan(false));
-  await expect(tab(page, "augments")).toHaveAttribute("aria-current", "page");
+  // On the Live game page first…
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  const live = page.locator(".live-offers .stat-pick-card");
+  await expect(live.locator("article.stat-offer")).toHaveCount(3);
+  await expect(live.locator(".offer-best .offer-name")).toHaveText("Ability Power Shard");
+  // …and on the Augments page with the scan result and the priority list.
+  await tab(page, "augments").click();
   const panel = page.locator(".stat-pick-card");
   await expect(panel.locator("article.stat-offer")).toHaveCount(3);
   await expect(panel.locator(".offer-best .offer-name")).toHaveText("Ability Power Shard");
@@ -401,7 +572,7 @@ test("SR roles: click two teammates to swap, Team power follows, Reset restores"
   for (const p of game.allPlayers) p.position = POS[p.championName];
   const page = await start();
   await emit(page, "live-game", game);
-  await tab(page, "enemies").click();
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   const roles = page.locator(".roles-card");
   const row = (lane: string) => roles.locator(".rb-row", { has: page.locator(".rb-lane", { hasText: new RegExp(`^${lane}$`) }) });
   const chip = (name: string) => roles.getByRole("button", { name: new RegExp(`^${name}`) });
@@ -429,8 +600,8 @@ test("SR roles: click two teammates to swap, Team power follows, Reset restores"
 test("role editor is hidden outside Summoner's Rift", async ({ start }) => {
   const page = await start();
   await emit(page, "live-game", liveGame());
-  await expect(page.locator(".context-bar")).toBeVisible();
-  await tab(page, "enemies").click();
+  await expect(page.locator(".view-live .lt-game")).toBeVisible();
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".roles-card")).toHaveCount(0);
 });
 
@@ -528,11 +699,11 @@ test("share a build code and import one", async ({ start, context }) => {
   expect(await storeValue<string>(page, "(s) => s.explore.champion")).toBe("Jinx");
 });
 
-test("streamer mode hides player names on the Players tab", async ({ start }) => {
+test("streamer mode hides player names on the Live game page", async ({ start }) => {
   const page = await start();
   await emit(page, "live-game", liveGame());
-  await tab(page, "enemies").click();
-  const view = page.locator(".view-enemies");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  const view = page.locator(".view-live");
   await expect(view).toContainText("Powder");
   await act(page, "updateSettings", { streamerMode: true });
   await expect(view).not.toContainText("Powder");
@@ -596,7 +767,7 @@ test("history imports past games from the League client, and can hide them", asy
   await expect(page.getByText("No new games to import")).toBeVisible();
   expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(2);
   // Champion filter.
-  await page.getByRole("button", { name: "Champion" }).click();
+  await page.getByRole("button", { name: "Champion", exact: true }).click();
   await page.getByRole("listbox", { name: "Champion" }).getByRole("option", { name: /^Ahri/ }).click();
   await expect(page.locator(".hi-match")).toHaveCount(1);
   // Hide imported games.
@@ -763,12 +934,12 @@ test("hover text uses the styled tip, not the plain browser tooltip", async ({ s
   }
 });
 
-test("loading screen shows a game plan on the Players tab", async ({ start }) => {
+test("loading screen shows a game plan on the Live game page", async ({ start }) => {
   const page = await start();
   const game = liveGame();
   game.gameData.gameTime = 0;
   await emit(page, "live-game", game);
-  await expect(tab(page, "enemies")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   const card = page.locator(".gp-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Win condition");
@@ -788,9 +959,9 @@ test("champ select scouts teammates when their names are visible", async ({ star
     myTeam: champSelect.myTeam.map((m, i) => ({ ...m, gameName: ["Me", "Powder", "Dawnbringer", "LadyOfLight", "Noxus Hand"][i], tagLine: "NA1", nameVisibilityType: "VISIBLE" })),
   };
   await emit(page, "champ-select", named);
-  await expect(tab(page, "champselect")).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".view-cs .sc-card")).toHaveCount(5);
-  await expect(page.locator(".view-cs")).toContainText("Powder");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".view-live .sc-card")).toHaveCount(5);
+  await expect(page.locator(".view-live")).toContainText("Powder");
   // Hidden names (ranked solo / duo): a short note instead.
   await emit(page, "champ-select", { ...named, myTeam: named.myTeam.map((m) => ({ ...m, nameVisibilityType: "HIDDEN" })) });
   await expect(page.locator(".cs-scout-hidden")).toContainText("hides teammate names");
@@ -803,7 +974,8 @@ test("champ select lists your best picks from your own games", async ({ start })
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "ARAM", queueId: 450, platformId: "NA1" });
   // Jinx is on the bench (id 222 is in the team list; use the bench for her).
   await emit(page, "champ-select", { ...champSelect, myTeam: champSelect.myTeam.filter((m) => m.championId !== 222), benchChampions: [{ championId: 222 }] });
-  await act(page, "setTab", "champselect");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("radio", { name: "Pick options" }).click();
   const card = page.locator(".ybp-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Jinx");
@@ -847,11 +1019,13 @@ test("Build tab: type to pick a champion, or open the full list", async ({ start
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("Demo switch in the sidebar turns off when champ select starts", async ({ start }) => {
+test("Demo switch in the menu bar opens the Live game page and turns off when champ select starts", async ({ start }) => {
   const page = await start();
   const demo = page.locator(".nav-demo");
   await demo.click();
   await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".view-live .lt-game")).toBeVisible();
   expect(await storeValue<boolean>(page, "(s) => s.demo")).toBe(true);
   await emit(page, "champ-select", champSelect);
   await expect.poll(() => storeValue<boolean>(page, "(s) => s.demo")).toBe(false);
@@ -1217,13 +1391,13 @@ test("keyboard: What's new and the champion picker take focus, Esc closes only t
 test("return-to-game bar shows on other tabs during a live game and goes back", async ({ start }) => {
   const page = await start();
   await emit(page, "live-game", liveGame());
-  await tab(page, "build").click();
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".live-banner")).toHaveCount(0);
   await tab(page, "history").click();
   const bar = page.locator(".live-banner");
   await expect(bar).toContainText("Live game");
   await bar.getByRole("button", { name: "Return to game" }).click();
-  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   await expect(bar).toHaveCount(0);
   // Closing it keeps it hidden for the rest of this game.
   await tab(page, "tiers").click();

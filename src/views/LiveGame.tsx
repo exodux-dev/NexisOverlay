@@ -1,0 +1,350 @@
+// Live game page: opens by itself when champ select starts or the game loads, and follows the phase.
+//  · Champ select — your team (champion, role, damage type) with the team's damage split; suggested
+//    picks until you hover a champion, then that champion's build.
+//  · Loading screen / in game — both teams with their damage split (or your build first, Settings),
+//    the augment / stat cards on offer at the top, then threats and scoreboard intel.
+// Read-only: nothing here locks a pick, types in chat or presses keys in the client or the game.
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { tf, t as tx } from "../i18n";
+import { MODE_LABEL, actions, useApp, type ChampSelectState, type Derived } from "../app/store";
+import { analyzeComp, championDamage } from "../engine/comp";
+import { opggPosition } from "../engine/sources/opgg";
+import { POSITION_LABEL } from "../engine/sources/tierlists";
+import type { Champion, PlayerState, StaticData } from "../engine/types";
+import { Card, Empty, Segmented, Spinner } from "../ui/controls";
+import { clock } from "../ui/format";
+import { GameIcon } from "../ui/GameIcon";
+import { Icon, type IconName } from "../ui/icons";
+import { ItemIcon } from "../ui/ItemIcon";
+import { LiveOffers } from "./Augments";
+import { BuildView, ChampSelectHelperBox } from "./Build";
+import { ChampSelectScout } from "./ChampSelectScout";
+import { EnemiesView, GamePlanCard } from "./Enemies";
+import { DamageBar, DamageLegend } from "./TeamComp";
+import { TeamPowerCard } from "./TeamPower";
+import "./live.css";
+
+const DMG_SHORT = { ad: "AD", ap: "AP", mixed: "Mixed" } as const;
+
+/** "Mid", "Support"… from a champ-select (middle / utility) or live-game (MIDDLE / UTILITY) position. */
+function roleLabel(position?: string): string | undefined {
+  const p = opggPosition(position);
+  return p ? tx(POSITION_LABEL[p]) : undefined;
+}
+
+// ------------------------------------------------------------------ shared bits
+
+function LiveHeader({ kicker, title, sub, children }: { kicker: string; title: string; sub?: string; children?: ReactNode }) {
+  return (
+    <header className="live-head">
+      <span className="live-head-dot" aria-hidden="true" />
+      <div className="live-head-text">
+        <span className="eyebrow">{kicker}</span>
+        <h2 className="live-head-title">
+          {title}
+          {sub && <span className="live-head-sub">{sub}</span>}
+        </h2>
+      </div>
+      {children && <div className="live-head-extra">{children}</div>}
+    </header>
+  );
+}
+
+/** One player: champion, role, damage type bar; in game also level, KDA and items. */
+function PlayerCard({
+  champion,
+  name,
+  role,
+  isMe,
+  hovering,
+  player,
+  data,
+}: {
+  champion?: Champion;
+  name?: string;
+  role?: string;
+  isMe?: boolean;
+  hovering?: boolean;
+  player?: PlayerState;
+  data?: StaticData | null;
+}) {
+  const dmg = champion ? championDamage(champion) : undefined;
+  const label = champion?.name ?? player?.championName ?? tx("Picking…");
+  const showItems = !!player && player.items.length > 0;
+  return (
+    <article className={`lp-card ${isMe ? "lp-me" : ""} ${hovering ? "lp-hover" : ""} ${champion ? "" : "lp-empty"}`} data-champion={champion?.id}>
+      <div className="lp-head">
+        <span className="lp-icon">
+          {champion ? <GameIcon src={champion.icon} name={champion.name} size={38} round /> : <span className="lp-icon-empty" aria-hidden="true" />}
+          {player && player.level > 1 && <span className="lp-lvl tnum">{player.level}</span>}
+        </span>
+        <div className="lp-id">
+          <span className="lp-name" title={label}>
+            {label}
+          </span>
+          <span className="lp-sub">
+            {isMe && <span className="lp-you">{tx("You")}</span>}
+            {hovering && <span className="lp-hovering">{tx("Hovering")}</span>}
+            {role && <span>{role}</span>}
+            {!role && !isMe && !hovering && name && <span className="lp-player">{name}</span>}
+          </span>
+        </div>
+        {champion && <span className={`lp-dmg-tag lp-tag-${champion.damage}`}>{tx(DMG_SHORT[champion.damage])}</span>}
+      </div>
+      {dmg && <DamageBar p={{ damage: dmg }} thin label={champion?.name} />}
+      {player && (player.kills || player.deaths || player.assists || showItems) ? (
+        <div className="lp-game">
+          <span className="lp-kda tnum">
+            {player.kills}/<span className="bad">{player.deaths}</span>/{player.assists}
+          </span>
+          <span className="lp-items">
+            {Array.from({ length: 6 }, (_, i) => {
+              const it = player.items[i];
+              return it ? <ItemIcon key={i} item={data?.items.get(it.id)} name={it.name} size={18} /> : <span key={i} className="lp-item-empty" />;
+            })}
+          </span>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+/** "Your team 58% AD · 42% AP" bar over a row of players. */
+function TeamSplit({ title, champs, tone, mode }: { title: string; champs: Champion[]; tone: "ally" | "enemy"; mode: Derived["gameMode"] }) {
+  const p = useMemo(() => analyzeComp(champs, mode), [champs, mode]);
+  return (
+    <div className={`lt-split lt-${tone}`}>
+      <div className="lt-split-head">
+        <span className="lt-team">{tx(title)}</span>
+        {p.count > 0 ? <DamageLegend p={p} /> : <span className="dim small">{tx("No picks yet")}</span>}
+      </div>
+      <DamageBar p={p} label={tx(title)} />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ champ select
+
+function ChampSelectTeam({ cs, mode }: { cs: ChampSelectState; mode: Derived["gameMode"] }) {
+  const mates = cs.mates ?? cs.team.map((c) => ({ champion: c, isMe: c.id === cs.me?.id, position: undefined, hover: undefined, riotId: undefined }));
+  const champs = useMemo(() => mates.map((m) => m.champion ?? m.hover).filter((c): c is Champion => !!c), [mates]);
+  const streamer = useApp((s) => s.settings.streamerMode);
+  return (
+    <Card className="lt-card lt-cs" pad>
+      <TeamSplit title="Your team damage" champs={champs} tone="ally" mode={mode} />
+      <div className="lt-row">
+        {mates.map((m, i) => (
+          <PlayerCard
+            key={i}
+            champion={m.champion ?? m.hover}
+            hovering={!m.champion && !!m.hover}
+            isMe={m.isMe}
+            role={roleLabel(m.position)}
+            name={!streamer && m.riotId ? m.riotId.split("#")[0] : undefined}
+          />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
+  const previewing = useApp((s) => s.explore.source === "manual" && !!s.explore.champion);
+  const mine = cs.me ?? cs.hover;
+  // Build once you hover or lock a champion (or click an option to preview it); suggestions before.
+  const hasBuild = !!mine || previewing;
+  const [panel, setPanel] = useState<"build" | "picks">("build");
+  const champ = d.baseChampion;
+  // A newly hovered / locked / previewed champion brings its build up.
+  useEffect(() => setPanel("build"), [champ?.id]);
+  const showBuild = hasBuild && panel === "build";
+  const status = previewing && champ && mine && champ.id !== mine.id ? "Previewing" : cs.me ? "Your build" : cs.hover ? "Hovering" : previewing ? "Previewing" : "Pick a champion";
+  return (
+    <div className="view view-live live-cs">
+      <LiveHeader kicker={tx("Live game")} title={tx("Champ select")} sub={MODE_LABEL[d.gameMode]}>
+        {hasBuild && (
+          <Segmented<"build" | "picks">
+            size="sm"
+            label={tx("Champ select")}
+            value={panel}
+            onChange={setPanel}
+            options={[
+              { value: "build", label: "Build" },
+              { value: "picks", label: "Pick options" },
+            ]}
+          />
+        )}
+      </LiveHeader>
+      <ChampSelectTeam cs={cs} mode={d.gameMode} />
+      {showBuild ? (
+        <section className="live-sec" aria-label={tx("Your build")}>
+          <header className="live-sec-head">
+            {champ && <GameIcon src={champ.icon} name={champ.name} size={28} round />}
+            <div className="live-sec-title">
+              <span className="eyebrow">{tx(status)}</span>
+              <strong>{champ?.name}</strong>
+            </div>
+            {status === "Previewing" && mine && (
+              <button type="button" className="btn btn-sm" onClick={() => actions.setExploreChampion(mine.id)}>
+                <Icon name="swap" size={13} /> {tf("Back to {name}", { name: mine.name })}
+              </button>
+            )}
+          </header>
+          <BuildView d={d} embedded />
+        </section>
+      ) : (
+        <section className="live-sec live-picks" aria-label={tx("Suggested picks")}>
+          {!hasBuild && (
+            <p className="live-hint dim small">
+              <Icon name="info" size={14} /> {tx("Hover a champion in the client to see its build here right away.")}
+            </p>
+          )}
+          <ChampSelectHelperBox d={d} />
+        </section>
+      )}
+      <ChampSelectScout />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ loading screen / in game
+
+function GameTeams({ d }: { d: Derived }) {
+  const data = useApp((s) => s.data);
+  const streamer = useApp((s) => s.settings.streamerMode);
+  const game = d.game!;
+  const allies = useMemo(() => [game.me, ...game.allies], [game.me, game.allies]);
+  const champsOf = (ps: PlayerState[]) => ps.map((p) => p.champion).filter((c): c is Champion => !!c);
+  const allyChamps = useMemo(() => champsOf(allies), [allies]);
+  const enemyChamps = useMemo(() => champsOf(game.enemies), [game.enemies]);
+  const card = (p: PlayerState, i: number) => (
+    <PlayerCard
+      key={`${p.championName}-${i}`}
+      champion={p.champion}
+      player={p}
+      isMe={p.isMe}
+      role={roleLabel(p.position)}
+      name={!streamer && !p.isMe && p.riotId ? p.riotId.split("#")[0] : undefined}
+      data={data}
+    />
+  );
+  return (
+    <Card className="lt-card lt-game">
+      <div className="lt-splits">
+        <TeamSplit title="Your team damage" champs={allyChamps} tone="ally" mode={d.gameMode} />
+        {game.enemies.length > 0 && <TeamSplit title="Enemy team damage" champs={enemyChamps} tone="enemy" mode={d.gameMode} />}
+      </div>
+      <div className="lt-team-block lt-ally">
+        <span className="lt-row-label">{tx("Your team")}</span>
+        <div className="lt-row">{allies.map(card)}</div>
+      </div>
+      {game.enemies.length > 0 && (
+        <div className="lt-team-block lt-enemy">
+          <span className="lt-row-label">{tx("Enemy team")}</span>
+          <div className="lt-row">{game.enemies.map(card)}</div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const SECTIONS: Array<{ id: string; label: string; icon: IconName }> = [
+  { id: "live-players", label: "Players", icon: "enemies" },
+  { id: "live-build", label: "Build", icon: "build" },
+  { id: "live-details", label: "Threats & intel", icon: "shield" },
+];
+
+function InGameLive({ d }: { d: Derived }) {
+  const order = useApp((s) => s.settings.liveOrder);
+  const game = d.game!;
+  const early = game.loading || game.gameTime < 120;
+  const players = (
+    <section key="players" id="live-players" className="live-sec" aria-label={tx("Players")}>
+      <GameTeams d={d} />
+      {early && <GamePlanCard d={d} />}
+      {!game.loading && d.power && <TeamPowerCard power={d.power} />}
+    </section>
+  );
+  const build = (
+    <section key="build" id="live-build" className="live-sec" aria-label={tx("Your build")}>
+      <h3 className="live-sec-label">
+        <Icon name="build" size={15} />
+        {tx("Your build")}
+        {d.baseChampion && <span className="dim">· {d.baseChampion.name}</span>}
+      </h3>
+      <BuildView d={d} embedded />
+    </section>
+  );
+  const sections = order === "build" ? [SECTIONS[1], SECTIONS[0], SECTIONS[2]] : SECTIONS;
+  const kicker = d.mode === "demo" ? tx("Demo game") : tx("Live game");
+  const title = game.loading ? tx("Loading screen") : tx("In game");
+  return (
+    <div className="view view-live live-game" data-order={order}>
+      <LiveHeader kicker={kicker} title={title} sub={game.loading ? MODE_LABEL[d.gameMode] : `${clock(game.gameTime)} · ${MODE_LABEL[d.gameMode]}`}>
+        <nav className="live-jump" aria-label={tx("On this page")}>
+          {sections.map((s) => (
+            <button key={s.id} type="button" className="live-jump-btn" onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <Icon name={s.icon} size={13} />
+              {tx(s.label)}
+            </button>
+          ))}
+        </nav>
+      </LiveHeader>
+      <LiveOffers d={d} />
+      {order === "build" ? [build, players] : [players, build]}
+      <section id="live-details" className="live-sec" aria-label={tx("Threats & intel")}>
+        <h3 className="live-sec-label">
+          <Icon name="shield" size={15} />
+          {tx("Threats & intel")}
+        </h3>
+        <EnemiesView d={d} embedded />
+      </section>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ nothing running
+
+function NoGame() {
+  const starting = useApp((s) => !!s.clientInfo?.phase && ["GameStart", "InProgress", "Reconnect"].includes(s.clientInfo.phase));
+  return (
+    <div className="view view-live">
+      <Card>
+        {starting ? (
+          <div className="live-wait" role="status">
+            <Spinner size={18} />
+            <strong>{tx("The game is loading…")}</strong>
+            <span className="dim small">{tx("Teams and your build appear here as soon as the loading screen shows.")}</span>
+          </div>
+        ) : (
+          <Empty
+            title="No game right now"
+            icon="play"
+            action={
+              <>
+                <button type="button" className="btn btn-sm" onClick={() => actions.setTab("home")}>
+                  <Icon name="home" size={13} />
+                  {tx("Home")}
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => actions.setDemo(true)}>
+                  <Icon name="play" size={13} />
+                  {tx("Try demo game")}
+                </button>
+              </>
+            }
+          >
+            {tx("This page opens by itself when champ select starts or a game loads.")}
+          </Empty>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export function LiveGameView({ d }: { d: Derived }) {
+  const cs = useApp((s) => s.champSelect);
+  if (cs) return <ChampSelectLive d={d} cs={cs} />;
+  if ((d.mode === "live" || d.mode === "demo") && d.game) return <InGameLive d={d} />;
+  return <NoGame />;
+}
