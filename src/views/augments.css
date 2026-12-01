@@ -327,3 +327,39 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Augment pictures (CommunityDragon) with a rarity-coloured frame. */
+.aug-icon {
+  flex: none;
+  border-radius: 5px;
+  object-fit: cover;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px var(--aug-frame, rgba(255, 255, 255, 0.18));
+}
+.aug-icon-prismatic { --aug-frame: #c38bff; }
+.aug-icon-gold { --aug-frame: #e3b04b; }
+.aug-icon-silver { --aug-frame: #9aa6b8; }
+.my-aug .aug-icon { margin-left: -2px; }
+
+/* Tier-list chip: click opens a small menu right below it (no scrolling to the top). */
+.aug-chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.aug-chip-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 210px;
+  padding: 8px;
+  border: 1px solid var(--border-2, var(--border));
+  border-radius: 10px;
+  background: var(--panel-2, var(--panel));
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.75);
+}
+.aug-chip-menu .btn { justify-content: flex-start; gap: 6px; white-space: nowrap; }
+.chip-mine-check { color: var(--green); }

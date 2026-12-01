@@ -555,6 +555,11 @@ const DICT: Record<string, [string, string]> = {
   "You're in champ select. Return to see the best picks.": ["Estás en la selección de campeones. Vuelve para ver las mejores elecciones.", "Você está na seleção de campeões. Volte para ver as melhores escolhas."],
   "Return to game": ["Volver a la partida", "Voltar à partida"],
   "Return to champ select": ["Volver a la selección", "Voltar à seleção"],
+  "I picked this": ["Elegí este", "Escolhi este"],
+  "Remove from my augments": ["Quitar de mis aumentos", "Remover dos meus aumentos"],
+  "Compare with the offer": ["Comparar con la oferta", "Comparar com a oferta"],
+  "Remove from comparison": ["Quitar de la comparación", "Remover da comparação"],
+  "Click an augment to mark it as picked, or to compare it with what's offered.": ["Haz clic en un aumento para marcarlo como elegido o compararlo con lo ofrecido.", "Clique em um aumento para marcá-lo como escolhido ou compará-lo com o oferecido."],
   "Augments offered": ["Aumentos ofrecidos", "Aumentos oferecidos"],
   "Cards are on screen. Return to the game page to see them ranked.": ["Hay cartas en pantalla. Vuelve a la página de la partida para verlas clasificadas.", "Há cartas na tela. Volte à página da partida para vê-las classificadas."],
   // Live game page

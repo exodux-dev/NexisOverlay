@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { tf, t as tx } from "../i18n";
 import { te } from "../i18nText";
 import { augmentTargets, RARITY_ORDER } from "../engine/augmentPlan";
@@ -20,6 +20,7 @@ import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
 import { ArenaPlacement } from "../ui/arenaText";
 import "./augments.css";
+import { AugmentIcon } from "../ui/AugmentIcon";
 
 type Grade = AugmentScore["grade"];
 const GRADES: Grade[] = ["S", "A", "B", "C", "D"];
@@ -420,6 +421,22 @@ const TierList = memo(function TierList({ ranked, ctx }: { ranked: AugmentScore[
   const [rarity, setRarity] = useState<RarityFilter>("all");
   const [q, setQ] = useState("");
   const [expanded, setExpanded] = useState<Grade[]>([]);
+  // The chip whose "Take / Compare" popup is open.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menuFor) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      if (e instanceof PointerEvent && (e.target as HTMLElement | null)?.closest(".aug-chip-wrap")) return;
+      setMenuFor(null);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [menuFor]);
   const rows = useMemo(() => {
     const n = norm(q);
     const list = ranked.filter((s) => (rarity === "all" || s.augment.rarity === rarity) && (!n || norm(s.augment.name).includes(n) || norm(s.augment.desc).includes(n)));
@@ -453,7 +470,7 @@ const TierList = memo(function TierList({ ranked, ctx }: { ranked: AugmentScore[
         </div>
       }
     >
-      <p className="dim small tier-help">{tx("Click augments to add them to \u201cOffered now\u201d and compare \u2014 handy when you want to enter what's on screen by hand.")}</p>
+      <p className="dim small tier-help">{tx("Click an augment to mark it as picked, or to compare it with what's offered.")}</p>
       {total === 0 ? (
         <Empty
           title="No augments match"
@@ -487,15 +504,18 @@ const TierList = memo(function TierList({ ranked, ctx }: { ranked: AugmentScore[
                     const isOffered = offered.includes(s.augment.name);
                     const isMine = mine.includes(s.augment.name);
                     const hasCombo = !!ctx.combos?.length && synergiesFor(s.augment, ctx).length > 0;
+                    const open = menuFor === s.augment.name;
                     return (
-                      <Tip key={s.augment.name} content={<AugTip s={s} ctx={ctx} />}>
+                      <span key={s.augment.name} className="aug-chip-wrap">
+                      <Tip content={open ? null : <AugTip s={s} ctx={ctx} />}>
                         <button
                           type="button"
                           className={`aug-chip rar-chip-${s.augment.rarity} ${isOffered ? "chip-offered" : ""} ${isMine ? "chip-mine" : ""}`}
-                          onClick={() => actions.toggleOffered(s.augment.name)}
-                          aria-pressed={isOffered}
+                          onClick={() => setMenuFor(open ? null : s.augment.name)}
+                          aria-expanded={open}
+                          aria-haspopup="menu"
                         >
-                          <span className="rar-dot" />
+                          <AugmentIcon name={s.augment.name} rarity={s.augment.rarity} size={18} />
                           {s.augment.name}
                           {hasCombo && (
                             <span className="chip-combo" aria-label={tx("Known combo")}>
@@ -512,8 +532,40 @@ const TierList = memo(function TierList({ ranked, ctx }: { ranked: AugmentScore[
                             </span>
                           )}
                           {isOffered && <Icon name="check" size={12} strokeWidth={3} />}
+                          {isMine && <Icon name="check" size={12} strokeWidth={3} className="chip-mine-check" />}
                         </button>
                       </Tip>
+                      {open && (
+                        <span className="aug-chip-menu" role="menu" aria-label={s.augment.name}>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="btn btn-primary btn-sm"
+                            autoFocus
+                            onClick={() => {
+                              if (isMine) actions.removeAugment(s.augment.name);
+                              else actions.takeAugment(s.augment.name);
+                              setMenuFor(null);
+                            }}
+                          >
+                            <Icon name={isMine ? "close" : "check"} size={13} />
+                            {isMine ? tx("Remove from my augments") : tx("I picked this")}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              actions.toggleOffered(s.augment.name);
+                              setMenuFor(null);
+                            }}
+                          >
+                            <Icon name="spark" size={13} />
+                            {isOffered ? tx("Remove from comparison") : tx("Compare with the offer")}
+                          </button>
+                        </span>
+                      )}
+                      </span>
                     );
                   })}
                   {r.items.length > TIER_COLLAPSE_AT && !q && (
@@ -700,7 +752,7 @@ export function AugmentsView({ d }: { d: Derived }) {
               const s = byName.get(name);
               return (
                 <span key={name} className={`my-aug rar-chip-${s?.augment.rarity ?? "silver"}`}>
-                  <span className="rar-dot" />
+                  <AugmentIcon name={name} rarity={s?.augment.rarity} size={22} />
                   <AugmentTip name={name}>
                     <span className="gt-focus" tabIndex={0}>
                       {name}

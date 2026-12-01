@@ -1470,3 +1470,25 @@ test("augments survive a gap in the game's data (same game comes back)", async (
   await emit(page, "live-game", { ...game, allPlayers: game.allPlayers.filter((p) => p.team === game.allPlayers[0].team) });
   expect(await storeValue<string[]>(page, "(s) => s.myAugments")).toEqual(["Eureka"]);
 });
+
+test("tier list: clicking an augment offers 'I picked this' right next to it", async ({ start }) => {
+  const page = await start();
+  await emit(page, "live-game", liveGame());
+  await tab(page, "augments").click();
+  const chip = page.locator(".tier-chips .aug-chip").first();
+  const name = (await chip.innerText()).split("\n")[0].trim();
+  await chip.click();
+  const menu = page.locator(".aug-chip-menu");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "I picked this" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(() => storeValue<string[]>(page, "(s) => s.myAugments")).toHaveLength(1);
+  await expect(page.locator(".my-aug")).toHaveCount(1);
+  await expect(page.locator(".my-aug img.aug-icon, .my-aug .rar-dot")).toHaveCount(1);
+  // Esc closes the menu without doing anything.
+  await chip.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  expect(name.length).toBeGreaterThan(0);
+});
