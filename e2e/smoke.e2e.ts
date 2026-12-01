@@ -1441,3 +1441,16 @@ test("loading screen: scouting tags show under players on the Live page", async 
   await expect(card.locator(".sc-tag").first()).toBeVisible();
   if (process.env.SHOT) await page.locator(".lt-game").screenshot({ path: process.env.SHOT });
 });
+
+test("right-click shows no browser menu, except in text fields", async ({ start }) => {
+  const page = await start();
+  const prevented = (sel: string) =>
+    page.locator(sel).first().evaluate((el) => {
+      const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  expect(await prevented(".nav, nav")).toBe(true);
+  await tab(page, "guide").click();
+  expect(await prevented("input")).toBe(false);
+});

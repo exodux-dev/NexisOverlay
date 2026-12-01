@@ -243,13 +243,64 @@ pub async fn run(app: AppHandle) {
             last_seen = Instant::now();
         }
 
-        tokio::time::sleep(poll_interval(in_game, last_seen.elapsed())).await;
+        let wait = poll_interval(in_game, last_seen.elapsed());
+        if in_game_now {
+            watch_active_player(&app, &client, &mut last_emitted, wait).await;
+        } else {
+            tokio::time::sleep(wait).await;
+        }
     }
+}
+
+const ACTIVE_PLAYER_URL: &str = "https://127.0.0.1:2999/liveclientdata/activeplayer";
+const ACTIVE_PLAYER_POLL: Duration = Duration::from_millis(250);
+
+/// Between full snapshots (every 1.5 s), check just your own champion (small response) a few
+/// times a second, so a level-up or a skill point spent shows on the HUD at once instead of up to
+/// 1.5 s late. Only when your level or ability ranks change is the last snapshot patched and re-sent.
+async fn watch_active_player(app: &AppHandle, client: &reqwest::Client, last_emitted: &mut Option<(Value, Instant)>, total: Duration) {
+    let until = Instant::now() + total;
+    while Instant::now() + ACTIVE_PLAYER_POLL <= until {
+        tokio::time::sleep(ACTIVE_PLAYER_POLL).await;
+        let Some((snap, _)) = last_emitted.as_mut() else { continue };
+        let Ok(r) = client.get(ACTIVE_PLAYER_URL).send().await else { continue };
+        let Ok(active) = r.json::<Value>().await else { continue };
+        if let Some(patched) = patch_active_player(snap, &active) {
+            let _ = app.emit("live-game", &patched);
+            *last_emitted = Some((patched, Instant::now()));
+        }
+    }
+    if let Some(left) = until.checked_duration_since(Instant::now()) {
+        tokio::time::sleep(left).await;
+    }
+}
+
+/// The snapshot with `activePlayer` replaced, if your level or ability ranks changed.
+fn patch_active_player(snap: &Value, active: &Value) -> Option<Value> {
+    let old = snap.get("activePlayer")?;
+    let key = |v: &Value| (v.get("level").cloned(), v.get("abilities").map(|a| ["Q", "W", "E", "R"].map(|k| a.pointer(&format!("/{k}/abilityLevel")).cloned())));
+    if active.get("championStats").is_none() || key(old) == key(active) {
+        return None;
+    }
+    let mut next = snap.clone();
+    next["activePlayer"] = active.clone();
+    Some(next)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn active_player_patch_only_on_level_or_rank_change() {
+        let snap = serde_json::json!({ "activePlayer": { "level": 3, "championStats": {}, "abilities": { "Q": { "abilityLevel": 1 } } }, "allPlayers": [] });
+        let same = serde_json::json!({ "level": 3, "championStats": { "x": 1 }, "abilities": { "Q": { "abilityLevel": 1 } } });
+        assert!(patch_active_player(&snap, &same).is_none());
+        let up = serde_json::json!({ "level": 4, "championStats": {}, "abilities": { "Q": { "abilityLevel": 1 } } });
+        assert_eq!(patch_active_player(&snap, &up).unwrap()["activePlayer"]["level"], 4);
+        let skill = serde_json::json!({ "level": 3, "championStats": {}, "abilities": { "Q": { "abilityLevel": 2 } } });
+        assert!(patch_active_player(&snap, &skill).is_some());
+        assert!(patch_active_player(&snap, &serde_json::json!({})).is_none());
+    }
     #[test]
     fn overlay_hides_when_the_game_loads() {
         assert!(hides_overlay("GameStart"));

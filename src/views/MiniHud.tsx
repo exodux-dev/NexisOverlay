@@ -1104,7 +1104,9 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
   const showTips = useContext(TipsContext);
   const slim = useContext(SlimContext);
   const shop = m.shop;
-  if (shop) {
+  // The finished item you're building toward, alone — not the components that build into it.
+  // The shop's buy / save list only shows when there's no next item (e.g. a full build).
+  if (shop && !m.next) {
     const save = shop.saveFor;
     const haveGold = m.gold;
     const progress =
@@ -1210,9 +1212,7 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
             ? tf("{gold}g · you can afford it", { gold: next.item.cost.toLocaleString("en-US") })
             : next.goldUnknown
               ? t("Next shop round")
-              : next.component
-                ? tf("{gold}g missing · {item} first", { gold: next.missingGold.toLocaleString("en-US"), item: next.component.name })
-                : tf("{gold}g missing", { gold: next.missingGold.toLocaleString("en-US") })}
+              : tf("{gold}g missing", { gold: next.missingGold.toLocaleString("en-US") })}
         </div>
       </div>
     </div>

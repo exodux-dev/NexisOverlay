@@ -282,7 +282,11 @@ fn set_capture_mask(state: tauri::State<AppState>, rects: Vec<capture::Region>) 
 fn capture_mask(app: &AppHandle, area: Option<geom::PxRect>) -> Vec<capture::Region> {
     let mut out = app.state::<AppState>().capture_mask.lock().map(|m| m.clone()).unwrap_or_default();
     if let (Some(w), Some(area)) = (main_window(app), area) {
-        if w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
+        // Mask the overlay only where it actually covers the screen: when it has focus or stays on
+        // top (setting, compact champ-select view). Open but behind League (you clicked back into
+        // the game), the augment cards are what's on screen there and must be read.
+        let on_top = w.is_focused().unwrap_or(false) || window::is_mini() || app.state::<AppState>().flag("alwaysOnTop", false);
+        if on_top && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
             if let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) {
                 let r = geom::PxRect::new(pos.x, pos.y, size.width.min(i32::MAX as u32) as i32, size.height.min(i32::MAX as u32) as i32);
                 let f = geom::to_frac(r, area);

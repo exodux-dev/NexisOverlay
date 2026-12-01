@@ -15,6 +15,14 @@ function ExposeDevHooks() {
   return null;
 }
 
+// No browser right-click menu (Back / Reload / Inspect…): in an app window it only gets in the way.
+// Text fields keep it for copy / paste.
+window.addEventListener("contextmenu", (e) => {
+  const t = e.target as HTMLElement | null;
+  if (t?.closest("input, textarea, [contenteditable='true']")) return;
+  e.preventDefault();
+});
+
 const view = new URLSearchParams(window.location.search).get("view");
 const root = createRoot(document.getElementById("root")!);
 
