@@ -43,7 +43,7 @@ import type { ChampionSpell } from "../engine/types";
 import { useEffect, useState } from "react";
 import type { Champion, ChampionStats, GameSnapshot, MatchRecord, PlayerState, Playstyle, StaticData, StatsDataset } from "../engine/types";
 
-export type Tab = "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "settings";
+export type Tab = "champselect" | "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "settings";
 
 export type { GameModeKind } from "../engine/mode";
 export { modeFromGameMode } from "../engine/mode";
@@ -634,7 +634,10 @@ export function currentGame(s: State): GameSnapshot | null {
   if (s.live) return s.live;
   if (!s.data) return null;
   if (s.demo && demoFactory) return demoFactory(s.data);
-  const champ = s.champSelect?.me ?? (s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined);
+  // Champ select: your pick, unless you clicked another option (pick helper / pick bar) to see its
+  // build; that preview lasts until your own pick changes.
+  const preview = s.champSelect && s.explore.source === "manual" && s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined;
+  const champ = preview ?? s.champSelect?.me ?? (s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined);
   if (!champ) return null;
   const mk = (c: Champion, team: "ORDER" | "CHAOS", isMe = false): PlayerState => ({
     championName: c.name,
@@ -1345,7 +1348,7 @@ function onLiveGame(raw: AllGameDataRaw) {
     toastedBuild.clear();
     set({ myAugments: [], offered: [], scan: { status: "idle" }, demo: false, intel: [] });
   }
-  if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null });
+  if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "build" as Tab } : {}) });
   // Scoreboard intel: what changed since the last snapshot (items completed, levels, fights).
   if (intelPrev && state.data && !snap.loading) {
     const ev = diffSnapshots(intelPrev, snap, state.data);
@@ -1763,8 +1766,12 @@ export async function init(view: "main" | "hud" = "main") {
   await bridge.on<ChampSelectRaw | null>("champ-select", (raw) => {
     const cs = state.data ? parseChampSelect(raw, state.data) : null;
     const fresh = !!cs && !state.champSelect;
+    const prevMe = state.champSelect?.me?.id;
     // A real champ select ends the demo game.
     set(cs && state.demo ? { champSelect: cs, demo: false } : { champSelect: cs });
+    // Champ select opens its own tab (not from Settings, mid-change); when it ends that tab goes away.
+    if (fresh && currentView === "main" && state.tab !== "settings") set({ tab: "champselect" });
+    if (!cs && state.tab === "champselect") set({ tab: "build" });
     // A new game is starting: augments marked in an earlier game don't belong to it.
     if (fresh && !state.live) set({ myAugments: [], offered: [] });
     if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
@@ -1772,7 +1779,8 @@ export async function init(view: "main" | "hud" = "main") {
     // it's the same role as last time, so a browsed role never leaks into this game's build).
     if (fresh && cs?.position && state.settings.srRole && currentView === "main") void actions.updateSettings({ srRole: "" });
     if (cs?.me) {
-      rememberChampion(cs.me.id);
+      // Only when your pick changes: a champion clicked in the pick helper stays previewed meanwhile.
+      if (cs.me.id !== prevMe) rememberChampion(cs.me.id);
       // Warm the stats cache now so augment ratings are instant once the game starts.
       if (state.settings.webStats) void ensureChampionStats(effectiveMode(state), cs.me.id);
     }

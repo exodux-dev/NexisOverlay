@@ -5,7 +5,6 @@ import { yourBestPicks } from "../engine/yourPicks";
 import { historyForMode } from "../engine/mode";
 import { DataSourceBar } from "../ui/DataSourceBar";
 import { ChampionSearch } from "../ui/ChampionSearch";
-import { ChampSelectScout } from "./ChampSelectScout";
 import { DuoCard } from "./DuoCard";
 import { playstyleLabel } from "../ui/format";
 import { ShareBuildButtons } from "../ui/ShareBuild";
@@ -48,7 +47,7 @@ function chooser(d: Derived): ((patch: Partial<BuildChoice>) => void) | undefine
   return key ? (patch) => void actions.setBuildChoice(key, patch) : undefined;
 }
 
-function BuildOrder({ plan }: { plan: BuildPlan }) {
+export function BuildOrder({ plan }: { plan: BuildPlan }) {
   const nextId = plan.next?.rec.item.id;
   const d = useDerived();
   const provider = d.statsProvider;
@@ -458,6 +457,9 @@ function ChampSelectPanel() {
       <div className="cs-note">
         <Icon name="info" size={15} />
         {tx("Enemy team appears once the game loads — counters update automatically.")}
+        <button type="button" className="btn btn-sm cs-to-helper" onClick={() => actions.setTab("champselect")}>
+          <Icon name="user" size={13} /> {tx("Pick helper")}
+        </button>
       </div>
     </div>
   );
@@ -465,7 +467,7 @@ function ChampSelectPanel() {
 
 // ------------------------------------------------------------------ build style
 
-function StyleBar({ d }: { d: Derived }) {
+export function StyleBar({ d }: { d: Derived }) {
   const base = d.baseChampion;
   const v = d.variant;
   if (!base || !v || d.variants.length < 2) return null;
@@ -512,7 +514,7 @@ function StyleBar({ d }: { d: Derived }) {
   );
 }
 
-function SkillStrip({ d }: { d: Derived }) {
+export function SkillStrip({ d }: { d: Derived }) {
   const sp = d.skillPlan;
   const spells = useChampionSpells(sp ? d.baseChampion?.id : undefined);
   if (!sp) return null;
@@ -616,7 +618,8 @@ function BalancedColumns({ children, minCol = 320 }: { children: ReactNode; minC
   );
 }
 
-function ChampSelectHelperBox({ d }: { d: Derived }) {
+/** Pick helper + your best picks (the Champ select tab). */
+export function ChampSelectHelperBox({ d }: { d: Derived }) {
   const cs = useApp((s) => s.champSelect);
   const rows = useApp((s) => s.tierLists[d.gameMode]?.rows);
   if (!cs) return null;
@@ -694,8 +697,6 @@ export function BuildView({ d }: { d: Derived }) {
     <div className="view view-build">
       {d.mode === "explore" && <ExplorePanel d={d} />}
       {d.mode === "champselect" && <ChampSelectPanel />}
-      {d.mode === "champselect" && <ChampSelectScout />}
-      {d.mode === "champselect" && <ChampSelectHelperBox d={d} />}
       {(d.mode === "live" || d.mode === "demo") && d.game && <MatchupBar d={d} />}
       {d.baseChampion && (
         <div className="meta-row">

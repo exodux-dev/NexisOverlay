@@ -56,15 +56,87 @@ test("mode switch changes the stats provider", async ({ start }) => {
   }
 });
 
-test("champ select switches to Build with pick helper and team comp", async ({ start }) => {
+test("champ select opens its own tab with the pick helper, team comp and your build", async ({ start }) => {
   const page = await start();
+  await expect(tab(page, "champselect")).toHaveCount(0);
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
   await emit(page, "champ-select", champSelect);
-  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  // A "Champ select" tab at the top of the sidebar, opened automatically.
+  const cs = tab(page, "champselect");
+  await expect(cs).toHaveAttribute("aria-current", "page");
+  await expect(cs).toContainText("Champ select");
+  await expect(page.locator(".nav > .nav-btn").first()).toHaveAttribute("data-tab", "champselect");
   const helper = page.getByRole("region", { name: "Pick helper" });
   await expect(helper).toBeVisible();
   await expect(helper.locator('[aria-label="Team composition"]')).toBeVisible();
+  await expect(helper.locator(".csh-opt").first()).toBeInViewport();
   await expect(page.locator(".tb-champ-name")).toHaveText("Ahri");
+  // Your build below the helper.
+  const build = page.getByRole("region", { name: "Your build" });
+  await expect(build).toContainText("Ahri");
+  await expect(build.locator(".order-card")).toBeVisible();
+  // The Build tab keeps the build (the helper lives in the Champ select tab now).
+  await tab(page, "build").click();
+  await expect(page.locator(".view-build .order-card")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pick helper" })).toHaveCount(0);
+  await page.locator(".cs-to-helper").click();
+  await expect(cs).toHaveAttribute("aria-current", "page");
+});
+
+test("the Champ select tab goes away when champ select ends", async ({ start }) => {
+  const page = await start();
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", champSelect);
+  await expect(tab(page, "champselect")).toHaveAttribute("aria-current", "page");
+  await emit(page, "champ-select", null);
+  await expect(tab(page, "champselect")).toHaveCount(0);
+  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  // Dodged, back in champ select: the tab is back; a game starting from it leaves it too.
+  await emit(page, "champ-select", champSelect);
+  await expect(tab(page, "champselect")).toHaveAttribute("aria-current", "page");
+  const game = liveGame();
+  await emit(page, "live-game", game);
+  await expect(tab(page, "champselect")).toHaveCount(0);
+  expect(await storeValue<string>(page, "(s) => s.tab")).not.toBe("champselect");
+});
+
+test("pick helper: clicking another option previews its build until you go back", async ({ start }) => {
+  const page = await start();
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", champSelect);
+  const helper = page.getByRole("region", { name: "Pick helper" });
+  await helper.locator(".csh-src-bench").first().click();
+  const build = page.getByRole("region", { name: "Your build" });
+  await expect(build).toContainText("Previewing");
+  // The next champ-select update (same pick) keeps the preview.
+  await emit(page, "champ-select", champSelect);
+  await expect(build).toContainText("Previewing");
+  await build.getByRole("button", { name: "Back to Ahri" }).click();
+  await expect(build).toContainText("Your build");
+  await expect(page.locator(".tb-champ-name")).toHaveText("Ahri");
+});
+
+test("pick bar over the client lists the best options and opens one", async ({ start }) => {
+  const page = await start();
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  await emit(page, "champ-select", champSelect);
+  await emit(page, "mini-mode", true);
+  const bar = page.getByRole("region", { name: "Pick bar" });
+  await expect(bar).toBeVisible();
+  await expect(bar.locator(".csm-me")).toContainText("Ahri");
+  const chips = bar.locator(".csm-chip:not(.csm-chip-skel)");
+  await expect(chips.first()).toBeVisible();
+  // Bench + teammates (you excluded), at most five.
+  const n = await chips.count();
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThanOrEqual(5);
+  await expect(bar.locator(".csm-verdict").first()).not.toBeEmpty();
+  const name = (await chips.first().locator(".csm-chip-name").textContent()) ?? "";
+  await chips.first().click();
+  // Expands to the full overlay on that champion's build.
+  await expect(page.getByRole("region", { name: "Pick bar" })).toHaveCount(0);
+  await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".tb-champ-name")).toHaveText(name);
 });
 
 test("live game shows the HUD mini panel and team power", async ({ start, context }) => {
@@ -661,9 +733,9 @@ test("champ select scouts teammates when their names are visible", async ({ star
     myTeam: champSelect.myTeam.map((m, i) => ({ ...m, gameName: ["Me", "Powder", "Dawnbringer", "LadyOfLight", "Noxus Hand"][i], tagLine: "NA1", nameVisibilityType: "VISIBLE" })),
   };
   await emit(page, "champ-select", named);
-  await act(page, "setTab", "build");
-  await expect(page.locator(".view-build .sc-card")).toHaveCount(5);
-  await expect(page.locator(".view-build")).toContainText("Powder");
+  await expect(tab(page, "champselect")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".view-cs .sc-card")).toHaveCount(5);
+  await expect(page.locator(".view-cs")).toContainText("Powder");
   // Hidden names (ranked solo / duo): a short note instead.
   await emit(page, "champ-select", { ...named, myTeam: named.myTeam.map((m) => ({ ...m, nameVisibilityType: "HIDDEN" })) });
   await expect(page.locator(".cs-scout-hidden")).toContainText("hides teammate names");
@@ -676,7 +748,7 @@ test("champ select lists your best picks from your own games", async ({ start })
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "ARAM", queueId: 450, platformId: "NA1" });
   // Jinx is on the bench (id 222 is in the team list; use the bench for her).
   await emit(page, "champ-select", { ...champSelect, myTeam: champSelect.myTeam.filter((m) => m.championId !== 222), benchChampions: [{ championId: 222 }] });
-  await act(page, "setTab", "build");
+  await act(page, "setTab", "champselect");
   const card = page.locator(".ybp-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Jinx");

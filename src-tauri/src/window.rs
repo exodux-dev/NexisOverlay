@@ -225,20 +225,68 @@ pub fn save_now(app: &AppHandle) {
     }
 }
 
-// ---------------------------------------------------------------- compact champ-select view
+// ---------------------------------------------------------------- champ-select pick bar
 
 const MINI_FILE: &str = "window-mini.json";
-/// Logical size of the compact view.
-pub const MINI_SIZE: (f64, f64) = (300.0, 196.0);
+/// Logical size of the champ-select pick bar (the compact view).
+pub const MINI_SIZE: (f64, f64) = (680.0, 120.0);
+/// Never narrower than this (logical px), even over a small client.
+const MINI_MIN_W: f64 = 460.0;
+/// Where the bar's center sits, as a fraction of the client's height from its top. ARAM / Mayhem
+/// champ select keeps the bench at the top and the pick cards in the middle; the lower center
+/// (between the chat on the left and the buttons on the right) is free.
+const MINI_ANCHOR_Y: f64 = 0.79;
+/// At most this share of the client's width.
+const MINI_MAX_SHARE: f64 = 0.62;
 static MINI: AtomicBool = AtomicBool::new(false);
 
 pub fn is_mini() -> bool {
     MINI.load(Ordering::Relaxed)
 }
 
-/// Switch the main window between the compact champ-select view and its normal size/spot.
-/// Compact: small, at the right edge of League's monitor (or where you last dragged it), so it
-/// doesn't cover champ select. Leaving it restores the saved full-size geometry.
+/// A window rectangle in physical pixels (GetWindowRect).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+/// The pick bar over the League client: centered horizontally, its center ~79% down the client,
+/// sized with the DPI of the monitor the client is on (narrower over a small client), and kept on
+/// that monitor. None when the rectangle isn't a usable on-screen window.
+pub fn anchor_to_client(client: Rect, screens: &[Screen]) -> Option<Placement> {
+    let (cw, ch) = (client.right - client.left, client.bottom - client.top);
+    // Minimized windows report -32000; tiny rects are not the client UI.
+    if cw < 200 || ch < 150 || client.left <= -30_000 || client.top <= -30_000 {
+        return None;
+    }
+    let (cx, cy) = (client.left + cw / 2, client.top + ch / 2);
+    let s = screens
+        .iter()
+        .find(|s| cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h)
+        .or_else(|| screens.iter().filter(|s| overlap((client.left, client.top, cw, ch), s) > 0).max_by_key(|s| overlap((client.left, client.top, cw, ch), s)))?;
+    let scale = if s.scale.is_finite() { s.scale.max(0.5) } else { 1.0 };
+    let logical_w = MINI_SIZE.0.min((cw as f64 * MINI_MAX_SHARE) / scale).max(MINI_MIN_W);
+    let w = ((logical_w * scale).round() as i32).min(s.w.max(1)).max(1);
+    let h = ((MINI_SIZE.1 * scale).round() as i32).min(s.h.max(1)).max(1);
+    let x = (cx - w / 2).clamp(s.x, s.x + s.w.max(1) - w);
+    let y = (client.top + (ch as f64 * MINI_ANCHOR_Y).round() as i32 - h / 2).clamp(s.y, s.y + s.h.max(1) - h);
+    Some(Placement { x, y, w: w as u32, h: h as u32 })
+}
+
+/// No client window: the right edge of League's (or the primary) monitor, a third of the way down.
+fn right_edge(s: &Screen) -> Placement {
+    let (pw, ph) = ((MINI_SIZE.0 * s.scale).round() as i32, (MINI_SIZE.1 * s.scale).round() as i32);
+    let (pw, ph) = (pw.min(s.w).max(1), ph.min(s.h).max(1));
+    let m = (16.0 * s.scale) as i32;
+    Placement { x: (s.x + s.w - pw - m).max(s.x), y: s.y + (s.h - ph) / 3, w: pw as u32, h: ph as u32 }
+}
+
+/// Switch the main window between the champ-select pick bar and its normal size/spot.
+/// Bar: over the League client (see `anchor_to_client`); without a client window, where you last
+/// dragged it, else at the right edge of the screen. Leaving it restores the full-size geometry.
 pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
     if on == MINI.load(Ordering::Relaxed) {
         return;
@@ -249,15 +297,13 @@ pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
         let _ = w.set_min_size(None::<tauri::Size>);
         let list = screens(w);
         let preferred = league_screen(&list).unwrap_or(0);
-        let saved: Option<Geometry> = store::read_json(app, MINI_FILE).and_then(|v| serde_json::from_value(v).ok());
-        let p = match saved {
-            Some(g) => place(Some(Geometry { w: MINI_SIZE.0, h: MINI_SIZE.1, ..g }), &list, preferred),
-            None => list.get(preferred).map(|s| {
-                let (pw, ph) = ((MINI_SIZE.0 * s.scale).round() as i32, (MINI_SIZE.1 * s.scale).round() as i32);
-                let m = (16.0 * s.scale) as i32;
-                Placement { x: s.x + s.w - pw - m, y: s.y + (s.h - ph) / 3, w: pw as u32, h: ph as u32 }
-            }),
-        };
+        let p = league_client_rect().and_then(|r| anchor_to_client(r, &list)).or_else(|| {
+            let saved: Option<Geometry> = store::read_json(app, MINI_FILE).and_then(|v| serde_json::from_value(v).ok());
+            match saved {
+                Some(g) => place(Some(Geometry { w: MINI_SIZE.0, h: MINI_SIZE.1, ..g }), &list, preferred),
+                None => list.get(preferred).or_else(|| list.first()).map(right_edge),
+            }
+        });
         if let Some(p) = p {
             apply(w, p);
         }
@@ -415,6 +461,34 @@ fn league_window_center() -> Option<(i32, i32)> {
 
 #[cfg(not(windows))]
 fn league_window_center() -> Option<(i32, i32)> {
+    None
+}
+
+/// The League client (champ select) window's rectangle in physical pixels: read-only (FindWindowW
+/// and GetWindowRect; nothing is sent to it). The client's main window is "League of Legends" of
+/// class RiotWindowClass; during champ select the game window doesn't exist yet. Hidden or
+/// minimized clients count as not found.
+#[cfg(windows)]
+fn league_client_rect() -> Option<Rect> {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowRect, IsIconic, IsWindowVisible};
+    unsafe {
+        let h = FindWindowW(w!("RiotWindowClass"), w!("League of Legends"))
+            .ok()
+            .filter(|h| !h.is_invalid())
+            .or_else(|| FindWindowW(w!("RiotWindowClass"), PCWSTR::null()).ok().filter(|h| !h.is_invalid()))?;
+        if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+            return None;
+        }
+        let mut r = RECT::default();
+        GetWindowRect(h, &mut r).ok()?;
+        Some(Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    }
+}
+
+#[cfg(not(windows))]
+fn league_client_rect() -> Option<Rect> {
     None
 }
 
@@ -585,6 +659,38 @@ mod tests {
         let p = resize_around_center(cur, &[PRIMARY], preset_size("large").unwrap());
         assert_eq!(p, Placement { x: 0, y: 0, w: 1440, h: 900 });
         assert_eq!(preset_size("huge"), None);
+    }
+
+    #[test]
+    fn pick_bar_sits_over_the_client_lower_center() {
+        // 1280×720 client centered on a 1080p monitor.
+        let client = Rect { left: 320, top: 180, right: 1600, bottom: 900 };
+        let p = anchor_to_client(client, &[PRIMARY]).unwrap();
+        assert_eq!((p.w, p.h), (680, 120));
+        assert_eq!(p.x, 960 - 340);
+        assert_eq!(p.y, 180 + 569 - 60);
+        // 1600×900 client on a 4K monitor at 200%: physical size doubles, still centered.
+        let client = Rect { left: 2000, top: 200, right: 2000 + 3200, bottom: 200 + 1800 };
+        let p = anchor_to_client(client, &[PRIMARY, RIGHT_4K]).unwrap();
+        assert_eq!((p.w, p.h), (1360, 240));
+        assert_eq!(p.x, 3600 - 680);
+        // Small 1024×576 client: narrower bar (62% of the client), never below the minimum.
+        let client = Rect { left: 0, top: 0, right: 1024, bottom: 576 };
+        let p = anchor_to_client(client, &[PRIMARY]).unwrap();
+        assert_eq!(p.w, 635);
+        assert_eq!(p.x, 512 - 635 / 2);
+    }
+
+    #[test]
+    fn pick_bar_ignores_minimized_or_tiny_clients_and_stays_on_screen() {
+        assert_eq!(anchor_to_client(Rect { left: -32000, top: -32000, right: -31840, bottom: -31972 }, &[PRIMARY]), None);
+        assert_eq!(anchor_to_client(Rect { left: 0, top: 0, right: 100, bottom: 80 }, &[PRIMARY]), None);
+        assert_eq!(anchor_to_client(Rect { left: 0, top: 0, right: 1280, bottom: 720 }, &[]), None);
+        // Client hanging off the bottom of the screen: the bar is pulled back onto it.
+        let p = anchor_to_client(Rect { left: 400, top: 700, right: 1680, bottom: 1420 }, &[PRIMARY]).unwrap();
+        assert_eq!(p.y, 1040 - 120);
+        // No client: right edge, a third of the way down.
+        assert_eq!(right_edge(&PRIMARY), Placement { x: 1920 - 680 - 16, y: (1040 - 120) / 3, w: 680, h: 120 });
     }
 
     #[test]

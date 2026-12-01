@@ -1,48 +1,236 @@
-/* Compact champ-select view (small window at the side of the screen). */
-.shell-mini {
+/* Champ-select pick bar: the main window as a slim bar (~680×120) over the League client. */
+.shell.shell-mini {
+  /* The window has a fixed size: the UI scale setting would only crop the bar. */
+  zoom: 1;
+  width: 100vw;
+  height: 100vh;
   border-radius: 10px;
+  /* Over the busy client art: more opaque than the full overlay so the numbers stay readable. */
+  background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.96), rgba(var(--bg-rgb), 0.9));
 }
 .csm {
+  --csm-pad: 8px;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: stretch;
+  gap: 8px;
   height: 100%;
-  padding: 12px;
+  padding: var(--csm-pad) 6px var(--csm-pad) 10px;
   box-sizing: border-box;
   cursor: grab;
   user-select: none;
+  font-size: 12px;
 }
-.csm-head {
+.csm button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- your pick */
+.csm-me {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 132px;
+  padding: 0 4px 0 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.csm-me:disabled {
+  cursor: grab;
+}
+.csm-me:not(:disabled):hover {
+  background: var(--panel-2);
+}
+.csm-me-icon,
+.csm-chip-icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+.csm-me-icon .tl-badge,
+.csm-chip-icon .tl-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  box-shadow: 0 0 0 2px rgb(var(--bg-rgb));
+}
+.csm-chip-icon .tl-badge {
+  width: 17px;
+  height: 17px;
+  font-size: 10px;
 }
 .csm-ph {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--panel-3);
 }
-.csm-who {
-  flex: 1;
+.csm-me-text {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  line-height: 1.2;
+}
+.csm-eyebrow {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .csm-name {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.csm-sub {
+.csm-wr {
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.csm-sep {
+  flex: none;
+  width: 1px;
+  margin: 6px 0;
+  background: var(--border-2);
+}
+
+/* ---------- options: one row; chips that don't fit wrap out of sight */
+.csm-chips {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  height: 100%;
+  overflow: hidden;
+}
+.csm-chip {
+  position: relative;
+  flex: 0 0 auto;
+  width: 88px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  cursor: pointer;
+  line-height: 1.15;
+}
+.csm-chip:hover,
+.csm-chip:focus-visible {
+  border-color: var(--border-2);
+  background: var(--panel-3);
+}
+.csm-chip-icon {
+  margin-bottom: 1px;
+}
+.csm-chip-name {
+  max-width: 100%;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.csm-chip-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.csm-chip-wr {
+  font-weight: 700;
+  font-size: 12px;
+}
+.csm-delta {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.csm-verdict {
+  max-width: 100%;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.csm-tone-up.csm-delta,
+.csm-verdict.csm-tone-up {
+  color: var(--green);
+}
+.csm-tone-down.csm-delta {
+  color: var(--red);
+}
+.csm-tone-even,
+.csm-tone-none,
+.csm-verdict.csm-tone-down {
+  color: var(--muted);
+}
+.csm-chip.csm-tone-down {
+  opacity: 0.78;
+}
+.csm-chip.csm-tone-down:hover {
+  opacity: 1;
+}
+/* The best upgrade. */
+.csm-best {
+  border-color: color-mix(in srgb, var(--green) 60%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--green) 16%, transparent), color-mix(in srgb, var(--green) 4%, transparent));
+  box-shadow: 0 0 14px -5px color-mix(in srgb, var(--green) 70%, transparent);
+}
+.csm-best:hover {
+  border-color: var(--green);
+}
+.csm-best .csm-verdict {
+  color: #04140c;
+  background: var(--green);
+}
+.csm-best-tag {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.csm-chip-skel {
+  cursor: default;
+  background: var(--panel-2);
+  animation: nx-shimmer 1.4s ease-in-out 3;
+}
+.csm-none {
+  align-self: center;
+  max-width: 340px;
   font-size: 11.5px;
   color: var(--muted);
 }
-.csm-wr {
-  color: var(--accent);
-  font-weight: 600;
+
+/* ---------- expand / close */
+.csm-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .csm-btn {
   display: grid;
@@ -56,59 +244,6 @@
   cursor: pointer;
 }
 .csm-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--panel-3);
   color: var(--text);
-}
-.csm-order {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 5px;
-}
-.csm-item {
-  display: grid;
-  place-items: center;
-  cursor: help;
-}
-.csm-skills {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-}
-.csm-label {
-  margin-right: 4px;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.csm-key {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  border: 1px solid var(--frame, rgba(200, 170, 110, 0.4));
-  font-weight: 700;
-}
-.csm-chev {
-  color: var(--muted);
-  margin: 0 2px;
-}
-.csm-expand {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--text);
-  font: 600 12px var(--font-body, inherit);
-  cursor: pointer;
-}
-.csm-expand:hover {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }

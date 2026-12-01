@@ -773,7 +773,7 @@ fn hide_overlay(app: AppHandle) {
     hide_main_to_game(&app);
 }
 
-/// Show the overlay as the compact champ-select view (doesn't cover champ select).
+/// Show the overlay as the champ-select pick bar (over the League client's free lower center).
 pub fn show_main_mini(app: &AppHandle) {
     if let Some(w) = main_window(app) {
         if !w.is_visible().unwrap_or(false) {

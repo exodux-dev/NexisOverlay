@@ -13,11 +13,11 @@ const TABS: Array<{ tab: Tab; label: string; icon: IconName }> = [
   { tab: "history", label: "History", icon: "history" },
 ];
 
-function NavButton({ tab, label, icon, active, badge }: { tab: Tab; label: string; icon: IconName; active: boolean; badge?: number }) {
+function NavButton({ tab, label, icon, active, badge, live }: { tab: Tab; label: string; icon: IconName; active: boolean; badge?: number; live?: boolean }) {
   return (
     <button
       type="button"
-      className={`nav-btn ${active ? "active" : ""}`}
+      className={`nav-btn ${active ? "active" : ""} ${live ? "nav-live" : ""}`}
       onClick={() => actions.setTab(tab)}
       aria-current={active ? "page" : undefined}
       data-tab={tab}
@@ -25,6 +25,7 @@ function NavButton({ tab, label, icon, active, badge }: { tab: Tab; label: strin
       <span className="nav-icon">
         <Icon name={icon} size={20} />
         {badge ? <span className="nav-badge">{badge}</span> : null}
+        {live ? <span className="nav-live-dot" aria-hidden="true" /> : null}
       </span>
       <span className="nav-label">{t(`${label}||nav`)}</span>
     </button>
@@ -55,8 +56,16 @@ export function Nav() {
   const tab = useApp((s) => s.tab);
   const offered = useApp((s) => s.offered.length);
   const version = useApp((s) => s.data?.version);
+  const inChampSelect = useApp((s) => !!s.champSelect);
   return (
     <nav className="nav" aria-label="Sections">
+      {/* Champ select gets its own tab at the top while it's on (like a "current game" tab). */}
+      {inChampSelect && (
+        <>
+          <NavButton tab="champselect" label="Champ select" icon="user" active={tab === "champselect"} live />
+          <div className="nav-live-sep" />
+        </>
+      )}
       {TABS.map((t) => (
         <NavButton key={t.tab} {...t} active={tab === t.tab} badge={t.tab === "augments" && tab !== "augments" ? offered : undefined} />
       ))}

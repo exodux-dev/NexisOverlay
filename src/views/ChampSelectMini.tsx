@@ -1,65 +1,109 @@
-// Compact champ-select view: a small window at the side of the screen that doesn't cover champ
-// select. Shows your champion, the build and skill order; Expand opens the full overlay.
+// Champ-select pick bar: the main window as a slim bar over the League client's free lower center.
+// Your pick (grade + win rate), then the best options you can still get (bench / teammate trades in
+// ARAM / Mayhem / Arena, top role picks on the Rift) ranked like the pick helper. Click an option to
+// open its build in the full overlay. Read-only: it never touches the client.
 
-import type { Derived } from "../app/store";
+import { useMemo } from "react";
+import { actions, useApp, type Derived } from "../app/store";
 import * as bridge from "../bridge";
+import { pickOptions, pickVerdict, signedPct, type PickOption } from "../engine/pickOptions";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon } from "../ui/icons";
-import { Tip } from "../ui/Tip";
-import { t } from "../i18n";
-import { ItemTooltip } from "../ui/ItemIcon";
+import { t, tf } from "../i18n";
+import { fmtPct, TierBadge, wrTone } from "./TierList";
 import "./champselect-mini.css";
 
+/** Chips that fit the bar next to your pick; the rest are left out. */
+const MAX_CHIPS = 5;
+
+/** Short chip verdicts (the helper's longer ones read "Swap if you can" etc.). */
+const SHORT: Record<string, string> = { "Swap if you can": "Swap||pick bar", "Stronger duo pick": "Duo pick" };
+
+function open(id: string) {
+  actions.setExploreChampion(id);
+  actions.setTab("build");
+  void bridge.setMiniMode(false);
+}
+
 export function ChampSelectMini({ d }: { d: Derived | null }) {
-  const champ = d?.champion;
-  const stats = d?.championStats;
-  const wr = stats && stats.games > 0 ? (stats.wins / stats.games) * 100 : undefined;
-  const order = d?.plan?.order ?? [];
-  const max = d?.skillPlan?.max ?? [];
+  const cs = useApp((s) => s.champSelect);
+  const data = useApp((s) => s.data);
+  const mode = d?.gameMode ?? "mayhem";
+  const rows = useApp((s) => s.tierLists[mode]?.rows);
+  const me = cs?.me;
+  const r = useMemo(
+    () => pickOptions({ mode, me, team: cs?.team ?? [], bench: cs?.bench ?? [], rows, myPosition: cs?.position, championsById: data?.championsById }),
+    [mode, me, cs, rows, data],
+  );
+  const chips = r.options.filter((o) => o.source !== "you").slice(0, MAX_CHIPS);
+  const loading = !!cs && rows === undefined;
+  const isSr = mode === "sr";
   return (
-    <div className="csm" onMouseDown={(e) => {
-      // Drag the window from anywhere that isn't a button / icon.
-      if ((e.target as HTMLElement).closest("button, .csm-item")) return;
-      void bridge.startDrag();
-    }}>
-      <header className="csm-head">
-        {champ ? <GameIcon src={champ.icon} name={champ.name} size={34} round /> : <span className="csm-ph" />}
-        <div className="csm-who">
-          <div className="csm-name">{champ?.name ?? t("Pick a champion")}</div>
-          <div className="csm-sub">
-            {d?.gameMode ? <span>{d.gameMode === "sr" ? t("Rift") : d.gameMode === "mayhem" ? "Mayhem" : d.gameMode === "aram" ? "ARAM" : "Arena"}</span> : null}
-            {wr !== undefined && <span className="csm-wr">{wr.toFixed(1)}%</span>}
-          </div>
-        </div>
+    <div
+      className="csm"
+      role="region"
+      aria-label={t("Pick bar")}
+      onMouseDown={(e) => {
+        // Drag the window from anywhere that isn't a button.
+        if ((e.target as HTMLElement).closest("button")) return;
+        void bridge.startDrag();
+      }}
+    >
+      <button type="button" className="csm-me" disabled={!me} onClick={() => me && open(me.id)} title={me ? tf("Open {name}", { name: me.name }) : undefined}>
+        <span className="csm-me-icon">
+          {me ? <GameIcon src={me.icon} name={me.name} size={44} /> : <span className="csm-ph" />}
+          {r.mine && <TierBadge tier={r.mine.tier} size="sm" />}
+        </span>
+        <span className="csm-me-text">
+          <span className="csm-eyebrow">{t("Your pick")}</span>
+          <span className="csm-name">{me?.name ?? t("Pick a champion")}</span>
+          {r.mine ? <span className={`csm-wr ${wrTone(r.mine.winRate)}`}>{fmtPct(r.mine.winRate)}</span> : <span className="csm-wr dim">{loading ? "…" : me ? t("No data") : ""}</span>}
+        </span>
+      </button>
+      <div className="csm-sep" />
+      <div className="csm-chips">
+        {loading ? (
+          Array.from({ length: 4 }, (_, i) => <span key={i} className="csm-chip csm-chip-skel" />)
+        ) : chips.length ? (
+          chips.map((o) => <Chip key={`${o.source}-${o.id}`} o={o} best={r.upgrade?.id === o.id} arena={mode === "arena"} />)
+        ) : (
+          <span className="csm-none">{t(!cs ? "Waiting for your champion…" : isSr ? "No tier data for this role yet." : mode === "arena" ? "Your duo partner's pick shows up here." : "No bench champions yet")}</span>
+        )}
+      </div>
+      <div className="csm-actions">
+        <button type="button" className="csm-btn" title={t("Expand")} aria-label={t("Expand")} onClick={() => void bridge.setMiniMode(false)}>
+          <Icon name="window" size={14} />
+        </button>
         <button type="button" className="csm-btn" title={t("Close")} aria-label={t("Close")} onClick={() => void bridge.hideOverlay()}>
           <Icon name="close" size={14} />
         </button>
-      </header>
-      {order.length > 0 && (
-        <div className="csm-order" aria-label={t("Build order")}>
-          {order.slice(0, 6).map((rec, i) => (
-            <Tip key={`${rec.item.id}-${i}`} content={<ItemTooltip item={rec.item} rec={rec} />}>
-              <span className="csm-item" tabIndex={0}>
-                <GameIcon src={rec.item.icon} name={rec.item.name} size={34} />
-              </span>
-            </Tip>
-          ))}
-        </div>
-      )}
-      {max.length > 0 && (
-        <div className="csm-skills">
-          <span className="csm-label">{t("MAX")}</span>
-          {max.map((k, i) => (
-            <span key={k} className="csm-key-wrap">
-              {i > 0 && <span className="csm-chev">›</span>}
-              <span className="csm-key">{k}</span>
-            </span>
-          ))}
-        </div>
-      )}
-      <button type="button" className="csm-expand" onClick={() => void bridge.setMiniMode(false)}>
-        <Icon name="spark" size={13} /> {t("Expand")}
-      </button>
+      </div>
     </div>
+  );
+}
+
+function Chip({ o, best, arena }: { o: PickOption; best: boolean; arena: boolean }) {
+  const v = pickVerdict(o, arena);
+  const src = o.source === "bench" ? t("Bench") : o.source === "team" ? t("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank}` : "";
+  return (
+    <button
+      type="button"
+      className={`csm-chip csm-tone-${v.tone} ${best ? "csm-best" : ""}`}
+      onClick={() => open(o.id)}
+      title={`${o.name}${src ? ` · ${src}` : ""} · ${t(v.text)} — ${tf("Open {name}", { name: o.name })}`}
+      aria-label={`${o.name}: ${t(v.text)}`}
+    >
+      <span className="csm-chip-icon">
+        <GameIcon src={o.champ?.icon} name={o.name} size={36} />
+        {o.row && <TierBadge tier={o.row.tier} size="sm" />}
+      </span>
+      <span className="csm-chip-name">{o.name}</span>
+      <span className="csm-chip-stats">
+        <span className={`csm-chip-wr ${o.row ? wrTone(o.row.winRate) : "dim"}`}>{o.row ? fmtPct(o.row.winRate) : "–"}</span>
+        {o.delta !== undefined && <span className={`csm-delta csm-tone-${v.tone}`}>{signedPct(o.delta)}</span>}
+      </span>
+      <span className={`csm-verdict csm-tone-${v.tone}`}>{t(SHORT[v.text] ?? v.text)}</span>
+      {best && <span className="csm-best-tag">{t("Best||pick tag")}</span>}
+    </button>
   );
 }
