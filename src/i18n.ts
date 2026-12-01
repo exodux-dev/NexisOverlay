@@ -556,6 +556,7 @@ const DICT: Record<string, [string, string]> = {
   "Return to game": ["Volver a la partida", "Voltar à partida"],
   "Return to champ select": ["Volver a la selección", "Voltar à seleção"],
   "I picked this": ["Elegí este", "Escolhi este"],
+  "Back to top": ["Volver arriba", "Voltar ao topo"],
   "Remove from my augments": ["Quitar de mis aumentos", "Remover dos meus aumentos"],
   "Compare with the offer": ["Comparar con la oferta", "Comparar com a oferta"],
   "Remove from comparison": ["Quitar de la comparación", "Remover da comparação"],

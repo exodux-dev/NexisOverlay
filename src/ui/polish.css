@@ -1393,3 +1393,31 @@
 @media (prefers-reduced-motion: reduce) {
   .pick-slot::before { animation: none; background: rgba(200, 170, 110, 0.55); }
 }
+
+/* Back to top: bottom right of every page, above the return-to-game bar when that's shown. */
+.back-top {
+  position: absolute;
+  right: 22px;
+  bottom: 18px;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-2, var(--border));
+  border-radius: 50%;
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel-2, var(--panel)) 90%, var(--accent) 10%);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  animation: back-top-in 0.16s ease-out;
+}
+.back-top:hover { border-color: var(--accent); color: var(--accent); }
+.back-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.content-col:has(.live-banner) .back-top { bottom: 96px; }
+@keyframes back-top-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .back-top { animation: none; }
+}

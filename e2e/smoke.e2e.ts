@@ -1543,3 +1543,17 @@ test("tier list: clicking an augment offers 'I picked this' right next to it", a
   await expect(menu).toHaveCount(0);
   expect(name.length).toBeGreaterThan(0);
 });
+
+test("back-to-top button appears after scrolling down and scrolls the page up", async ({ start }) => {
+  const page = await start();
+  await tab(page, "guide").click();
+  const btn = page.getByRole("button", { name: "Back to top" });
+  await expect(btn).toHaveCount(0);
+  const content = page.locator(".content-col > .content");
+  await expect(page.locator(".guide-grid, .gs-grid, [class*='grid']").first()).toBeVisible();
+  await content.evaluate((el) => el.scrollTo({ top: 1200 }));
+  await expect(btn).toBeVisible();
+  await btn.click();
+  await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(btn).toHaveCount(0);
+});

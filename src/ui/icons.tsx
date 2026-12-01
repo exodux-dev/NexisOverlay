@@ -12,6 +12,7 @@ export type IconName =
   | "check"
   | "chevron"
   | "chevronDown"
+  | "chevronUp"
   | "search"
   | "scan"
   | "coin"
@@ -88,6 +89,7 @@ const PATHS: Record<IconName, ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   chevron: <path d="M9 6l6 6-6 6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
+  chevronUp: <path d="M6 15l6-6 6 6" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />

@@ -358,7 +358,8 @@
   padding: 8px;
   border: 1px solid var(--border-2, var(--border));
   border-radius: 10px;
-  background: var(--panel-2, var(--panel));
+  /* Solid: panel tokens can be translucent, and the chips below must not show through. */
+  background: linear-gradient(var(--panel-2, var(--panel)), var(--panel-2, var(--panel))), rgb(var(--bg-rgb));
   box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.75);
 }
 .aug-chip-menu .btn { justify-content: flex-start; gap: 6px; white-space: nowrap; }
