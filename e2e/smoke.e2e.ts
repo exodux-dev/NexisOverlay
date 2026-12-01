@@ -89,7 +89,9 @@ test("live game shows the HUD mini panel and team power", async ({ start, contex
   await expect(hud.locator(".nl-farm-goal")).toHaveCount(0);
   // Stats table: you vs the game average.
   await expect(hud.locator(".nl-stats")).toContainText("KDA");
-  await expect(hud.locator(".nl-stats")).toContainText("LVL");
+  // Level vs the lobby isn't shown, and BUY only appears when you can shop (dead / game start).
+  await expect(hud.locator(".nl-stats")).not.toContainText("LVL");
+  await expect(hud.locator(".nl-stats")).not.toContainText("BUY");
 });
 
 test("augment offer (Mayhem) shows ranked augments", async ({ start }) => {

@@ -93,6 +93,9 @@ export interface HudModel {
   phaseLabel?: string;
   /** Current gold (live game only). */
   gold?: number;
+  /** The shop is open to you: dead (ARAM/Mayhem: you only shop at the fountain) or the game just
+   *  started. League doesn't say when the shop window is open, so this is the closest signal. */
+  canShop?: boolean;
   /** Shop advice from the phase engine (derived.shop). */
   shop?: {
     buyNow: HudShopRow[];
@@ -140,6 +143,9 @@ export interface HudModel {
   aphelios?: ApheliosWeapon;
 }
 
+/** The first seconds of a game, when you're still at the fountain and can shop. */
+const SHOP_START_S = 75;
+
 /** HUD model from the current game / explore state (empty fields when nothing is known). */
 export function useHudModel(): HudModel {
   const derived = useDerived();
@@ -156,6 +162,7 @@ export function useHudModel(): HudModel {
   const gameMode = derived.gameMode;
   const cs = game?.me.creepScore;
   const gameTimeS = game?.gameTime ?? 0;
+  const canShop = !!game?.me.dead || gameTimeS < SHOP_START_S;
   const position = game?.me.position;
   const farm = useMemo(
     () => farmPace({ cs, gameTime: gameTimeS, mode: gameMode, position }),
@@ -216,6 +223,7 @@ export function useHudModel(): HudModel {
         : undefined,
       phaseLabel: shopRaw?.phaseLabel,
       gold: shopRaw?.gold ?? gold,
+      canShop,
       shop,
       next: plan?.next
         ? {
@@ -264,6 +272,7 @@ export function useHudModel(): HudModel {
       aphelios: game?.apheliosMain,
     };
   }, [
+    canShop,
     plan,
     threat,
     skillPlan,
@@ -1399,7 +1408,7 @@ function StatsWidget({ m }: { m: HudModel }) {
   // The finished item you're building toward, not the component that leads to it: its price when
   // you can buy it, else the gold still missing. A shop buy only when there's no item to aim for.
   const n = m.next;
-  const buy = n
+  const buy = m.canShop === false ? undefined : n
     ? { name: n.item.name, cost: n.affordable || n.goldUnknown ? fmtGold(n.item.cost) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
     : m.shop?.buyNow[0];
   const lvl = m.skill?.pending && m.skill.levelUp ? m.skill.levelUp : undefined;
@@ -1409,7 +1418,7 @@ function StatsWidget({ m }: { m: HudModel }) {
         <span className="nl-stats-brand">NEXIS</span>
         <span className="nl-stats-vs">{t("you")} / {t("avg")}</span>
       </div>
-      {m.stats.map((r) => (
+      {m.stats.filter((r) => r.key !== "lvl").map((r) => (
         <div key={r.key} className="nl-stats-row">
           <span className="nl-stats-label">{r.label}</span>
           <span className="nl-stats-val">
