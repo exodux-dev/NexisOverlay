@@ -46,6 +46,16 @@ pub struct LcuStatus {
     pub connected: bool,
     /// When `connected` last changed, epoch ms.
     pub since: Option<u64>,
+    /// Push-event socket (lcu_ws.rs) is up. While false, the client is polled over HTTP.
+    pub socket: bool,
+    /// When `socket` last changed, epoch ms.
+    pub socket_since: Option<u64>,
+    /// Last push event received, epoch ms.
+    pub last_event: Option<u64>,
+    /// Push events received since the app started.
+    pub events: u64,
+    /// Why the last socket connection failed or closed.
+    pub socket_error: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -250,6 +260,42 @@ pub fn lcu_connected(connected: bool) {
     if changed {
         info("lcu", if connected { "League client found (LCU connected)" } else { "League client not connected" });
     }
+}
+
+/// League client push socket opened (`up`) or closed / failed (`error` = why, if known).
+pub fn lcu_socket(up: bool, error: Option<&str>) {
+    let (changed, new_error) = with(|d| {
+        let changed = d.lcu.socket != up;
+        let err = error.map(redact);
+        let new_error = err.is_some() && err != d.lcu.socket_error;
+        if changed {
+            d.lcu.socket = up;
+            d.lcu.socket_since = Some(now_ms());
+        }
+        if up {
+            d.lcu.socket_error = None;
+        } else if err.is_some() {
+            d.lcu.socket_error = err;
+        }
+        (changed, new_error)
+    });
+    let why = error.map(|e| format!(" ({e})")).unwrap_or_default();
+    if up && changed {
+        info("lcu", "Client events connected (push updates; HTTP polling paused)");
+    } else if !up && changed {
+        info("lcu", format!("Client events disconnected{why}; polling the client instead"));
+    } else if !up && new_error {
+        // Repeated identical connect failures (client closed) are logged once.
+        info("lcu", format!("Client events unavailable{why}; polling the client instead"));
+    }
+}
+
+/// One push event received from the League client.
+pub fn lcu_event() {
+    with(|d| {
+        d.lcu.last_event = Some(now_ms());
+        d.lcu.events += 1;
+    });
 }
 
 pub fn lcu_phase(phase: &str) {

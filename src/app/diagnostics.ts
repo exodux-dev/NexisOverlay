@@ -73,6 +73,22 @@ export interface ProviderStatus {
   value: string;
 }
 
+/** "Client events" row: League client push socket, or the polling fallback while it's down. */
+export function clientEventsStatus(lcu: Diagnostics["lcu"], now = Date.now()): StatusRow {
+  const row = { id: "lcu-events", label: "Client events" };
+  if (lcu.socket) {
+    const last = lcu.lastEvent ? `last event ${ago(lcu.lastEvent, now)}` : "no event yet";
+    return { ...row, level: "ok", value: `Live (push) · ${last} · ${lcu.events ?? 0} events` };
+  }
+  if (!lcu.connected) return { ...row, level: "off", value: "Waiting for the League client" };
+  return {
+    ...row,
+    level: "warn",
+    value: `Fallback: polling${lcu.socketError ? ` · ${lcu.socketError}` : ""}`,
+    hint: "Champ select updates every few seconds instead of instantly. Restarting the League client usually fixes this.",
+  };
+}
+
 /** Merge the per-host fetch status of each provider into one status row. */
 export function providerStatus(fetch: Diagnostics["fetch"], now = Date.now()): ProviderStatus[] {
   const known = new Set(PROVIDERS.flatMap((p) => p.hosts));

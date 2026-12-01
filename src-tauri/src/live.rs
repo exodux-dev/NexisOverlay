@@ -1,10 +1,15 @@
 //! Polls Riot's official, read-only Live Client Data API (https://127.0.0.1:2999)
-//! and the League Client's champ-select session. Nothing is ever written to the game.
+//! and the League Client's champ-select session / gameflow. Nothing is ever written to the game.
+//!
+//! League client state normally arrives as push events (lcu_ws.rs); the HTTP polling here is the
+//! fallback while that socket is down, plus a slow safety poll while it's up. Both feed the same
+//! [`Feed`] and the same emit functions below, so the frontend sees identical payloads.
 
-use crate::{lcu, AppState};
+use crate::lcu_events::{ChampChange, Feed, InfoChange};
+use crate::{lcu, lcu_ws, AppState};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -22,6 +27,52 @@ const DORMANT_AFTER: Duration = Duration::from_secs(60);
 const RESEND_UNCHANGED: Duration = Duration::from_secs(6);
 /// Polls in a row without a snapshot before the game counts as ended (~6 s at the in-game rate).
 const MISSES_BEFORE_END: u32 = 4;
+
+/// Client-info poll interval while the push socket is down (it was always 4 s before push events).
+const INFO_POLL: Duration = Duration::from_secs(4);
+
+/// Change detection for `champ-select` / `client-info`, shared by the poller and the socket.
+fn with_feed<R>(f: impl FnOnce(&mut Feed) -> R) -> R {
+    static FEED: Mutex<Option<Feed>> = Mutex::new(None);
+    let mut guard = FEED.lock().unwrap_or_else(|e| e.into_inner());
+    f(guard.get_or_insert_with(Feed::default))
+}
+
+/// New champ-select state from either source (`None` = not in champ select / deleted).
+pub fn champ_select_update(app: &AppHandle, session: Option<Value>) {
+    if let Some(change) = with_feed(|f| f.champ_select(session)) {
+        emit_champ_select(app, change);
+    }
+}
+
+/// Apply a client-info update to the shared feed and emit `client-info` if it changed.
+pub fn client_info_update(app: &AppHandle, update: impl FnOnce(&mut Feed) -> Option<InfoChange>) {
+    if let Some(change) = with_feed(update) {
+        emit_client_info(app, change);
+    }
+}
+
+fn emit_champ_select(app: &AppHandle, change: ChampChange) {
+    let state = app.state::<AppState>();
+    // Champ select just started: bring the overlay up (pick helper, builds).
+    if change.started && state.flag("autoShowChampSelect", true) {
+        // Default: a small view at the side that doesn't cover champ select (Expand
+        // for the full overlay). "Full overlay" setting = the old behaviour.
+        if state.flag("champSelectFull", false) {
+            crate::show_main(app);
+        } else {
+            crate::show_main_mini(app);
+        }
+    }
+    let _ = app.emit("champ-select", change.payload);
+}
+
+fn emit_client_info(app: &AppHandle, change: InfoChange) {
+    if let Some(phase) = &change.new_phase {
+        crate::diag::lcu_phase(phase);
+    }
+    let _ = app.emit("client-info", change.info);
+}
 
 /// Shared client for the game / League client local APIs. Building a TLS client is not free, so
 /// it's built once and cloned (a clone shares the connection pool).
@@ -60,12 +111,11 @@ pub async fn run(app: AppHandle) {
     let mut lcu = lcu::LcuWatcher::default();
     let mut was_in_game = false;
     let mut was_emitting = false;
-    let mut in_champ_select = false;
+    let mut last_cs_poll: Option<Instant> = None;
     // Last payload sent to the UI: identical snapshots (loading screen, paused game) aren't re-sent.
     let mut last_emitted: Option<(Value, Instant)> = None;
     // Last time the game or the League client answered (for the dormant poll interval).
     let mut last_seen = Instant::now();
-    let mut last_phase = String::new();
     // Polls in a row without a game snapshot. A single slow or failed poll (game hitch, load
     // spike) mustn't end the game: that would reset the app's game state mid-game.
     let mut misses: u32 = 0;
@@ -138,30 +188,17 @@ pub async fn run(app: AppHandle) {
         was_in_game = in_game;
 
         let league_path = state.league_path();
-        if !in_game {
-            if let Some(change) = lcu.poll(&client, &league_path).await {
-                // Champ select just started: bring the overlay up (pick helper, builds).
-                let started = !change.is_null() && !in_champ_select;
-                in_champ_select = !change.is_null();
-                if started && state.flag("autoShowChampSelect", true) {
-                    // Default: a small view at the side that doesn't cover champ select (Expand
-                    // for the full overlay). "Full overlay" setting = the old behaviour.
-                    if state.flag("champSelectFull", false) {
-                        crate::show_main(&app);
-                    } else {
-                        crate::show_main_mini(&app);
-                    }
-                }
-                let _ = app.emit("champ-select", change);
+        // While push events arrive, these polls only run as a slow safety net (lcu_ws.rs).
+        let push = lcu_ws::is_connected();
+        if !in_game && lcu_ws::poll_due(push, last_cs_poll) {
+            last_cs_poll = Some(Instant::now());
+            if let Some(session) = lcu.champ_select(&client, &league_path).await {
+                champ_select_update(&app, session);
             }
         }
-        if let Some(info) = lcu.client_info(&client, &league_path).await {
-            let phase = info.get("phase").and_then(Value::as_str).unwrap_or("").to_string();
-            if phase != last_phase && !phase.is_empty() {
-                crate::diag::lcu_phase(&phase);
-            }
-            last_phase = phase;
-            let _ = app.emit("client-info", info);
+        let info_every = if push { lcu_ws::SAFETY_POLL } else { INFO_POLL };
+        if let Some((flow, region)) = lcu.client_state(&client, &league_path, info_every).await {
+            client_info_update(&app, |f| f.client_state(flow, region));
         }
         // Share the client's credentials with the opt-in import commands (league_import.rs).
         if let (Some(found), Ok(mut slot)) = (lcu.credentials(), state.lcu_creds.lock()) {
@@ -170,8 +207,9 @@ pub async fn run(app: AppHandle) {
             }
         }
 
-        crate::diag::lcu_connected(lcu.credentials().is_some());
-        if lcu.credentials().is_some() {
+        let connected = lcu.credentials().is_some() || lcu_ws::is_connected();
+        crate::diag::lcu_connected(connected);
+        if connected {
             last_seen = Instant::now();
         }
 

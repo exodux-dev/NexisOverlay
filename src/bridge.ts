@@ -326,7 +326,16 @@ export function diagNote(area: "picks" | "ui", msg: string): void {
 export interface Diagnostics {
   log: DiagLogEntry[];
   live: { lastOk?: number | null; lastInGame?: number | null; reachable: boolean; inGame: boolean; lastError?: string | null };
-  lcu: { connected: boolean; since?: number | null };
+  lcu: {
+    connected: boolean;
+    since?: number | null;
+    /** Push-event socket up (champ select / gameflow arrive instantly); false = HTTP polling. */
+    socket?: boolean;
+    socketSince?: number | null;
+    lastEvent?: number | null;
+    events?: number;
+    socketError?: string | null;
+  };
   hotkeys: DiagHotkey[];
   pollerFallback: boolean;
   scan: { lastAt?: number | null; lastAuto: boolean; lines: number; millis: number; count: number; lastError?: string | null; lastErrorAt?: number | null };

@@ -22,6 +22,10 @@ tokio = { version = "1", features = ["time", "sync", "fs"] }
 # native-tls => SChannel on Windows (no C toolchain needed, small binary)
 reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json"] }
 base64 = "0.22"
+# LCU push events (WAMP over WebSocket on 127.0.0.1). native-tls: same SChannel stack as reqwest.
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "native-tls"] }
+native-tls = "0.2"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 log = "0.4"
 
 [target.'cfg(windows)'.dependencies]
