@@ -376,9 +376,9 @@ async fn auto_detect_loop(app: AppHandle) {
     loop {
         // ~0.6 s: badges appear within about half a second of the offer (one cropped capture +
         // OCR is ~50 ms, and this only runs in augment modes with the game in front). While cards
-        // are on screen, every 0.25 s, so the moment your picked card is alone is caught.
+        // are on screen, every 0.15 s, so the short flash of the card you pick is caught.
         let fast = app.state::<AppState>().offer_active.load(Ordering::Relaxed);
-        tokio::time::sleep(std::time::Duration::from_millis(if fast { 250 } else { 600 })).await;
+        tokio::time::sleep(std::time::Duration::from_millis(if fast { 150 } else { 600 })).await;
         let state = app.state::<AppState>();
         // Only while an augment offer is plausible: in game, in a mode with augments (Mayhem /
         // Arena), auto-detect on, not editing the HUD layout, and the game (or our overlay) in front.

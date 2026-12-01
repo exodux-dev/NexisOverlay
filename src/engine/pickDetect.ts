@@ -37,14 +37,23 @@ function columnBrightness(bright: number[], x: number): number {
 /** The pick flash: one offered card's column far brighter than every other card's. */
 export const FLASH_MIN = 70;
 export const FLASH_RATIO = 2.5;
-export function flashPick(xs: Record<string, number> | undefined, bright: number[] | undefined): string | undefined {
+/** The fade after the flash: the picked card still clearly lit while the others are dark. */
+export const FADE_MIN = 45;
+export const FADE_DARK = 30;
+export const FADE_RATIO = 1.8;
+/** The fade only counts this soon after the cards stopped being readable. */
+export const FADE_WINDOW_MS = 600;
+export function flashPick(xs: Record<string, number> | undefined, bright: number[] | undefined, fadeOk = true): string | undefined {
   if (!xs || !bright?.length) return undefined;
   const cols = Object.entries(xs)
     .map(([name, x]) => ({ name, b: columnBrightness(bright, x) }))
     .sort((a, b) => b.b - a.b);
   if (cols.length < 2) return undefined;
   const [top, second] = cols;
-  return top.b >= FLASH_MIN && top.b >= FLASH_RATIO * Math.max(1, second.b) ? top.name : undefined;
+  if (top.b >= FLASH_MIN && top.b >= FLASH_RATIO * Math.max(1, second.b)) return top.name;
+  // Fading out right after the flash: dimmer, but the other cards are already dark.
+  if (fadeOk && top.b >= FADE_MIN && second.b <= FADE_DARK && top.b >= FADE_RATIO * Math.max(1, second.b)) return top.name;
+  return undefined;
 }
 
 export const NEW_TRACKER: PickTracker = { offer: [] };
@@ -72,7 +81,8 @@ export function stepPick(
   if (!t.offer.length) return { tracker: t };
   // The pick flash: the chosen card turns white while the others go dark (nothing readable).
   if (inOffer.length <= 1) {
-    const flash = flashPick(t.xs, scan?.bright);
+    const fadeOk = t.emptySince === undefined || now - t.emptySince <= FADE_WINDOW_MS;
+    const flash = flashPick(t.xs, scan?.bright, fadeOk);
     if (flash) return { tracker: NEW_TRACKER, picked: flash };
   }
   if (inOffer.length === 1 && names.length === 1) {
