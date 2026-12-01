@@ -127,7 +127,7 @@ Nexis is fully portable: settings, history and caches stay in a `data` folder ne
 
 | Hotkey | Action |
 | --- | --- |
-| **`** (the key under Esc) | Open / close the overlay |
+| **`** (the key under Esc) | Open / close the overlay (works while League or Nexis is in front, so typing ` in other apps is untouched) |
 | **Ctrl+Shift+H** | Show / hide the in-game mini HUD |
 | **Ctrl+Shift+L** | Move and resize the mini HUD |
 | **Ctrl+Shift+X** | Scan the screen for augments now |

@@ -279,6 +279,10 @@ fn apply_hotkeys(app: &AppHandle) -> Vec<String> {
             // While a keybind is being recorded, don't register (it would swallow the keystroke);
             // the shortcuts are still parsed so the poller knows them after recording ends.
             Ok(s) if suspended => Some(s),
+            // A key with no modifier (the default ` toggle) is never registered system-wide: that
+            // would swallow it in every app (chat, editors). The poller below reads it instead and
+            // only acts while League or Nexis is in front.
+            Ok(s) if s.mods.is_empty() && cfg!(windows) && hotkey_poll::vk_for(&s.key).is_some() => Some(s),
             Ok(s) => match gs.register(s) {
                 Ok(()) => {
                     row.registered = true;
@@ -311,7 +315,16 @@ fn apply_hotkeys(app: &AppHandle) -> Vec<String> {
     errors
 }
 
+/// A modifier-less hotkey only counts while League's game window or a Nexis window has focus, so
+/// typing that key elsewhere does nothing.
+fn bare_key_allowed(app: &AppHandle) -> bool {
+    window::game_in_front(app) || app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false))
+}
+
 fn on_hotkey(app: &AppHandle, shortcut: &Shortcut) {
+    if shortcut.mods.is_empty() && !bare_key_allowed(app) {
+        return;
+    }
     let state = app.state::<AppState>();
     let (is_toggle, is_scan, is_hud, is_hud_edit) = {
         let hk = state.hotkeys.lock().unwrap();
