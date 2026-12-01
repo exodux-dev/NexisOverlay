@@ -300,7 +300,7 @@ fn apply_hotkeys(app: &AppHandle) -> Vec<String> {
         status.push(row);
         parsed
     };
-    let toggle = parse("Show / hide overlay", "hotkeyToggle", "Ctrl+Shift+Space");
+    let toggle = parse("Show / hide overlay", "hotkeyToggle", "`");
     let scan = parse("Scan augments", "hotkeyScan", "Ctrl+Shift+X");
     let hud = parse("Toggle HUD", "hotkeyHud", "Ctrl+Shift+H");
     let hud_edit = parse("Edit HUD layout", "hotkeyHudEdit", "Ctrl+Shift+L");
@@ -787,7 +787,7 @@ pub fn show_main_mini(app: &AppHandle) {
     }
 }
 
-/// Compact champ-select view on/off (the Expand button, or Ctrl+Shift+Space while compact).
+/// Compact champ-select view on/off (the Expand button, or the show / hide hotkey while compact).
 #[tauri::command]
 fn set_mini_mode(app: AppHandle, on: bool) {
     if let Some(w) = main_window(&app) {

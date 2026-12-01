@@ -127,7 +127,7 @@ Nexis is fully portable: settings, history and caches stay in a `data` folder ne
 
 | Hotkey | Action |
 | --- | --- |
-| **Ctrl+Shift+Space** | Open / close the overlay |
+| **`** (the key under Esc) | Open / close the overlay |
 | **Ctrl+Shift+H** | Show / hide the in-game mini HUD |
 | **Ctrl+Shift+L** | Move and resize the mini HUD |
 | **Ctrl+Shift+X** | Scan the screen for augments now |

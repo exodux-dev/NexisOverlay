@@ -215,7 +215,7 @@ export interface LeagueImportSettings {
 export const DEFAULT_LEAGUE_IMPORT: LeagueImportSettings = { runes: false, itemSets: false, auto: false };
 
 export const DEFAULT_SETTINGS: Settings = {
-  hotkeyToggle: "Ctrl+Shift+Space",
+  hotkeyToggle: "`",
   hotkeyScan: "Ctrl+Shift+X",
   hotkeyHud: "Ctrl+Shift+H",
   hotkeyHudEdit: "Ctrl+Shift+L",
@@ -301,6 +301,12 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
     const lighter = (h: HudSettings) => (Math.abs(h.opacity - 0.92) < 0.005 ? normalizeHud({ ...h, opacity: HUD_DEFAULTS.opacity }) : h);
     s.hud = lighter(s.hud);
     for (const k of Object.keys(s.hudByMode ?? {}) as GameModeKind[]) if (s.hudByMode[k]) s.hudByMode[k] = lighter(s.hudByMode[k]!);
+  }
+  // The show / hide hotkey became the backquote key (easier to reach): a toggle still on the old
+  // Ctrl+Shift+Space default moves once; a custom one is left alone.
+  if (migrate && !(r as { hotkeysV2?: boolean }).hotkeysV2) {
+    (s as Settings & { hotkeysV2?: boolean }).hotkeysV2 = true;
+    if (s.hotkeyToggle === "Ctrl+Shift+Space") s.hotkeyToggle = "`";
   }
   // The navy + gold "League" look stopped being the default: move it to the new default once
   // (it stays available as "Classic" in Appearance, and a later pick of it is kept).

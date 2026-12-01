@@ -101,7 +101,7 @@ function installDiagnosticsMock() {
     live: { lastOk: now - 1500, lastInGame: now - 1500, reachable: true, inGame: false, lastError: null },
     lcu: { connected: true, since: now - 500_000 },
     hotkeys: [
-      { action: "Show / hide overlay", combo: "Ctrl+Shift+Space", registered: true, polled: true },
+      { action: "Show / hide overlay", combo: "`", registered: true, polled: true },
       { action: "Toggle HUD", combo: "Ctrl+Shift+H", registered: false, polled: true, error: "HotKey already registered" },
     ],
     pollerFallback: false,

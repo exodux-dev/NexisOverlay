@@ -108,7 +108,8 @@ function recordCombo(e: KeyboardEvent): RecordResult {
   const key = keyName(e.code);
   if (!key) return { error: tf("“{key}” can't be used in a shortcut", { key: e.key }) };
   const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter((m): m is string => !!m);
-  if (!mods.length && !/^F\d+$/.test(key)) return { error: tr("Add Ctrl, Alt or Shift (F-keys work alone)") };
+  // F-keys and the backquote key (`) work alone; anything else needs a modifier.
+  if (!mods.length && !/^F\d+$/.test(key) && key !== "`") return { error: tr("Add Ctrl, Alt or Shift (F-keys and ` work alone)") };
   return { combo: [...mods, key].join("+") };
 }
 

@@ -265,7 +265,7 @@ export const DICT_BUILD: Record<string, [string, string]> = {
 
   // Settings: hotkeys
   "“{key}” can't be used in a shortcut": ["“{key}” no se puede usar en un atajo", "“{key}” não pode ser usado em um atalho"],
-  "Add Ctrl, Alt or Shift (F-keys work alone)": ["Añade Ctrl, Alt o Shift (las teclas F funcionan solas)", "Adicione Ctrl, Alt ou Shift (as teclas F funcionam sozinhas)"],
+  "Add Ctrl, Alt or Shift (F-keys and ` work alone)": ["Añade Ctrl, Alt o Shift (las teclas F y ` funcionan solas)", "Adicione Ctrl, Alt ou Shift (as teclas F e ` funcionam sozinhas)"],
   "May clash with {what}": ["Puede chocar con {what}", "Pode conflitar com {what}"],
   "Click to change.": ["Haz clic para cambiarlo.", "Clique para alterar."],
   "not set": ["sin asignar", "não definido"],

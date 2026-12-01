@@ -53,7 +53,7 @@ jobs:
           To uninstall, close Nexis from the tray and delete this folder.
 
           Requires the Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11).
-          Set League to Borderless (Settings > Video > Window Mode). Open the overlay with Ctrl+Shift+Space.
+          Set League to Borderless (Settings > Video > Window Mode). Open the overlay with the ` key (under Esc).
           "@ | Set-Content -Path "$dir/README.txt" -Encoding utf8
           Compress-Archive -Path "$dir/*" -DestinationPath "NexisOverlay-portable.zip" -Force
       - name: Upload portable build
