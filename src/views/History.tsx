@@ -6,7 +6,8 @@ import { tf, t as tx } from "../i18n";
 import { championMatchScore } from "../engine/championSearch";
 import { historyCsv, historyTsv } from "../engine/historyExport";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { actions, getState, MODE_LABEL, modeFromGameMode, useApp, type GameModeKind } from "../app/store";
+import { actions, getState, MODE_LABEL, modeFromGameMode, myOpggLink, useApp, type GameModeKind } from "../app/store";
+import { copyOpggLink } from "../ui/opggLink";
 import { findAugment } from "../engine/augments";
 import { augmentStats, currentStreak, itemStats, parseHistoryImport, rollingWinRate, summarizeHistory, type ChampionSummary } from "../engine/history";
 import type { Item, MatchRecord, StaticData } from "../engine/types";
@@ -260,6 +261,7 @@ function ClearDialog({ onClose, returnTo }: { onClose: () => void; returnTo: () 
 
 /** Export / copy / backup / import / clear, tucked into one menu. */
 function HistoryMenu() {
+  const opgg = useApp((st) => myOpggLink(st.settings));
   const [open, setOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -365,6 +367,7 @@ function HistoryMenu() {
           {item("external", "Export CSV", "A spreadsheet file (.csv) of every game", () => exportCsv(getState().history))}
           {item("grid", "Copy for spreadsheet", "Paste into Excel or Google Sheets", () => void copyForSheet(getState().history))}
           {item("book", "Backup", "A full copy (.json) Nexis can import again", () => exportHistory(getState().history))}
+          {opgg && item("external", "Copy OP.GG link", "Your OP.GG profile, with every game", () => void copyOpggLink(opgg))}
           <div className="hi-menu-group" aria-hidden="true">
             {tx("Import")}
           </div>

@@ -8,7 +8,8 @@ import { wrappedPng } from "../ui/wrappedImage";
 import * as bridge from "../bridge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MODE_LABEL, modeFromGameMode, useApp, webKey } from "../app/store";
+import { MODE_LABEL, modeFromGameMode, myOpggLink, useApp, webKey } from "../app/store";
+import { copyOpggLink } from "../ui/opggLink";
 import { datasetMode } from "../engine/mode";
 import { findAugment, rankAugments, type AugmentScore } from "../engine/augments";
 import { recommendBuild, type ItemRec } from "../engine/build";
@@ -82,6 +83,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   const data = useApp((s) => s.data);
   const history = useApp((s) => s.history);
   const settings = useApp((s) => s.settings);
+  const opgg = myOpggLink(settings);
   const dataset = useApp((s) => s.stats);
   const web = useApp((s) => s.web);
   const lastPosition = useApp((s) => s.lastPosition);
@@ -413,6 +415,11 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "copy")} title={tx("Copy a Wrapped-style picture of this game to paste into Discord")}>
               {tx("Copy image")}
             </button>
+            {opgg && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyOpggLink(opgg)} title={tx("Copy the link to your OP.GG profile, where this game is listed")}>
+                <Icon name="external" size={14} /> {tx("Copy OP.GG link")}
+              </button>
+            )}
             <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>
               <Icon name="history" size={14} />
               {tx("Open history")}

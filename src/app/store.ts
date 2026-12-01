@@ -7,7 +7,7 @@ import * as bridge from "../bridge";
 import { AUGMENTS, findAugment, rankAugments, registerArenaAugments, registerAugments, setAugmentPool, type AugmentScore, type GlobalAugmentStat } from "../engine/augments";
 import { AUGMENTS_URL, championUrl, parseAugmentTable, parseChampionPage, toChampionStats } from "../engine/sources/hexmayhem";
 import { mergeOpggChampion, opggChampionUrl, opggPosition, opggRunePages, opggToChampionStats, parseOpggChampionPage, withOpggRunes, type OpggMode } from "../engine/sources/opgg";
-import { loadProfile, opggRegionFromPlatform, type PlayerProfile } from "../engine/sources/opggProfile";
+import { loadProfile, opggRegionFromPlatform, profileUrl, type PlayerProfile } from "../engine/sources/opggProfile";
 import { itemMapFor, setItemMap } from "../engine/staticData";
 import { arenaStatsProvider } from "../engine/sources/arena";
 import { COMBOS_URL, parseCombos, type AugmentCombo } from "../engine/sources/combos";
@@ -124,6 +124,9 @@ export const KNOWN_HOTKEY_CONFLICTS: Record<string, string> = {
 };
 
 export interface Settings {
+  /** Your own Riot ID ("Name#TAG") and OP.GG region, remembered on this PC from the game / client (for "Copy OP.GG link"). */
+  myRiotId?: string;
+  myRegion?: string;
   hotkeyToggle: string;
   hotkeyScan: string;
   hotkeyHud: string;
@@ -1382,10 +1385,26 @@ function onLiveGame(raw: AllGameDataRaw) {
   rememberMode(modeFromGameMode(snap.gameMode));
   // Only the main window records history (the HUD window has no augment picks), and never
   // spectated games (no active player).
+  rememberMe(raw.activePlayer?.riotId);
   if (snap.ended && recordedGame !== key && currentView === "main" && (raw.activePlayer?.riotId || raw.activePlayer?.summonerName)) {
     recordedGame = key;
     void recordMatch(snap);
   }
+}
+
+/** Remember your Riot ID and region (local settings only) so links to your OP.GG profile can be built. */
+function rememberMe(riotId?: string | null) {
+  if (currentView !== "main") return;
+  const region = opggRegionFromPlatform(state.clientInfo?.platformId || state.clientInfo?.region || "");
+  const patch: Partial<Settings> = {};
+  if (riotId && riotId.includes("#") && riotId !== state.settings.myRiotId) patch.myRiotId = riotId;
+  if (region && region !== state.settings.myRegion) patch.myRegion = region;
+  if (Object.keys(patch).length) void actions.updateSettings(patch);
+}
+
+/** Your OP.GG profile link, once Nexis has seen your Riot ID and region. */
+export function myOpggLink(settings: Pick<Settings, "myRiotId" | "myRegion">): string | undefined {
+  return settings.myRiotId && settings.myRegion ? profileUrl(settings.myRiotId, settings.myRegion) : undefined;
 }
 
 async function recordMatch(snap: GameSnapshot) {
@@ -1802,6 +1821,7 @@ export async function init(view: "main" | "hud" = "main") {
   await bridge.on<ClientInfo>("client-info", (info) => {
     set({ clientInfo: info });
     rememberMode(modeFromGameMode(info?.gameMode));
+    rememberMe();
   });
   await bridge.on<ChampSelectRaw | null>("champ-select", (raw) => {
     const cs = state.data ? parseChampSelect(raw, state.data) : null;
@@ -1815,6 +1835,7 @@ export async function init(view: "main" | "hud" = "main") {
     // A new game is starting: augments marked in an earlier game don't belong to it.
     if (fresh && !state.live) set({ myAugments: [], offered: [] });
     if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
+    if (fresh) rememberMe(cs?.mates?.find((m) => m.isMe)?.riotId);
     // A new champ select with an assigned role replaces a role picked by hand earlier (even when
     // it's the same role as last time, so a browsed role never leaks into this game's build).
     if (fresh && cs?.position && state.settings.srRole && currentView === "main") void actions.updateSettings({ srRole: "" });

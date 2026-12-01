@@ -1232,3 +1232,19 @@ test("return-to-game bar shows on other tabs during a live game and goes back", 
   await tab(page, "history").click();
   await expect(bar).toHaveCount(0);
 });
+
+test("History offers a link to your OP.GG profile once your Riot ID and region are known", async ({ start }) => {
+  const page = await start();
+  const rec = { id: "e2e-op", date: "2026-11-20T21:05:00Z", champion: "Ahri", result: "Win", kills: 9, deaths: 2, assists: 11, durationSec: 1230, items: [], augments: [], enemies: [], gameMode: "KIWI" };
+  await act(page, "importHistory", [rec]);
+  await tab(page, "history").click();
+  await page.getByRole("button", { name: "Manage history" }).click();
+  await expect(page.getByRole("menuitem", { name: /Copy OP\.GG link/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await emit(page, "client-info", { platformId: "NA1", phase: "InProgress" });
+  await emit(page, "live-game", liveGame());
+  await expect.poll(() => storeValue<string>(page, "(s) => s.settings.myRiotId")).toBe("You#NA1");
+  await tab(page, "history").click();
+  await page.getByRole("button", { name: "Manage history" }).click();
+  await expect(page.getByRole("menuitem", { name: /Copy OP\.GG link/ })).toHaveCount(1);
+});
