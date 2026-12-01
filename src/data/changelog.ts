@@ -8,6 +8,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-01.1",
+    title: "Live game page, new menu, calmer settings",
+    items: [
+      "A Live game tab that follows your game: champ select (hover a champion to see its build), then both teams, offers and your build in game.",
+      "A menu bar along the top, a Return to game bar, and back to top on every page.",
+      "Stat Anvil shards are rated for your champion.",
+      "Guide: every champion in a searchable grid, with full ability details, best augments and tips.",
+      "Settings: its own menu with search; screen reading and positions in Detection & layout; a live HUD preview beside the HUD settings.",
+      "The HUD follows the League window on any monitor; level-ups show instantly; the respawn timer is smooth.",
+      "Fixed: picked augments disappearing mid-game.",
+    ],
+  },
+  {
     id: "2026-11-29.4",
     title: "Nexis in your language",
     items: [

@@ -659,6 +659,8 @@ const DICT: Record<string, [string, string]> = {
   "Return to champ select": ["Volver a la selección", "Voltar à seleção"],
   "I picked this": ["Elegí este", "Escolhi este"],
   "Back to top": ["Volver arriba", "Voltar ao topo"],
+  "Live preview": ["Vista previa en vivo", "Prévia ao vivo"],
+  "Updates as you change settings": ["Se actualiza al cambiar los ajustes", "Atualiza conforme você muda as opções"],
   "Remove from my augments": ["Quitar de mis aumentos", "Remover dos meus aumentos"],
   "Compare with the offer": ["Comparar con la oferta", "Comparar com a oferta"],
   "Remove from comparison": ["Quitar de la comparación", "Remover da comparação"],

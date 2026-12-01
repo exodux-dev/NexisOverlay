@@ -528,9 +528,22 @@ function HudSection() {
   const usingLive = hudHasContent({ ...hud, collapsed: false }, live) && (live.path.length > 0 || !!live.next || !!live.shop);
   const model = usingLive ? live : sampleHudModel(data);
   const anyWidget = hud.order.some((w) => hud[WIDGET_FLAG[w]]);
+  // One live preview: inline at the top on narrow windows, in a column beside the settings that
+  // stays in view while you scroll on wide ones (CSS picks which one shows).
+  const stage = (
+    <div className="hudset-stage nl-tokens" aria-label="HUD preview">
+      <span className="hudset-stage-tag">{tr(usingLive ? "Preview · your current game" : "Preview · sample build")}</span>
+      {anyWidget || hud.collapsed ? (
+        <HudCard hud={view} model={model} hotkey={s.hotkeyToggle} inline />
+      ) : (
+        <span className="hudset-empty">{tx("All widgets are off \u2014 turn one on below to show the HUD in game.")}</span>
+      )}
+    </div>
+  );
 
   return (
-    <>
+    <div className="hudset-layout">
+      <div className="hudset-main">
       <SectionHead title="In-game HUD" sub="The small panel Nexis draws over your game." />
       <Group title="HUD">
         <ToggleRow
@@ -544,15 +557,8 @@ function HudSection() {
           }
           tip="Shop advice, core build, skill order and enemy threats, drawn passively over the game"
         />
-        <Block search="HUD preview" className={s.hudEnabled ? "" : "is-off"}>
-          <div className="hudset-stage nl-tokens" aria-label="HUD preview">
-            <span className="hudset-stage-tag">{tr(usingLive ? "Preview · your current game" : "Preview · sample build")}</span>
-            {anyWidget || hud.collapsed ? (
-              <HudCard hud={view} model={model} hotkey={s.hotkeyToggle} inline />
-            ) : (
-              <span className="hudset-empty">{tx("All widgets are off \u2014 turn one on below to show the HUD in game.")}</span>
-            )}
-          </div>
+        <Block search="HUD preview" className={`hudset-inline ${s.hudEnabled ? "" : "is-off"}`}>
+          {stage}
         </Block>
         <Row
           title="Look"
@@ -723,7 +729,13 @@ function HudSection() {
           </button>
         </Row>
       </ResetZone>
-    </>
+      </div>
+      <aside className={`hudset-aside ${s.hudEnabled ? "" : "is-off"}`} aria-label={tr("HUD preview")}>
+        <span className="hudset-aside-title">{tr("Live preview")}</span>
+        {stage}
+        <span className="hudset-aside-note">{tr("Updates as you change settings")}</span>
+      </aside>
+    </div>
   );
 }
 
