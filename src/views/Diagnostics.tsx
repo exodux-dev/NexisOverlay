@@ -22,7 +22,7 @@ import {
   type LeagueWindowMode,
   type ScanDebugPayload,
 } from "../bridge";
-import { ago, buildReport, providerStatus, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
+import { ago, buildReport, layerText, providerStatus, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
 import { AUGMENTS } from "../engine/augments";
 import { matchAugments, type OcrMatch } from "../engine/ocrMatch";
 import { Card, Empty, Toggle } from "../ui/controls";
@@ -166,7 +166,7 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
       id: "hud",
       label: "In-game HUD layer",
       level: stuck ? "bad" : h.editing || h.preview ? "warn" : "ok",
-      value: [h.visible ? "Visible" : "Hidden", h.editing ? "edit mode (takes the mouse)" : "click-through", h.enabled ? "HUD on" : "HUD off", h.preview ? "calibration preview on" : ""].filter(Boolean).join(" · "),
+      value: [h.visible ? "Visible" : "Hidden", h.editing ? "edit mode (takes the mouse)" : "click-through", h.enabled ? "HUD on" : "HUD off", h.preview ? "calibration preview on" : "", layerText(diag)].filter(Boolean).join(" · "),
       hint: h.visible ? undefined : "Shown automatically in game (or while editing / previewing).",
     });
   }
@@ -225,6 +225,7 @@ export function DiagnosticsSection() {
       `Hotkeys: ${diag?.hotkeys.map((h) => `${h.action}=${h.combo}${h.registered ? "" : ` [${h.error ?? "not registered"}${h.polled ? ", polled" : ""}]`}`).join(" | ") ?? "–"}`,
       `Web stats: ${s.settings.webStats ? webStatus : "off"}${webError ? ` (${webError})` : ""} · game data ${s.data?.version ?? "–"}`,
       `Window: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio} · screen ${screen.width}x${screen.height}`,
+      `Game window: ${diag ? layerText(diag) : "–"}`,
       `Log file: ${diag?.logFile ?? "–"}`,
     ];
     const text = buildReport({

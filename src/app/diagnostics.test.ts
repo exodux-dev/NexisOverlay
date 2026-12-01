@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, buildReport, providerStatus, redact, windowModeLevel } from "./diagnostics";
+import { ago, buildReport, layerText, providerStatus, redact, windowModeLevel } from "./diagnostics";
 
 describe("diagnostics redaction", () => {
   it("strips Riot IDs, player names, user paths, ids and URL paths", () => {
@@ -74,5 +74,20 @@ describe("diagnostics status", () => {
     expect(report).toContain("build abcdef012345");
     expect(report).not.toContain("Jane");
     expect(report).not.toContain("Faker");
+  });
+});
+
+describe("layerText", () => {
+  it("describes the game window the HUD follows", () => {
+    const client = { x: 1920, y: 0, w: 1600, h: 900 };
+    const monitor = { x: 1920, y: 0, w: 2560, h: 1440 };
+    expect(layerText({ gameWindow: { client, monitor, dpi: 144, minimized: false, foreground: true }, layerArea: client })).toBe("game window 1600x900 at 1920,0 (in front, 150% scale)");
+    expect(layerText({ gameWindow: { client, monitor, dpi: 96, minimized: true, foreground: false }, layerArea: { x: 0, y: 0, w: 1920, h: 1080 } })).toBe(
+      "game window 1600x900 at 1920,0 (minimized, in the background, 100% scale)",
+    );
+  });
+  it("falls back to the primary monitor without a game window", () => {
+    expect(layerText({ gameWindow: null, layerArea: { x: 0, y: 0, w: 1920, h: 1080 } })).toBe("no game window, on the primary monitor (1920x1080 at 0,0)");
+    expect(layerText({})).toBe("no game window");
   });
 });

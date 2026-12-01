@@ -5,6 +5,7 @@
 //! then runs Windows' built-in OCR engine on it. Nothing is injected or read from
 //! game memory, and no extra OCR model is bundled (keeps memory tiny).
 
+use crate::geom::{self, Frac, PxRect};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -16,7 +17,8 @@ pub struct Region {
 }
 
 impl Default for Region {
-    /// The band where ARAM Mayhem shows its augment cards (fractions of the screen).
+    /// The band where ARAM Mayhem shows its augment cards (fractions of the game window's client
+    /// area, which is the whole screen in fullscreen / borderless).
     fn default() -> Self {
         Region { x: 0.14, y: 0.16, w: 0.72, h: 0.46 }
     }
@@ -39,10 +41,11 @@ pub struct ScanResult {
     pub height: u32,
     pub millis: u128,
     /// Debug scans only (Settings → Diagnostics → Test augment detection): a downscaled PNG of the
-    /// whole screen as a data URL, so the user can see where the scan region sits. Never stored.
+    /// game window (or the whole primary screen without one) as a data URL, so the user can see
+    /// where the scan region sits. Never stored.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
-    /// Size of the captured monitor in pixels (debug scans only).
+    /// Size of the previewed area (game window / screen) in pixels (debug scans only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<(u32, u32)>,
     /// Average brightness (0..255) of BRIGHT_STRIPS vertical strips across the scanned region,
@@ -52,7 +55,8 @@ pub struct ScanResult {
 }
 
 /// The band where League's shop window draws its tab row (RECOMMENDED · ALL ITEMS · ITEM SETS),
-/// as fractions of the screen. The shop is centered, so this holds across resolutions.
+/// as fractions of the game window's client area. The shop is centered, so this holds across
+/// resolutions and window sizes.
 pub const SHOP_BAND: Region = Region { x: 0.2, y: 0.11, w: 0.62, h: 0.15 };
 
 /// Whether OCR text from the shop band shows the shop's tab row (English, Spanish, Portuguese).
@@ -98,8 +102,19 @@ pub fn strip_brightness(img: &image::RgbaImage, n: usize) -> Vec<u8> {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const PREVIEW_WIDTH: u32 = 960;
 
+impl From<Region> for Frac {
+    fn from(r: Region) -> Frac {
+        Frac { x: r.x, y: r.y, w: r.w, h: r.h }
+    }
+}
+
+/// Screen capture + OCR of `region` of `area`.
+///
+/// `area` is the League game window's client rectangle in screen pixels (see gamewin.rs); the scan
+/// region and the `mask` rectangles are fractions of it, the same space the HUD layer (placed over
+/// that area) reports its drawn boxes in. Without a game window, the primary monitor is the area.
 #[cfg(windows)]
-pub fn scan(region: Region, mask: &[Region], debug: bool) -> Result<ScanResult, String> {
+pub fn scan(region: Region, mask: &[Region], debug: bool, area: Option<PxRect>) -> Result<ScanResult, String> {
     use image::imageops;
     use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
@@ -112,30 +127,50 @@ pub fn scan(region: Region, mask: &[Region], debug: bool) -> Result<ScanResult, 
     }
 
     let monitors = xcap::Monitor::all().map_err(|e| e.to_string())?;
-    let monitor = monitors
+    // Monitor rectangles in virtual-desktop pixels (the same space as the game's client rect).
+    let rects: Vec<PxRect> = monitors
         .iter()
-        .find(|m| m.is_primary().unwrap_or(false))
-        .or_else(|| monitors.first())
-        .ok_or("no monitor found")?;
+        .map(|m| {
+            let (w, h) = (m.width().unwrap_or(0), m.height().unwrap_or(0));
+            PxRect::new(m.x().unwrap_or(0), m.y().unwrap_or(0), w.min(i32::MAX as u32) as i32, h.min(i32::MAX as u32) as i32)
+        })
+        .collect();
+    let primary = monitors.iter().position(|m| m.is_primary().unwrap_or(false)).or((!monitors.is_empty()).then_some(0));
+    // The game's monitor (when the game window is known), else the primary one.
+    let (index, area) = match area.and_then(|a| geom::monitor_for(a, &rects).map(|i| (i, a))) {
+        Some(found) => found,
+        None => {
+            let i = primary.ok_or("no monitor found")?;
+            (i, rects[i])
+        }
+    };
+    let monitor = &monitors[index];
+    let mon = rects[index];
+    // Everything below is monitor-local (what xcap's capture_region takes).
+    let local_mon = PxRect::new(0, 0, mon.w, mon.h);
+    let area = area.relative_to(mon.x, mon.y);
+    let crop_r = geom::scan_crop(region.into(), area, local_mon).ok_or("the League window is not on screen")?;
     // Capture only the card band instead of the whole screen and cropping afterwards: this runs
     // every ~0.6 s while auto-detect is on, and a full 4K grab is ~33 MB per shot.
-    let (mw, mh) = (monitor.width().map_err(|e| e.to_string())?, monitor.height().map_err(|e| e.to_string())?);
-    let (x, y, w, h) = crop_rect(region, mw, mh);
     let full_crop = |preview: &mut Option<String>, screen: &mut Option<(u32, u32)>| -> Result<image::RgbaImage, String> {
         let shot = monitor.capture_image().map_err(|e| e.to_string())?;
+        let shot_rect = PxRect::new(0, 0, shot.width() as i32, shot.height() as i32);
         if debug {
-            *screen = Some((shot.width(), shot.height()));
-            *preview = Some(preview_png(&shot)?);
+            // The preview shows the game area (the space the region fractions are in).
+            let visible = area.intersect(&shot_rect).unwrap_or(shot_rect);
+            let view = imageops::crop_imm(&shot, visible.x as u32, visible.y as u32, visible.w as u32, visible.h as u32).to_image();
+            *screen = Some((view.width(), view.height()));
+            *preview = Some(preview_png(&view)?);
         }
-        let (x, y, w, h) = crop_rect(region, shot.width(), shot.height());
-        Ok(imageops::crop_imm(&shot, x, y, w, h).to_image())
+        let c = crop_r.intersect(&shot_rect).ok_or("the capture is smaller than the monitor")?;
+        Ok(imageops::crop_imm(&shot, c.x as u32, c.y as u32, c.w as u32, c.h as u32).to_image())
     };
     let (mut preview, mut screen) = (None, None);
     let mut crop = if debug {
         // Debug: one full shot (for the preview) and the region cropped out of it.
         full_crop(&mut preview, &mut screen)?
     } else {
-        match monitor.capture_region(x, y, w, h) {
+        match monitor.capture_region(crop_r.x as u32, crop_r.y as u32, crop_r.w as u32, crop_r.h as u32) {
             Ok(img) => img,
             // Fallback (e.g. a capture backend that rejects regions): full shot, then crop.
             Err(_) => full_crop(&mut preview, &mut screen)?,
@@ -143,8 +178,10 @@ pub fn scan(region: Region, mask: &[Region], debug: bool) -> Result<ScanResult, 
     };
 
     // Black out our own overlay (badges, HUD panel, the open main window) so OCR only sees the game.
-    for (px, py, pw, ph) in mask_rects(region, mask, mw, mh) {
+    let mask: Vec<Frac> = mask.iter().map(|m| Frac::from(*m)).collect();
+    for m in geom::mask_in_crop(&mask, area, crop_r) {
         let (iw, ih) = (crop.width(), crop.height());
+        let (px, py, pw, ph) = (m.x as u32, m.y as u32, m.w as u32, m.h as u32);
         for yy in py.min(ih)..(py + ph).min(ih) {
             for xx in px.min(iw)..(px + pw).min(iw) {
                 crop.put_pixel(xx, yy, image::Rgba([0, 0, 0, 255]));
@@ -256,37 +293,8 @@ fn ocr_engine() -> Result<windows::Media::Ocr::OcrEngine, String> {
     Ok(engine)
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
-/// Pixel rectangle (x, y, w, h) of `region` on a `sw` x `sh` screen, always inside it and non-empty.
-pub fn crop_rect(region: Region, sw: u32, sh: u32) -> (u32, u32, u32, u32) {
-    let (fw, fh) = (sw as f32, sh as f32);
-    let x = ((region.x.clamp(0.0, 1.0) * fw) as u32).min(sw.saturating_sub(1));
-    let y = ((region.y.clamp(0.0, 1.0) * fh) as u32).min(sh.saturating_sub(1));
-    let w = ((region.w.clamp(0.05, 1.0) * fw) as u32).min(sw - x).max(1);
-    let h = ((region.h.clamp(0.05, 1.0) * fh) as u32).min(sh - y).max(1);
-    (x, y, w, h)
-}
-
-/// Mask rectangles (fractions of the screen) as pixel rects inside the `region` crop of a
-/// `sw` x `sh` screen; rects outside the crop are dropped, partial ones are clipped.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn mask_rects(region: Region, mask: &[Region], sw: u32, sh: u32) -> Vec<(u32, u32, u32, u32)> {
-    let (cx, cy, cw, ch) = crop_rect(region, sw, sh);
-    let (fw, fh) = (sw as f32, sh as f32);
-    mask.iter()
-        .filter(|m| m.w.is_finite() && m.h.is_finite() && m.x.is_finite() && m.y.is_finite() && m.w > 0.0 && m.h > 0.0)
-        .filter_map(|m| {
-            let x0 = (m.x * fw).floor().max(cx as f32);
-            let y0 = (m.y * fh).floor().max(cy as f32);
-            let x1 = ((m.x + m.w) * fw).ceil().min((cx + cw) as f32);
-            let y1 = ((m.y + m.h) * fh).ceil().min((cy + ch) as f32);
-            (x1 > x0 && y1 > y0).then(|| ((x0 as u32) - cx, (y0 as u32) - cy, (x1 - x0) as u32, (y1 - y0) as u32))
-        })
-        .collect()
-}
-
 #[cfg(not(windows))]
-pub fn scan(_region: Region, _mask: &[Region], _debug: bool) -> Result<ScanResult, String> {
+pub fn scan(_region: Region, _mask: &[Region], _debug: bool, _area: Option<PxRect>) -> Result<ScanResult, String> {
     Err("Screen scanning uses the built-in Windows OCR engine and is only available on Windows. Pick your augments manually instead.".into())
 }
 
@@ -314,24 +322,5 @@ mod tests {
         let b = strip_brightness(&img, 3);
         assert_eq!(b.len(), 3);
         assert!(b[0] < 30 && b[1] < 30 && b[2] > 200);
-    }
-
-    #[test]
-    fn crop_rect_stays_on_screen() {
-        assert_eq!(crop_rect(Region::default(), 1920, 1080), (268, 172, 1382, 496));
-        let edge = Region { x: 1.0, y: 1.0, w: 1.0, h: 1.0 };
-        let (x, y, w, h) = crop_rect(edge, 1920, 1080);
-        assert!(x + w <= 1920 && y + h <= 1080 && w >= 1 && h >= 1);
-    }
-
-    #[test]
-    fn mask_rects_clip_to_the_scan_crop() {
-        let region = Region { x: 0.25, y: 0.25, w: 0.5, h: 0.5 }; // crop (480, 270, 960, 540) on 1080p
-        let inside = Region { x: 0.5, y: 0.5, w: 0.1, h: 0.1 };
-        let partial = Region { x: 0.0, y: 0.0, w: 0.3, h: 0.3 };
-        let outside = Region { x: 0.9, y: 0.9, w: 0.05, h: 0.05 };
-        let bad = Region { x: f32::NAN, y: 0.0, w: 1.0, h: 1.0 };
-        let r = mask_rects(region, &[inside, partial, outside, bad], 1920, 1080);
-        assert_eq!(r, vec![(480, 270, 192, 108), (0, 0, 96, 54)]);
     }
 }

@@ -11,6 +11,8 @@ mod autostart;
 mod capture;
 mod diag;
 mod discord;
+mod gamewin;
+mod geom;
 mod hotkey_poll;
 mod hud;
 mod lcu;
@@ -54,12 +56,19 @@ pub struct AppState {
     hud_edit_fg: Mutex<Option<isize>>,
     /// True while the user records a new keybind in Settings.
     hotkeys_suspended: AtomicBool,
-    /// Whether the current game mode has augments (ARAM: Mayhem / Arena) — gates the OCR loop.
+    /// Whether the current game mode has augments (ARAM: Mayhem / Arena), as the UI sees it. Gates
+    /// the OCR loop when the live game's own mode (`game_mode`) isn't known.
     augment_mode: AtomicBool,
+    /// The live game's `gameData.gameMode` ("KIWI" = ARAM: Mayhem, "CHERRY" = Arena, ...), empty
+    /// outside a game (live.rs).
+    pub game_mode: Mutex<String>,
+    /// The League game window: client area on screen, monitor, DPI, minimized / in front
+    /// (gamewin.rs). The HUD layer is placed over it and scans are relative to it.
+    pub game_window: Mutex<Option<gamewin::GameWindow>>,
     /// League client credentials found by the champ-select watcher (used by the import commands).
     lcu_creds: Mutex<Option<lcu::Credentials>>,
     /// Where the HUD layer is drawing right now (badges, panel, notices), as fractions of the
-    /// screen. Blacked out of augment scans so OCR never reads our own text. This replaces
+    /// layer, which covers the game's client area (else the primary monitor). Blacked out of augment scans so OCR never reads our own text. This replaces
     /// excluding our windows from capture, which made recorders (GeForce Instant Replay /
     /// desktop capture) treat the screen as protected content and switch themselves off.
     capture_mask: Mutex<Vec<capture::Region>>,
@@ -90,6 +99,16 @@ impl AppState {
             .ok()
             .and_then(|s| s.get("autoDetectAugments").and_then(Value::as_bool))
             .unwrap_or(true)
+    }
+    /// Can augment cards show up in this game? From the live game's mode when known (ARAM: Mayhem
+    /// or Arena), else from what the UI detected.
+    fn augments_possible(&self) -> bool {
+        let gm = self.game_mode.lock().map(|g| g.clone()).unwrap_or_default();
+        if gm.is_empty() {
+            self.augment_mode.load(Ordering::Relaxed)
+        } else {
+            live::is_augment_mode(&gm)
+        }
     }
     fn scan_region(&self) -> capture::Region {
         self.settings
@@ -166,8 +185,9 @@ fn toggle_main(app: &AppHandle) {
     }
 }
 
-/// The "hud" window is a full-monitor, transparent, click-through layer that draws the
-/// mini HUD and the augment tier badges under the in-game augment cards.
+/// The "hud" window is a transparent, click-through layer over the game's client area (else the
+/// primary monitor) that draws the mini HUD and the augment tier badges under the in-game augment
+/// cards.
 /// It's shown only while in game (or while its layout editor is open), never takes focus, and
 /// ignores the mouse except in the layout editor (see hud.rs).
 pub fn sync_hud_visibility(app: &AppHandle) {
@@ -178,7 +198,7 @@ pub fn sync_hud_visibility(app: &AppHandle) {
     let want = editing || preview || (in_game && (state.hud_enabled.load(Ordering::Relaxed) || state.auto_detect()));
     if let Some(hud) = hud::window(app) {
         if want {
-            place_layer(&hud);
+            place_layer(app, &hud);
             // Show first: the native window must exist before it can be made click-through.
             hud::show_passive(&hud);
             hud::apply_cursor_mode(app, &hud);
@@ -186,6 +206,9 @@ pub fn sync_hud_visibility(app: &AppHandle) {
             let _ = hud.set_ignore_cursor_events(true);
             let _ = hud.hide();
         }
+        // After tao has applied the style changes above (queued on the main thread before this).
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || hud::keep_tool_window(&handle));
     }
 }
 
@@ -194,14 +217,56 @@ pub fn sync_hud_visibility(app: &AppHandle) {
 static HUD_PREVIEW: AtomicBool = AtomicBool::new(false);
 static HUD_PREVIEW_GEN: AtomicU64 = AtomicU64::new(0);
 
-fn place_layer(hud: &WebviewWindow) {
-    if let Ok(Some(mon)) = hud.primary_monitor() {
-        let _ = hud.set_position(*mon.position());
-        let _ = hud.set_size(*mon.size());
+/// The primary monitor's rectangle (physical pixels).
+fn primary_rect(w: &WebviewWindow) -> Option<geom::PxRect> {
+    let mon = w.primary_monitor().ok().flatten()?;
+    let (p, s) = (mon.position(), mon.size());
+    Some(geom::PxRect::new(p.x, p.y, s.width.min(i32::MAX as u32) as i32, s.height.min(i32::MAX as u32) as i32))
+}
+
+/// The area the HUD layer covers and scans are relative to: the game's client area when the game
+/// window is on screen, else the primary monitor.
+fn layer_area(app: &AppHandle) -> Option<geom::PxRect> {
+    let primary = hud::window(app).or_else(|| main_window(app)).and_then(|w| primary_rect(&w));
+    geom::layer_area(gamewin::current_area(app), primary)
+}
+
+/// Cover the layer area exactly (moves across monitors, follows a windowed game). No-op when it's
+/// already there.
+fn place_layer(app: &AppHandle, hud: &WebviewWindow) {
+    let Some(a) = layer_area(app) else { return };
+    let (pos, size) = (tauri::PhysicalPosition::new(a.x, a.y), tauri::PhysicalSize::new(a.w.max(1) as u32, a.h.max(1) as u32));
+    if hud.outer_position().ok() == Some(pos) && hud.inner_size().ok() == Some(size) {
+        return;
+    }
+    // Move first, then size, then pin the position again: crossing onto a monitor with another
+    // DPI makes Windows / tao rescale the window (WM_DPICHANGED), which would undo a size set
+    // beforehand (same as window.rs `apply`).
+    let _ = hud.set_position(pos);
+    let _ = hud.set_size(size);
+    let _ = hud.set_position(pos);
+}
+
+/// Game-window tracker (gamewin.rs): the game moved / resized / changed monitor, was minimized or
+/// restored, or came to the front. Re-place the HUD over it and keep it above the game.
+pub fn on_game_window_changed(app: &AppHandle, prev: Option<gamewin::GameWindow>, now: Option<gamewin::GameWindow>) {
+    let Some(hud) = hud::window(app) else { return };
+    if !hud.is_visible().unwrap_or(false) {
+        return;
+    }
+    let (area_before, area_now) = (prev.and_then(|g| g.area()), now.and_then(|g| g.area()));
+    // Minimizing keeps the layer where it was (no jump to the primary monitor and back).
+    if area_now != area_before && (area_now.is_some() || now.is_none()) {
+        place_layer(app, &hud);
+    }
+    let came_to_front = now.map(|g| g.foreground).unwrap_or(false) && !prev.map(|g| g.foreground).unwrap_or(false);
+    if came_to_front || (area_now.is_some() && area_now != area_before) {
+        hud::reassert_topmost(&hud);
     }
 }
 
-/// HUD layer → where it draws (fractions of the screen), so scans can black those spots out.
+/// HUD layer → where it draws (fractions of the layer = the game's client area), so scans can
+/// black those spots out.
 #[tauri::command]
 fn set_capture_mask(state: tauri::State<AppState>, rects: Vec<capture::Region>) {
     if let Ok(mut m) = state.capture_mask.lock() {
@@ -210,20 +275,15 @@ fn set_capture_mask(state: tauri::State<AppState>, rects: Vec<capture::Region>) 
 }
 
 /// Everything of ours on screen during a scan: the HUD layer's drawn areas, plus the main
-/// window when it is open (as fractions of the primary monitor).
-fn capture_mask(app: &AppHandle) -> Vec<capture::Region> {
+/// window when it is open (as fractions of the layer area, see `layer_area`).
+fn capture_mask(app: &AppHandle, area: Option<geom::PxRect>) -> Vec<capture::Region> {
     let mut out = app.state::<AppState>().capture_mask.lock().map(|m| m.clone()).unwrap_or_default();
-    if let Some(w) = main_window(app) {
+    if let (Some(w), Some(area)) = (main_window(app), area) {
         if w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
-            if let (Ok(Some(mon)), Ok(pos), Ok(size)) = (w.primary_monitor(), w.outer_position(), w.outer_size()) {
-                let (mp, ms) = (mon.position(), mon.size());
-                let (mw, mh) = (ms.width.max(1) as f32, ms.height.max(1) as f32);
-                out.push(capture::Region {
-                    x: (pos.x - mp.x) as f32 / mw,
-                    y: (pos.y - mp.y) as f32 / mh,
-                    w: size.width as f32 / mw,
-                    h: size.height as f32 / mh,
-                });
+            if let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) {
+                let r = geom::PxRect::new(pos.x, pos.y, size.width.min(i32::MAX as u32) as i32, size.height.min(i32::MAX as u32) as i32);
+                let f = geom::to_frac(r, area);
+                out.push(capture::Region { x: f.x, y: f.y, w: f.w, h: f.h });
             }
         }
     }
@@ -243,8 +303,9 @@ fn run_scan(app: AppHandle) {
 
 /// Run one scan off the async runtime and wrap it as the `augment-scan` payload (also logged).
 async fn scan_payload(app: &AppHandle, region: capture::Region, auto: bool, debug: bool) -> Value {
-    let mask = capture_mask(app);
-    let result = tauri::async_runtime::spawn_blocking(move || capture::scan(region, &mask, debug)).await;
+    let game = gamewin::current_area(app);
+    let mask = capture_mask(app, layer_area(app));
+    let result = tauri::async_runtime::spawn_blocking(move || capture::scan(region, &mask, debug, game)).await;
     match result {
         Ok(Ok(scan)) => {
             diag::scan_ok(auto, scan.lines.len(), scan.millis);
@@ -397,8 +458,9 @@ async fn auto_detect_loop(app: AppHandle) {
         // Arena), auto-detect on, not editing the HUD layout, and the game (or our overlay) in front.
         if !state.in_game.load(Ordering::Relaxed)
             || !state.auto_detect()
-            || !state.augment_mode.load(Ordering::Relaxed)
+            || !state.augments_possible()
             || state.hud_edit.load(Ordering::Relaxed)
+            || gamewin::minimized(&app)
             || !window::game_in_front(&app)
         {
             continue;
@@ -432,11 +494,13 @@ async fn shop_detect_loop(app: AppHandle) {
             set(&app, false);
             continue;
         }
-        if !window::game_in_front(&app) {
+        // The shop exists in every mode, but only on screen while the game is in front.
+        if gamewin::minimized(&app) || !window::game_in_front(&app) {
             continue;
         }
-        let mask = capture_mask(&app);
-        let found = tauri::async_runtime::spawn_blocking(move || capture::scan(capture::SHOP_BAND, &mask, false)).await;
+        let game = gamewin::current_area(&app);
+        let mask = capture_mask(&app, layer_area(&app));
+        let found = tauri::async_runtime::spawn_blocking(move || capture::scan(capture::SHOP_BAND, &mask, false, game)).await;
         if let Ok(Ok(scan)) = found {
             let texts: Vec<&str> = scan.lines.iter().map(|l| l.text.as_str()).collect();
             set(&app, capture::shop_header_seen(&texts));
@@ -701,11 +765,14 @@ fn diagnostics(app: AppHandle) -> Value {
     });
     v["augment"] = json!({
         "autoDetect": state.auto_detect(),
-        "modeHasAugments": state.augment_mode.load(Ordering::Relaxed),
+        "modeHasAugments": state.augments_possible(),
+        "gameMode": state.game_mode.lock().map(|g| g.clone()).unwrap_or_default(),
         "inGame": state.in_game.load(Ordering::Relaxed),
         "gameInFront": window::game_in_front(&app),
         "ocrAvailable": cfg!(windows),
     });
+    v["gameWindow"] = json!(gamewin::current(&app));
+    v["layerArea"] = json!(layer_area(&app));
     v["storage"] = json!({ "writable": writable, "portable": state.portable });
     v["platform"] = json!(format!("{} {}", std::env::consts::OS, std::env::consts::ARCH));
     v
@@ -884,6 +951,8 @@ pub fn run() {
                 hud_edit_fg: Mutex::new(None),
                 hotkeys_suspended: AtomicBool::new(false),
                 augment_mode: AtomicBool::new(true),
+                game_mode: Mutex::new(String::new()),
+                game_window: Mutex::new(None),
                 lcu_creds: Mutex::new(None),
                 capture_mask: Mutex::new(Vec::new()),
                 offer_active: AtomicBool::new(false),
@@ -965,6 +1034,7 @@ pub fn run() {
             tauri::async_runtime::spawn(auto_detect_loop(handle.clone()));
             tauri::async_runtime::spawn(shop_detect_loop(handle.clone()));
             spawn_hotkey_poller(handle.clone());
+            gamewin::spawn(handle.clone());
             tauri::async_runtime::spawn(live::run(handle));
             Ok(())
         })

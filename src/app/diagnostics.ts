@@ -129,3 +129,13 @@ export function buildReport(opts: {
   for (const e of opts.log) lines.push(`${new Date(e.t).toISOString().slice(11, 19)} ${e.level.toUpperCase().padEnd(5)} ${e.area}: ${e.msg}`);
   return redact(lines.join("\n"), opts.names);
 }
+
+/** Where the HUD layer sits: over the game window (any monitor, windowed too) or the primary monitor. */
+export function layerText(diag: Pick<Diagnostics, "gameWindow" | "layerArea">): string {
+  const g = diag.gameWindow;
+  const a = diag.layerArea;
+  const rect = (r: { x: number; y: number; w: number; h: number }) => `${r.w}x${r.h} at ${r.x},${r.y}`;
+  if (!g) return a ? `no game window, on the primary monitor (${rect(a)})` : "no game window";
+  const state = [g.minimized ? "minimized" : "", g.foreground ? "in front" : "in the background", `${Math.round((g.dpi / 96) * 100)}% scale`].filter(Boolean).join(", ");
+  return `game window ${rect(g.client)} (${state})`;
+}

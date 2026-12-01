@@ -44,6 +44,12 @@ pub fn local_client() -> reqwest::Client {
         .clone()
 }
 
+/// Live Client `gameData.gameMode` values with augment / stat-card offers: ARAM: Mayhem ("KIWI",
+/// queue 2400) and Arena ("CHERRY", queues 1700 / 1710). Augment scans only run in these.
+pub fn is_augment_mode(game_mode: &str) -> bool {
+    matches!(game_mode.trim().to_ascii_uppercase().as_str(), "KIWI" | "CHERRY")
+}
+
 /// Sleep before the next poll (see the POLL_* constants).
 fn poll_interval(in_game: bool, idle_for: Duration) -> Duration {
     if in_game {
@@ -111,6 +117,16 @@ pub async fn run(app: AppHandle) {
         state.in_game.store(in_game, Ordering::Relaxed);
         if snapshot.is_some() {
             last_seen = Instant::now();
+        }
+        // The live game's mode (gates the augment scans); kept through the grace polls.
+        let mode = snapshot.as_ref().and_then(|v| v.pointer("/gameData/gameMode")).and_then(Value::as_str);
+        if mode.is_some() || !(in_game || grace) {
+            if let Ok(mut gm) = state.game_mode.lock() {
+                let mode = mode.unwrap_or("");
+                if gm.as_str() != mode {
+                    *gm = mode.to_string();
+                }
+            }
         }
         if let (true, Some(v)) = (emitting, snapshot) {
             let fresh = match &last_emitted {
@@ -182,6 +198,16 @@ pub async fn run(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn augment_scans_only_in_mayhem_and_arena() {
+        assert!(is_augment_mode("KIWI"));
+        assert!(is_augment_mode("CHERRY"));
+        assert!(is_augment_mode("kiwi"));
+        assert!(!is_augment_mode("ARAM"));
+        assert!(!is_augment_mode("CLASSIC"));
+        assert!(!is_augment_mode(""));
+    }
+
     #[test]
     fn polls_slow_down_only_when_nothing_runs() {
         assert_eq!(poll_interval(true, Duration::from_secs(600)), POLL_IN_GAME);

@@ -1,4 +1,7 @@
-// Where the HUD layer is drawing (badges, HUD panel, notices, arrows), as fractions of the screen.
+// Where the HUD layer is drawing (badges, HUD panel, notices, arrows), as fractions of the layer.
+// The backend places the layer exactly over the League game window's client area (any monitor,
+// windowed too; else the primary monitor) and takes scan regions as fractions of that same area,
+// so these fractions line up with the scans without any monitor math here.
 // Sent to the backend so augment scans black these spots out: OCR never reads our own text, and
 // our windows don't need the "exclude from capture" flag that switches off screen recorders.
 import type { ScreenRect } from "../bridge";
