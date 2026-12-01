@@ -1,4 +1,5 @@
-/* App typography, bundled (works offline): Manrope for UI text, Sora for titles and big numbers.
+/* App typography, bundled (works offline): Manrope for UI text, Sora for titles and big numbers,
+   Source Sans 3 Bold for item names on the in-game HUD (close to the look of League's own item text).
    Latin subset, variable weight. The ascent/descent overrides keep line boxes the same height
    as the previous font, so `line-height: normal` layouts don't grow. Licenses: ../assets/fonts/OFL-*.txt */
 
@@ -24,7 +25,16 @@
   line-gap-override: 0%;
 }
 
+@font-face {
+  font-family: "Nexis Item";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 800;
+  src: url("../assets/fonts/source-sans-3-latin-700-normal.woff2") format("woff2");
+}
+
 :root {
+  --nx-item: "Nexis Item", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
   --nx-sans: "Manrope Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
   --nx-display: "Sora Variable", "Manrope Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }

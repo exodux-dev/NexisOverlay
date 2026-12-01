@@ -1397,3 +1397,13 @@ body.nl-editing .tip {
   border-radius: 0.25em;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--frame, #785a28) 70%, transparent);
 }
+
+/* Item names read like League's own item text: a bold, slightly wide sans in cream. */
+.nl-buy-name,
+.nl-next-name,
+.nl-stats-buy-name {
+  font-family: var(--nx-item);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--nl-cream, #f0e6d2);
+}
