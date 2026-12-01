@@ -17,7 +17,7 @@
 
 <a href="docs/trailer/nexis-trailer.mp4"><img src="docs/trailer/nexis-trailer.avif" alt="Nexis Overlay trailer: champ select, the in-game HUD and augment grades in a real ARAM: Mayhem game" width="100%" /></a>
 
-<sub>▶ <a href="docs/trailer/nexis-trailer.mp4">Watch in full quality</a> (23 s, 1080p)</sub>
+<sub>▶ <a href="docs/trailer/nexis-trailer.mp4">Watch in full quality</a> (20 s, 1440p)</sub>
 
 </div>
 
