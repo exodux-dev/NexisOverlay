@@ -302,6 +302,14 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
     s.hud = lighter(s.hud);
     for (const k of Object.keys(s.hudByMode ?? {}) as GameModeKind[]) if (s.hudByMode[k]) s.hudByMode[k] = lighter(s.hudByMode[k]!);
   }
+  // The HUD moved to the middle of the right edge (clear of League's scoreboard and FPS counter):
+  // a HUD still on the old top-right default, never dragged, moves once.
+  if (migrate && !(r as { hudV6?: boolean }).hudV6) {
+    (s as Settings & { hudV6?: boolean }).hudV6 = true;
+    const moved = (h: HudSettings) => (h.position === "top-right" && h.x === null && h.y === null ? normalizeHud({ ...h, position: "right-middle" }) : h);
+    s.hud = moved(s.hud);
+    for (const k of Object.keys(s.hudByMode ?? {}) as GameModeKind[]) if (s.hudByMode[k]) s.hudByMode[k] = moved(s.hudByMode[k]!);
+  }
   // The show / hide hotkey became the backquote key (easier to reach): a toggle still on the old
   // Ctrl+Shift+Space default moves once; a custom one is left alone.
   if (migrate && !(r as { hotkeysV2?: boolean }).hotkeysV2) {

@@ -96,7 +96,7 @@ export function abilitySlotCss(h: Pick<HudSettings, "barX" | "barY" | "barGap">,
 export const HUD_WIDGETS: HudWidget[] = ["shop", "path", "skill", "threats", "augments", "power", "farm", "stats"];
 
 export const HUD_DEFAULTS: HudSettings = {
-  position: "top-right",
+  position: "right-middle",
   x: null,
   y: null,
   scale: 1,
@@ -188,7 +188,8 @@ export function presetFrac(p: HudPosition): { x: number; y: number } {
     case "top-left":
       return { x: 0, y: 0.1 };
     case "right-middle":
-      return { x: 1, y: 0.5 };
+      // Right edge, a little above center: clear of the scoreboard / FPS and of the team frames.
+      return { x: 1, y: 0.45 };
     case "bottom-left":
       return { x: 0, y: 0.6 };
     default:
