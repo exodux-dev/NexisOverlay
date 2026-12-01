@@ -104,6 +104,11 @@ export function providerStatus(fetch: Diagnostics["fetch"], now = Date.now()): P
     const cache = cacheAge.length ? ` · cache ${age(Math.min(...cacheAge))} old` : "";
     if (errAt > okAt) {
       const err = rows.find((r) => r.errAt === errAt)?.error ?? "error";
+      // The shared Riot-API dataset on GitHub is optional and not published yet: its 404 isn't a
+      // problem (stats come from the other sources).
+      if (p.id === "github" && /HTTP 404/.test(err)) {
+        return { id: p.id, label: p.label, level: "off" as Level, value: `shared dataset not published yet (optional)${okAt ? ` · update check OK ${ago(okAt, now)}` : ""}` };
+      }
       const cached = rows.some((r) => r.fromCache);
       return { id: p.id, label: p.label, level: (cached ? "warn" : "bad") as Level, value: `${err} (${ago(errAt, now)})${cached ? " · using cached copy" : ""}${cache}` };
     }

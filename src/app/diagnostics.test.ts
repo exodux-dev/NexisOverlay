@@ -72,6 +72,14 @@ describe("diagnostics status", () => {
     expect(rows.find((r) => r.id === "ddragon")!.level).toBe("off");
   });
 
+  it("the optional GitHub dataset's 404 is not a warning", () => {
+    const now = 1_000_000;
+    const rows = providerStatus({ "raw.githubusercontent.com": { errAt: now - 1000, error: "HTTP 404 Not Found for https://raw…", fromCache: true, count: 1 } }, now);
+    const gh = rows.find((r) => r.id === "github")!;
+    expect(gh.level).toBe("off");
+    expect(gh.value).toContain("not published yet");
+  });
+
   it("builds a redacted plain-text report", () => {
     const report = buildReport({
       version: "0.1.0",

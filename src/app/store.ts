@@ -1374,9 +1374,19 @@ function rememberMode(mode: GameModeKind | undefined) {
   void bridge.saveSettingsRaw(settings, true);
 }
 
-/** Identifies one game: your champion and the enemy champions (sorted). */
+/** Identifies one game: everyone in it (Riot ID, else champion), sorted — so it doesn't change if
+ *  a poll lists players in another order or briefly gets your team wrong. */
 function gameKeyOf(snap: GameSnapshot): string {
-  return `${snap.me.championName}|${snap.enemies.map((e) => e.championName).sort().join(",")}`;
+  return gamePlayers(snap).join(",");
+}
+function gamePlayers(snap: GameSnapshot): string[] {
+  return [snap.me, ...snap.allies, ...snap.enemies].map((p) => p.riotId || p.championName).sort();
+}
+/** A poll that lists only some of the same players (partial data) is not a new game. */
+function samePlayersSubset(snap: GameSnapshot, key: string): boolean {
+  if (!key) return false;
+  const known = new Set(key.split(","));
+  return gamePlayers(snap).every((p) => known.has(p));
 }
 
 /** Augments of a game that just "ended", kept briefly in case it was only a gap in the data. */
@@ -1391,7 +1401,9 @@ function onLiveGame(raw: AllGameDataRaw) {
   // New game → reset per-game augment state. The key ignores player order, and a snapshot with
   // no enemies listed (a partial poll) never counts as a new game.
   const key = gameKeyOf(snap);
-  if (key !== lastGameKey && !(snap.enemies.length === 0 && lastGameKey.startsWith(`${snap.me.championName}|`))) {
+  if (key !== lastGameKey && !samePlayersSubset(snap, lastGameKey)) {
+    // Keep what you had, in case this "new game" turns out to be the same one.
+    if (lastGameKey && state.myAugments.length) parkedAugments = { key: lastGameKey, augs: [...state.myAugments], at: Date.now() };
     lastGameKey = key;
     intelPrev = null;
     intelPlan = null;
@@ -1406,7 +1418,8 @@ function onLiveGame(raw: AllGameDataRaw) {
     // keep the augments you had picked.
     const parked = parkedAugments && parkedAugments.key === key && Date.now() - parkedAugments.at < PARK_MS ? parkedAugments.augs : [];
     parkedAugments = null;
-    set({ myAugments: parked, offered: [], scan: { status: "idle" }, demo: false, intel: [] });
+    // The main window owns your augments; the HUD only mirrors them (sync-augments).
+    set({ ...(currentView === "main" ? { myAugments: parked } : {}), offered: [], scan: { status: "idle" }, demo: false, intel: [] });
   }
   const fromChampSelect = !!state.champSelect;
   if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "live" as Tab } : {}) });
@@ -1909,7 +1922,16 @@ export async function init(view: "main" | "hud" = "main") {
   });
   await bridge.on("augment-scan", onScan);
   await bridge.on<boolean>("shop-open", (open) => set({ shopOpen: !!open }));
-  if (view === "hud") await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
+  if (view === "hud") {
+    await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
+    // A (re)loaded HUD asks the main window for the current list.
+    void bridge.broadcast("request-augments", null);
+  } else {
+    await bridge.on("request-augments", () => {
+      lastSyncedAugs = "";
+      syncAugmentsToHud();
+    });
+  }
   if (view === "main") {
     // A scan's result shows on the Live game page (and Augments): it doesn't switch tabs.
     await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" } }));

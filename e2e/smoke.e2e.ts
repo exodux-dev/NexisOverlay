@@ -1557,3 +1557,15 @@ test("back-to-top button appears after scrolling down and scrolls the page up", 
   await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBe(0);
   await expect(btn).toHaveCount(0);
 });
+
+test("augments survive a poll that gets your team wrong (same players)", async ({ start }) => {
+  const page = await start();
+  const game = liveGame() as ReturnType<typeof liveGame> & { allPlayers: Array<Record<string, unknown>> };
+  await emit(page, "live-game", game);
+  await act(page, "takeAugment", "Eureka");
+  // Every player on the other team for one poll (allies and enemies swap), then back to normal.
+  const flipped = { ...game, allPlayers: game.allPlayers.map((p) => ({ ...p, team: p.team === "ORDER" ? "CHAOS" : "ORDER" })) };
+  await emit(page, "live-game", flipped);
+  await emit(page, "live-game", game);
+  await expect.poll(() => storeValue<string[]>(page, "(s) => s.myAugments")).toEqual(["Eureka"]);
+});

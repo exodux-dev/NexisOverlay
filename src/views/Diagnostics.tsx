@@ -141,14 +141,19 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
   // Hotkeys
   if (!diag) rows.push({ id: "hotkeys", label: "Hotkeys", level: hotkeyErrors.length ? "warn" : "off", value: hotkeyErrors.length ? hotkeyErrors.join("; ") : desktopOnly });
   else {
-    const failed = diag.hotkeys.filter((h) => !h.registered);
+    // A single key with no modifier (the ` toggle) is deliberately left unregistered and read by
+    // the key poller only (works while League or Nexis is in front): not a failure.
+    const failed = diag.hotkeys.filter((h) => !h.registered && !(h.polled && !h.error));
+    const pollOnly = diag.hotkeys.filter((h) => !h.registered && h.polled && !h.error);
     const unreachable = failed.filter((h) => !h.polled);
     const level: Level = unreachable.length ? "bad" : failed.length ? "warn" : diag.hotkeys.length ? "ok" : "off";
     const value = !diag.hotkeys.length
       ? "None set"
       : failed.length
         ? `${diag.hotkeys.length - failed.length}/${diag.hotkeys.length} registered · ${failed.map((h) => `${h.combo} ${h.polled ? "(key poller only)" : "(not working)"}`).join(", ")}`
-        : `All ${diag.hotkeys.length} registered${diag.pollerFallback ? " + key poller (works while League is focused)" : ""}`;
+        : pollOnly.length
+          ? `All ${diag.hotkeys.length} working · ${pollOnly.map((h) => h.combo).join(", ")} while League or Nexis is in front`
+          : `All ${diag.hotkeys.length} registered${diag.pollerFallback ? " + key poller (works while League is focused)" : ""}`;
     rows.push({
       id: "hotkeys",
       label: "Hotkeys",
