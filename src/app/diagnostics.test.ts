@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, buildReport, providerStatus, redact, windowModeLevel } from "./diagnostics";
+import { ago, buildReport, clientEventsStatus, providerStatus, redact, windowModeLevel } from "./diagnostics";
 
 describe("diagnostics redaction", () => {
   it("strips Riot IDs, player names, user paths, ids and URL paths", () => {
@@ -33,6 +33,19 @@ describe("diagnostics status", () => {
     expect(windowModeLevel("windowed")).toBe("ok");
     expect(windowModeLevel("fullscreen")).toBe("bad");
     expect(windowModeLevel(null)).toBe("off");
+  });
+
+  it("shows the client event socket or the polling fallback", () => {
+    const now = 1_000_000;
+    const up = clientEventsStatus({ connected: true, socket: true, lastEvent: now - 3000, events: 42 }, now);
+    expect(up.level).toBe("ok");
+    expect(up.value).toBe("Live (push) · last event 3s ago · 42 events");
+    const down = clientEventsStatus({ connected: true, socket: false, socketError: "connect timed out" }, now);
+    expect(down.level).toBe("warn");
+    expect(down.value).toContain("Fallback: polling · connect timed out");
+    // Older backends don't send the socket fields.
+    expect(clientEventsStatus({ connected: true }, now).value).toBe("Fallback: polling");
+    expect(clientEventsStatus({ connected: false, socket: false }, now).level).toBe("off");
   });
 
   it("formats relative times", () => {

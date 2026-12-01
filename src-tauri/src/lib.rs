@@ -2,6 +2,7 @@
 //!
 //! Backend responsibilities (all read-only towards the game):
 //!   * poll Riot's Live Client Data API + LCU champ select  (live.rs, lcu.rs)
+//!   * League client push events (champ select, gameflow)  (lcu_ws.rs, lcu_events.rs)
 //!   * hotkey-triggered screen capture + Windows OCR        (capture.rs)
 //!   * persistence for settings / match history / caches   (store.rs)
 //!   * window management: interactive overlay + click-through HUD
@@ -14,6 +15,8 @@ mod discord;
 mod hotkey_poll;
 mod hud;
 mod lcu;
+mod lcu_events;
+mod lcu_ws;
 mod league_import;
 mod live;
 mod store;
@@ -965,6 +968,7 @@ pub fn run() {
             tauri::async_runtime::spawn(auto_detect_loop(handle.clone()));
             tauri::async_runtime::spawn(shop_detect_loop(handle.clone()));
             spawn_hotkey_poller(handle.clone());
+            tauri::async_runtime::spawn(lcu_ws::run(handle.clone()));
             tauri::async_runtime::spawn(live::run(handle));
             Ok(())
         })

@@ -22,7 +22,7 @@ import {
   type LeagueWindowMode,
   type ScanDebugPayload,
 } from "../bridge";
-import { ago, buildReport, providerStatus, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
+import { ago, buildReport, clientEventsStatus, providerStatus, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
 import { AUGMENTS } from "../engine/augments";
 import { matchAugments, type OcrMatch } from "../engine/ocrMatch";
 import { Card, Empty, Toggle } from "../ui/controls";
@@ -114,6 +114,7 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
       value: parts.join(" · "),
       hint: diag.lcu.connected ? undefined : "Start League. If it's running and still not found, set the League folder in General.",
     });
+    rows.push(clientEventsStatus(diag.lcu, now));
   }
 
   // Live Client API

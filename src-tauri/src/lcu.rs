@@ -13,13 +13,22 @@ pub struct Credentials {
     token: String,
 }
 
+impl Credentials {
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+    /// `Authorization` header value (`Basic base64(riot:<token>)`).
+    pub fn auth_header(&self) -> String {
+        format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("riot:{}", self.token)))
+    }
+}
+
+/// HTTP side of the League client feed: finds the client and GETs its state. Change detection
+/// lives in [`crate::lcu_events::Feed`], shared with the push-event socket (lcu_ws.rs).
 #[derive(Default)]
 pub struct LcuWatcher {
     creds: Option<Credentials>,
     last_lookup: Option<Instant>,
-    last_session: Option<Value>,
-    had_session: bool,
-    last_info: Option<Value>,
     last_info_at: Option<Instant>,
     /// Consecutive failed credential lookups that had to spawn a process (PowerShell) — those
     /// back off up to 60 s. Lookups that only saw "client not running" (a cheap process-list
@@ -48,101 +57,73 @@ impl LcuWatcher {
         creds
     }
 
-    async fn get(&self, client: &reqwest::Client, path: &str) -> Option<Value> {
-        let creds = self.creds.as_ref()?;
-        let auth = base64::engine::general_purpose::STANDARD.encode(format!("riot:{}", creds.token));
-        let resp = client
-            .get(format!("https://127.0.0.1:{}{}", creds.port, path))
-            .header("Authorization", format!("Basic {auth}"))
-            .send()
-            .await
-            .ok()?;
-        if !resp.status().is_success() {
-            return None;
+    /// Make sure credentials are known (looking the client up when due). `false` = no client.
+    async fn ensure_creds(&mut self, league_path: &str) -> bool {
+        if self.creds.is_none() {
+            if !self.lookup_due() {
+                return false;
+            }
+            self.creds = self.lookup(league_path).await;
         }
-        resp.json::<Value>().await.ok()
+        self.creds.is_some()
     }
 
-    /// Queue / game mode / phase and the account's region, from the League client (GET only).
-    /// Returns `Some` when it changed. Polled at most every 4 s.
-    pub async fn client_info(&mut self, client: &reqwest::Client, league_path: &str) -> Option<Value> {
-        if self.last_info_at.map(|t| t.elapsed() < Duration::from_secs(4)).unwrap_or(false) {
+    async fn get(&self, client: &reqwest::Client, path: &str) -> Option<Value> {
+        let creds = self.creds.as_ref()?;
+        get_json(client, creds, path).await.ok().flatten()
+    }
+
+    /// Gameflow session + region from the League client (GET only), at most every `every`.
+    /// `None` = not due, or no client found.
+    pub async fn client_state(&mut self, client: &reqwest::Client, league_path: &str, every: Duration) -> Option<(Option<Value>, Option<Value>)> {
+        if self.last_info_at.map(|t| t.elapsed() < every).unwrap_or(false) {
             return None;
         }
         self.last_info_at = Some(Instant::now());
-        if self.creds.is_none() {
-            if !self.lookup_due() {
-                return None;
-            }
-            self.creds = self.lookup(league_path).await;
-            self.creds.as_ref()?;
-        }
-        let flow = self.get(client, "/lol-gameflow/v1/session").await;
-        let region = self.get(client, "/riotclient/region-locale").await;
-        let queue = flow.as_ref().and_then(|f| f.pointer("/gameData/queue"));
-        let info = serde_json::json!({
-            "phase": flow.as_ref().and_then(|f| f.get("phase")).cloned().unwrap_or(Value::Null),
-            "gameMode": queue.and_then(|q| q.get("gameMode")).cloned().unwrap_or(Value::Null),
-            "queueId": queue.and_then(|q| q.get("id")).cloned().unwrap_or(Value::Null),
-            "mapId": queue.and_then(|q| q.get("mapId")).cloned().unwrap_or(Value::Null),
-            "region": region.as_ref().and_then(|r| r.get("region")).cloned().unwrap_or(Value::Null),
-            "platformId": region.as_ref().and_then(|r| r.get("webRegion")).cloned().unwrap_or(Value::Null),
-        });
-        if self.last_info.as_ref() == Some(&info) {
+        if !self.ensure_creds(league_path).await {
             return None;
         }
-        self.last_info = Some(info.clone());
-        Some(info)
+        let creds = self.creds.clone()?;
+        let Ok(flow) = get_json(client, &creds, "/lol-gameflow/v1/session").await else {
+            // Client closed or restarted: forget credentials (looked up again when due).
+            self.creds = None;
+            return Some((None, None));
+        };
+        let region = self.get(client, "/riotclient/region-locale").await;
+        Some((flow, region))
     }
 
-    /// Returns `Some(payload)` when the champ-select session changed
-    /// (`Value::Null` means champ select ended).
-    pub async fn poll(&mut self, client: &reqwest::Client, league_path: &str) -> Option<Value> {
-        if self.creds.is_none() {
-            if !self.lookup_due() {
-                return None;
-            }
-            self.creds = self.lookup(league_path).await;
-            self.creds.as_ref()?;
+    /// The champ-select session (GET only). `None` = no client found; `Some(None)` = not in
+    /// champ select (404) or the client stopped answering (credentials are then forgotten).
+    pub async fn champ_select(&mut self, client: &reqwest::Client, league_path: &str) -> Option<Option<Value>> {
+        if !self.ensure_creds(league_path).await {
+            return None;
         }
         let creds = self.creds.clone()?;
-        let auth = base64::engine::general_purpose::STANDARD.encode(format!("riot:{}", creds.token));
-        let url = format!("https://127.0.0.1:{}/lol-champ-select/v1/session", creds.port);
-        let resp = client
-            .get(url)
-            .header("Authorization", format!("Basic {auth}"))
-            .send()
-            .await;
-
-        let session = match resp {
-            Ok(r) if r.status().is_success() => r.json::<Value>().await.ok(),
-            Ok(_) => None, // 404 => not in champ select
-            Err(_) => {
+        match get_json(client, &creds, "/lol-champ-select/v1/session").await {
+            Ok(session) => Some(session), // None => 404, not in champ select
+            Err(()) => {
                 // Client closed or restarted: forget credentials.
                 self.creds = None;
-                None
-            }
-        };
-
-        match session {
-            Some(s) => {
-                if self.last_session.as_ref() != Some(&s) {
-                    self.last_session = Some(s.clone());
-                    self.had_session = true;
-                    return Some(s);
-                }
-                None
-            }
-            None => {
-                self.last_session = None;
-                if self.had_session {
-                    self.had_session = false;
-                    return Some(Value::Null);
-                }
-                None
+                Some(None)
             }
         }
     }
+}
+
+/// GET a League client endpoint. `Err` = the client didn't answer (transport error);
+/// `Ok(None)` = it answered with an error status / no JSON.
+pub async fn get_json(client: &reqwest::Client, creds: &Credentials, path: &str) -> Result<Option<Value>, ()> {
+    let resp = client
+        .get(format!("https://127.0.0.1:{}{}", creds.port, path))
+        .header("Authorization", creds.auth_header())
+        .send()
+        .await
+        .map_err(|_| ())?;
+    if !resp.status().is_success() {
+        return Ok(None);
+    }
+    Ok(resp.json::<Value>().await.ok())
 }
 
 /// Authenticated access to the League client's local API (127.0.0.1 only), used by the
@@ -177,11 +158,10 @@ impl LcuApi {
     }
 
     async fn request(&self, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
-        let auth = base64::engine::general_purpose::STANDARD.encode(format!("riot:{}", self.creds.token));
         let mut req = self
             .client
             .request(method.clone(), format!("https://127.0.0.1:{}{}", self.creds.port, path))
-            .header("Authorization", format!("Basic {auth}"))
+            .header("Authorization", self.creds.auth_header())
             .header("Accept", "application/json");
         if let Some(b) = body {
             req = req.json(b);
