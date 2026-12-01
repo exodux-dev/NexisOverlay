@@ -1412,7 +1412,7 @@ function StatsWidget({ m }: { m: HudModel }) {
   // you can buy it, else the gold still missing. A shop buy only when there's no item to aim for.
   const n = m.next;
   const buy = m.canShop === false ? undefined : n
-    ? { name: n.item.name, cost: n.affordable || n.goldUnknown ? fmtGold(n.item.cost) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
+    ? { name: n.item.name, icon: n.item.icon, cost: n.affordable || n.goldUnknown ? fmtGold(n.item.cost) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
     : m.shop?.buyNow[0];
   const lvl = m.skill?.pending && m.skill.levelUp ? m.skill.levelUp : undefined;
   return (
@@ -1435,6 +1435,7 @@ function StatsWidget({ m }: { m: HudModel }) {
         <div className="nl-stats-row nl-stats-extra">
           <span className="nl-stats-label">{t("BUY")}</span>
           <span className="nl-stats-buy">
+            <Icon src={buy.icon} name={buy.name} className="nl-stats-buy-icon" />
             <span className="nl-stats-buy-name">{buy.name}</span>
             <b className={buy.affordable ? "nl-st-up" : "nl-stats-avg"}>{buy.cost}</b>
           </span>
