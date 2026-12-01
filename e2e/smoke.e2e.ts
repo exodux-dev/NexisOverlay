@@ -313,7 +313,7 @@ test("settings sections render, including mocked diagnostics", async ({ start })
   await page.locator('[data-section="diagnostics"]').click();
   await expect(page.locator(".diag-row").first()).toBeVisible();
   await expect(page.locator(".diag-log")).toContainText("Nexis started (e2e)");
-  await expect(page.locator(".diag-row", { hasText: "League client" })).toContainText("Connected");
+  await expect(page.locator(".diag-row[data-diag=\"lcu\"]")).toContainText("Connected");
   await expect(page.locator(".diag-row", { hasText: "Hotkeys" })).toContainText("1/2 registered");
 });
 
