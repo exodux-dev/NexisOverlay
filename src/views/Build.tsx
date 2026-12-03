@@ -622,7 +622,12 @@ function BalancedColumns({ children, minCol = 320 }: { children: ReactNode; minC
 export function ChampSelectHelperBox({ d }: { d: Derived }) {
   const cs = useApp((s) => s.champSelect);
   const rows = useApp((s) => s.tierLists[d.gameMode]?.rows);
+  // Demo champ select: clicking an option hovers it (as you would in the client), until locked in.
+  const demoHover = useApp((s) => s.demoStage === "champselect" && !s.champSelect?.me);
   if (!cs) return null;
+  const pick = (id: string) => {
+    if (!demoHover || !actions.demoHover(id)) actions.setExploreChampion(id);
+  };
   return (
     <>
       <ChampSelectHelper
@@ -632,16 +637,16 @@ export function ChampSelectHelperBox({ d }: { d: Derived }) {
         bench={cs.bench}
         rows={rows}
         myPosition={cs.position}
-        onPick={actions.setExploreChampion}
+        onPick={pick}
         meStats={d.championStats}
       />
-      <YourBestPicks d={d} />
+      <YourBestPicks d={d} onPick={pick} />
     </>
   );
 }
 
 /** Champ select: the champions YOU play, ranked for this team (your record + tier + comp fit). */
-function YourBestPicks({ d }: { d: Derived }) {
+function YourBestPicks({ d, onPick }: { d: Derived; onPick: (id: string) => void }) {
   const cs = useApp((s) => s.champSelect);
   const rows = useApp((s) => s.tierLists[d.gameMode]?.rows);
   const history = useApp((s) => s.history);
@@ -667,7 +672,7 @@ function YourBestPicks({ d }: { d: Derived }) {
       <ul className="ybp-list">
         {picks.map((p) => (
           <li key={p.champion.id}>
-            <button type="button" className="ybp-item" onClick={() => actions.setExploreChampion(p.champion.id)} title={tf("Show the {name} build", { name: p.champion.name })}>
+            <button type="button" className="ybp-item" onClick={() => onPick(p.champion.id)} title={tf("Show the {name} build", { name: p.champion.name })}>
               <GameIcon src={p.champion.icon} name={p.champion.name} size={36} round />
               <span className="ybp-text">
                 <strong>{p.champion.name}</strong>

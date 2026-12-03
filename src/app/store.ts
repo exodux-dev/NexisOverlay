@@ -686,21 +686,28 @@ export function currentGame(s: State): GameSnapshot | null {
 }
 
 /**
- * Demo stages, in the order a game goes: champ select (picking, hovering, locked in), the loading
- * screen, the game, an augment offer, a Stat Anvil offer, dead (shopping), the post-game summary.
+ * Demo stages, in the order a game goes: champ select (hover / lock in / reset with the demo
+ * controls), the loading screen, the game, an augment offer, a Stat Anvil offer, dead (shopping),
+ * the post-game summary.
  */
-export type DemoStage = "pick" | "hover" | "locked" | "loading" | "game" | "augments" | "stats" | "dead" | "postgame";
-export const DEMO_STAGES: DemoStage[] = ["pick", "hover", "locked", "loading", "game", "augments", "stats", "dead", "postgame"];
+export type DemoStage = "champselect" | "loading" | "game" | "augments" | "stats" | "dead" | "postgame";
+export const DEMO_STAGES: DemoStage[] = ["champselect", "loading", "game", "augments", "stats", "dead", "postgame"];
 /** Stages that show the sample game (the rest are champ select or the post-game summary). */
 const DEMO_GAME_STAGES: ReadonlySet<DemoStage> = new Set(["loading", "game", "augments", "stats", "dead"]);
-const DEMO_CS_STAGES: ReadonlySet<DemoStage> = new Set(["pick", "hover", "locked"]);
 /** gameKey of the sample OP.GG profiles in `scout`. */
 const DEMO_SCOUT_KEY = "demo";
+
+/** Your slot in the demo champ select (DDragon ids): hovering a champion, or locked in on one. */
+export interface DemoPick {
+  hover?: string;
+  locked?: string;
+}
 
 /** The sample data behind the demo stages (src/app/demo.ts, registered from main.tsx). */
 export interface DemoKit {
   game(data: StaticData, stage: DemoStage): GameSnapshot;
-  champSelect(data: StaticData, stage: "pick" | "hover" | "locked"): ChampSelectRaw;
+  /** The sample champ select session with your slot as `pick` says (nothing hovered by default). */
+  champSelect(data: StaticData, pick?: DemoPick): ChampSelectRaw;
   /** OP.GG-like profiles keyed by Riot ID. */
   profiles(data: StaticData): Record<string, PlayerProfile>;
   offered: string[];
@@ -1109,6 +1116,22 @@ export const actions = {
   /** Show a demo stage (null = off). Switching stages clears the previous stage's sample state. */
   setDemoStage(stage: DemoStage | null) {
     setDemoStage(stage);
+  },
+  /** Demo champ select: hover a champion (not once locked in, nor a teammate's). True when it did. */
+  demoHover(id: string): boolean {
+    const cs = state.champSelect;
+    if (state.demoStage !== "champselect" || !cs || demoPick.locked || !state.data?.championsById.has(id)) return false;
+    if (cs.mates?.some((m) => !m.isMe && (m.champion?.id === id || m.hover?.id === id))) return false;
+    setDemoPick({ hover: id });
+    return true;
+  },
+  /** Demo champ select: lock in the hovered champion. */
+  demoLockIn() {
+    if (demoPick.hover && !demoPick.locked) setDemoPick({ locked: demoPick.hover });
+  },
+  /** Demo champ select: back to picking (nothing hovered or locked in). */
+  demoResetPick() {
+    setDemoPick({});
   },
   setExploreChampion(id: string) {
     if (id) rememberPick(id);
@@ -1931,6 +1954,22 @@ function onChampSelect(raw: ChampSelectRaw | null, demo = false) {
 
 /** What the user had before the demo started (restored when it's switched off). */
 let beforeDemo: { explore: Explore } | null = null;
+/** Your slot in the demo champ select (the demo controls change it). */
+let demoPick: DemoPick = {};
+
+/**
+ * The demo champ select's controls: a new sample session with your slot changed, fed through the
+ * same path a real champ select update takes. Only Nexis's own state changes: nothing reaches the
+ * League client. Ignored outside the champ select demo stage.
+ */
+function setDemoPick(pick: DemoPick) {
+  const data = state.data;
+  if (state.demoStage !== "champselect" || !state.champSelect || !demoKit || !data) return;
+  demoPick = pick;
+  // The build follows what you hover or lock in, like a real champ select (not an earlier preview).
+  if (state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, champion: pick.locked ?? pick.hover ?? s.explore.champion, source: "detected" } }));
+  onChampSelect(demoKit.champSelect(data, pick), true);
+}
 
 /** Clears the sample state the current demo stage put in place (never a real game's). */
 function clearDemoStage() {
@@ -1938,7 +1977,7 @@ function clearDemoStage() {
   if (!stage) return;
   const patch: Partial<State> = { demo: false, demoStage: null };
   if (!state.live) {
-    if (DEMO_CS_STAGES.has(stage)) patch.champSelect = null;
+    if (stage === "champselect") patch.champSelect = null;
     Object.assign(patch, { offered: [], offeredSource: "manual", statCards: [], cards: [], myAugments: [], scan: { status: "idle" }, intel: [] } satisfies Partial<State>);
   }
   if (state.postGame && state.postGame.id === demoKit?.recordId) patch.postGame = null;
@@ -1967,8 +2006,9 @@ function setDemoStage(stage: DemoStage | null) {
   set({ demoStage: stage, demo: DEMO_GAME_STAGES.has(stage) });
   const data = state.data;
   if (!demoKit || !data) return;
-  if (stage === "pick" || stage === "hover" || stage === "locked") {
-    onChampSelect(demoKit.champSelect(data, stage), true);
+  if (stage === "champselect") {
+    demoPick = {};
+    onChampSelect(demoKit.champSelect(data, demoPick), true);
   } else if (stage === "postgame") {
     set({ postGame: demoKit.postGame(data) });
     return;

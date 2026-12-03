@@ -25,13 +25,14 @@ describe("demo stages' sample data", () => {
     expect(game.me.champion?.id).toBe("Ahri");
   });
 
-  it("champ select: picking (nothing hovered), hovering Ahri, locked in on Ahri", () => {
-    const ahri = data.championsById.get("Ahri")!.key;
-    const me = (stage: "pick" | "hover" | "locked") => demoKit.champSelect(data, stage).myTeam!.find((p) => p.cellId === 0)!;
-    expect(me("pick")).toMatchObject({ championId: 0, championPickIntent: 0 });
-    expect(me("hover")).toMatchObject({ championId: 0, championPickIntent: ahri });
-    expect(me("locked")).toMatchObject({ championId: ahri });
-    expect(demoKit.champSelect(data, "pick").myTeam).toHaveLength(5);
+  it("champ select: picking (nothing hovered), hovering a champion, locked in on it", () => {
+    const zed = data.championsById.get("Zed")!.key;
+    const me = (pick?: { hover?: string; locked?: string }) => demoKit.champSelect(data, pick).myTeam!.find((p) => p.cellId === 0)!;
+    expect(me()).toMatchObject({ championId: 0, championPickIntent: 0 });
+    expect(me({ hover: "Zed" })).toMatchObject({ championId: 0, championPickIntent: zed });
+    expect(me({ locked: "Zed" })).toMatchObject({ championId: zed, championPickIntent: 0 });
+    expect(demoKit.champSelect(data).myTeam).toHaveLength(5);
+    expect(demoKit.champSelect(data).localPlayerCellId).toBe(0);
   });
 
   it("every player has a sample OP.GG profile, and some get scouting tags", () => {

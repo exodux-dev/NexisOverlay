@@ -154,9 +154,7 @@ function MoreMenu({ items, tab, badgeFor }: { items: Section[]; tab: Tab; badgeF
 
 /** Demo stages in the menu, in the order a game goes. `short` names the stage on the pill. */
 export const DEMO_STAGE_LABELS: Record<DemoStage, { label: string; short: string }> = {
-  pick: { label: "Champ select (picking)", short: "Champ select" },
-  hover: { label: "Champ select (hovering)", short: "Hovering" },
-  locked: { label: "Champ select (locked in)", short: "Locked in" },
+  champselect: { label: "Champ select", short: "Champ select" },
   loading: { label: "Loading screen", short: "Loading screen" },
   game: { label: "In game", short: "In game" },
   augments: { label: "Augment offer", short: "Augment offer" },
