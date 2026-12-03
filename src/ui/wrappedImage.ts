@@ -9,7 +9,7 @@ const W = 1080;
 const H = 1350;
 const SPLASH = "https://ddragon.leagueoflegends.com/cdn/img/champion/splash";
 const MODE_NAME: Record<string, string> = { mayhem: "ARAM: Mayhem", aram: "ARAM", sr: "Summoner's Rift", arena: "Arena" };
-const FONT = `"Sora Variable", "Manrope Variable", "Segoe UI", system-ui, sans-serif`;
+const FONT = `"Inter Variable", "Segoe UI", system-ui, sans-serif`;
 
 function loadImage(src: string | undefined, timeoutMs = 4000): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
@@ -42,7 +42,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 async function draw(rec: MatchRecord, history: MatchRecord[], data: StaticData | null | undefined, withImages: boolean): Promise<Blob> {
   const f = wrappedFacts(rec, history, data);
   // Canvas text only uses fonts that are already loaded: make sure the bundled faces are.
-  await Promise.all(["800 32px \"Sora Variable\"", "600 32px \"Manrope Variable\""].map((d) => document.fonts?.load(d).catch(() => [])));
+  await Promise.all(["800 32px \"Inter Variable\"", "600 32px \"Inter Variable\""].map((d) => document.fonts?.load(d).catch(() => [])));
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;

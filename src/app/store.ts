@@ -391,7 +391,7 @@ export function themeVars(t: ThemeSettings, opacity: number): Record<string, str
     "--density": t.density === "compact" ? "0.78" : "1",
     "--badge-scale": String(t.badgeScale),
     "color-scheme": p.light ? "light" : "dark",
-    // UI typography (bundled, works offline): Manrope body, Sora display — see src/ui/fonts.css.
+    // UI typography (bundled, works offline): Inter — see src/ui/fonts.css.
     "--font-display": "var(--nx-display)",
     "--font-body": "var(--nx-sans)",
   };

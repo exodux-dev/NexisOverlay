@@ -1,5 +1,5 @@
 /* Persistent in-game mini HUD (hud window) + its layout editor. League-client look: deep navy
-   glass, gold hairlines, Manrope/Sora. Sizes are in em of --u-base (scales 1080p -> 4K) x --hud-scale. */
+   glass, gold hairlines, Inter. Sizes are in em of --u-base (scales 1080p -> 4K) x --hud-scale. */
 
 .nl-hud {
   /* --hud-scale (0.7..1.6) sizes the whole card; --hud-a (0.4..1) is the panel opacity only,

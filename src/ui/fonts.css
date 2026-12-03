@@ -1,25 +1,14 @@
-/* App typography, bundled (works offline): Manrope for UI text, Sora for titles and big numbers,
+/* App typography, bundled (works offline): Inter for all UI text, titles and numbers, and
    Source Sans 3 Bold for item names on the in-game HUD (close to the look of League's own item text).
-   Latin subset, variable weight. The ascent/descent overrides keep line boxes the same height
-   as the previous font, so `line-height: normal` layouts don't grow. Licenses: ../assets/fonts/OFL-*.txt */
+   Latin subset, variable weight. The ascent/descent overrides keep line boxes at the height the
+   layouts were tuned for. Licenses: ../assets/fonts/OFL-*.txt */
 
 @font-face {
-  font-family: "Manrope Variable";
+  font-family: "Inter Variable";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url("../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2-variations");
-  ascent-override: 96%;
-  descent-override: 25%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Sora Variable";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src: url("../assets/fonts/sora-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
   ascent-override: 96%;
   descent-override: 25%;
   line-gap-override: 0%;
@@ -35,6 +24,6 @@
 
 :root {
   --nx-item: "Nexis Item", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
-  --nx-sans: "Manrope Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
-  --nx-display: "Sora Variable", "Manrope Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --nx-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
+  --nx-display: "Inter Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }

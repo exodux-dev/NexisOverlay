@@ -3580,7 +3580,7 @@ img.gicon {
 html.nx-main body {
   font-family: var(--font-body);
   font-size: 13.5px;
-  /* Manrope's regular is a touch light for small UI text: 500 reads cleaner. */
+  /* 500 reads cleaner than 400 for small UI text. */
   font-weight: 500;
   font-feature-settings: normal;
 }
