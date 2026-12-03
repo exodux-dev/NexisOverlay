@@ -36,8 +36,15 @@ await page.goto(process.env.NEXIS_URL ?? "http://localhost:1420/");
 await page.waitForFunction(() => window.__nexis?.getState().status === "ready", null, { timeout: 60000 });
 const act = (fn) => page.evaluate((f) => new Function("n", f)(window.__nexis), fn);
 const settle = () => page.waitForLoadState("networkidle").then(() => page.waitForTimeout(2500)).then(() => page.waitForLoadState("networkidle"));
-const shot = async (name) => {
+const shot = async (name, prepare) => {
   await settle();
+  // Scroll etc. only once everything above has loaded (late content would push it away).
+  if (prepare) {
+    await prepare();
+    await page.waitForTimeout(800);
+  }
+  // Park the mouse off the menu so no item shows a hover highlight.
+  await page.mouse.move(600, 740);
   await page.waitForFunction(() => window.__nexis.getState().web.status !== "loading", null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(1500);
   await page.screenshot({ path: join(out, `${name}.png`) });
@@ -45,19 +52,63 @@ const shot = async (name) => {
 };
 
 // Show the overlay over a game-like backdrop so its transparency is visible.
-await page.addStyleTag({
-  content: `html.nx-browser, html { background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${process.env.SPLASH ?? "Ahri_0"}.jpg) center/cover fixed !important; }`,
-});
-await act("n.actions.updateSettings({ hotkeyToggle: 'Ctrl+Shift+Space' }); n.actions.setDemo(true); n.actions.setTab('build')");
-await shot("build");
+const backdrop = `html.nx-browser, html { background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${process.env.SPLASH ?? "Ahri_0"}.jpg) center/cover fixed !important; }`;
+await page.addStyleTag({ content: backdrop });
+await act("n.actions.updateSettings({ hotkeyToggle: '`' })");
+const emit = (name, detail) => page.evaluate(([n, d]) => window.dispatchEvent(new CustomEvent(`nexis:${n}`, { detail: d })), [name, detail]);
+const scrollTo = (sel) => page.evaluate((q) => document.querySelector(q)?.scrollIntoView({ block: "start" }), sel);
+const top = () => page.evaluate(() => document.querySelector(".content-col > .content")?.scrollTo({ top: 0 }));
+const only = (process.env.ONLY ?? "").split(",").filter(Boolean);
+const want = (name) => !only.length || only.includes(name);
+
+// Live game (demo game): players first, then your build.
+await act("n.actions.setDemo(true); n.actions.setTab('live')");
+if (want("live-game")) await shot("live-game");
+await act("n.actions.setTab('build')");
+if (want("build")) await shot("build");
 await act("n.actions.setTab('augments')");
-await shot("augments");
-await act("n.actions.setTab('enemies')");
-await shot("enemies");
-await act("n.actions.setDemo(false); n.actions.setExploreChampion('Aphelios'); n.actions.setTab('guide')");
-await shot("guide");
-await act("n.actions.setExploreChampion('Varus'); n.actions.setBuildStyle('Varus', 'ap'); n.actions.setTab('build')");
-await shot("build-styles");
-await act("n.actions.setBuildStyle('Varus', 'lethality'); n.actions.setTab('settings')");
-await shot("settings");
+if (want("augments-live")) await shot("augments-live");
+await act("n.actions.setDemo(false); n.actions.setTab('home')");
+if (want("home")) await shot("home");
+await act("n.actions.setTab('tiers')");
+if (want("tiers")) await shot("tiers");
+await act("n.actions.setExploreChampion('Ahri'); n.actions.setTab('guide')");
+if (want("guide-plan")) await shot("guide-plan");
+
+// Champ select: you're hovering Ahri, teammates locked in, a bench to swap from.
+if (want("pick-helper")) {
+  await emit("client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400, platformId: "NA1" });
+  await emit("champ-select", {
+    localPlayerCellId: 0,
+    myTeam: [
+      { cellId: 0, championId: 0, championPickIntent: 103, assignedPosition: "" },
+      { cellId: 1, championId: 222 },
+      { cellId: 2, championId: 99 },
+      { cellId: 3, championId: 54 },
+      { cellId: 4, championId: 81 },
+    ],
+    benchChampions: [{ championId: 157 }, { championId: 4 }, { championId: 887 }, { championId: 16 }],
+    benchEnabled: true,
+  });
+  await act("n.actions.setTab('live')");
+  await shot("pick-helper");
+  await emit("champ-select", null);
+  await emit("client-info", { phase: "Lobby", gameMode: "KIWI", queueId: 2400, platformId: "NA1" });
+}
+
+// Settings pages open from their link (?settings=<section>).
+for (const [name, section] of [["hud-settings", "overlay"], ["settings", "detection"]]) {
+  if (!want(name)) continue;
+  // A wider window for the HUD page, so its live preview sits beside the settings.
+  await page.setViewportSize(name === "hud-settings" ? { width: 1480, height: 860 } : { width: 1180, height: 760 });
+  await page.goto(`${process.env.NEXIS_URL ?? "http://localhost:1420/"}?settings=${section}`);
+  await page.waitForFunction(() => window.__nexis?.getState().status === "ready", null, { timeout: 60000 });
+  await page.addStyleTag({ content: backdrop });
+  await act("n.actions.setTab('settings')");
+  if (name === "hud-settings") {
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => document.querySelector(".content-col > .content")?.scrollTo({ top: 520 }));
+  }
+  await shot(name);
+}
 await browser.close();

@@ -31,16 +31,16 @@
 
 ## Highlights
 
-<img src="docs/screenshots/build.png" alt="The Nexis Overlay app: build, shop and skill order for your champion" width="100%" />
+<img src="docs/screenshots/live-game.png" alt="The Nexis Live game page: augments on offer, both teams and your build" width="100%" />
 
-<p align="center"><b>Everything for your next game, in one window</b><br /><sub>Build, runes, skill order and what to buy right now, from real match stats, next to the League client or over the game.</sub></p>
+<p align="center"><b>One page that follows your game</b><br /><sub>The Live game page opens by itself: augment offers graded for your champion, both teams and their damage split, then your build.</sub></p>
 
 <img src="docs/screenshots/ingame-augments.png" alt="Nexis grading the augment cards in ARAM: Mayhem" width="100%" />
 
 <p align="center"><b>Augment grades, right on the cards</b><br /><sub>A grade, win rate and pick rate over each card, the #1 pick marked and a reroll hint.</sub></p>
 
 <details>
-<summary><b>🖼️ See 10 more screenshots</b>&nbsp;&nbsp;<kbd>click to open</kbd></summary>
+<summary><b>🖼️ See 9 more screenshots</b>&nbsp;&nbsp;<kbd>click to open</kbd></summary>
 
 <br />
 
@@ -48,21 +48,19 @@
 
 <p align="center"><img src="docs/screenshots/augments-live.png" alt="Augments for your champion" width="100%" /><br /><b>Augments for your champion</b><br /><sub>The cards on offer, graded for your champion, with the best picks still to look for.</sub></p>
 
-<p align="center"><img src="docs/screenshots/runes.png" alt="Runes" width="100%" /><br /><b>Runes</b><br /><sub>Every rune page with win rate, pick rate and games, laid out like League's rune screen.</sub></p>
+<p align="center"><img src="docs/screenshots/build.png" alt="Your build" width="100%" /><br /><b>Your build</b><br /><sub>Build style, skill order, what to buy right now and your core build, from real match stats.</sub></p>
 
-<p align="center"><img src="docs/screenshots/pick-helper.png" alt="Champ select that helps" width="100%" /><br /><b>Champ select that helps</b><br /><sub>Bench and teammate picks compared by win rate, plus a team comp breakdown.</sub></p>
+<p align="center"><img src="docs/screenshots/pick-helper.png" alt="Champ select that helps" width="100%" /><br /><b>Champ select that helps</b><br /><sub>Your team's damage split, and the build of whatever you hover, the moment you hover it. Pick options compare the bench by win rate.</sub></p>
 
-<p align="center"><img src="docs/screenshots/enemies.png" alt="Know the lobby" width="100%" /><br /><b>Know the lobby</b><br /><sub>Scouting for all 10 players and a live team-power comparison.</sub></p>
-
-<p align="center"><img src="docs/screenshots/guide-plan.png" alt="Guides" width="100%" /><br /><b>Guides</b><br /><sub>Skill order, combos and a plan for every kind of fight.</sub></p>
+<p align="center"><img src="docs/screenshots/guide-plan.png" alt="Champion guides" width="100%" /><br /><b>Champion guides</b><br /><sub>Abilities, skill order, combos, best augments and tips for every champion.</sub></p>
 
 <p align="center"><img src="docs/screenshots/tiers.png" alt="Tier lists" width="100%" /><br /><b>Tier lists</b><br /><sub>S–D tiers for every mode and role.</sub></p>
 
-<p align="center"><img src="docs/screenshots/tier-table.png" alt="Tier table" width="100%" /><br /><b>Tier table</b><br /><sub>The same tiers as a sortable table.</sub></p>
-
 <p align="center"><img src="docs/screenshots/home.png" alt="Home" width="100%" /><br /><b>Home</b><br /><sub>Your favorites, recent form, top picks and patch changes for you.</sub></p>
 
-<p align="center"><img src="docs/screenshots/hud-settings.png" alt="Make the HUD yours" width="100%" /><br /><b>Make the HUD yours</b><br /><sub>Pick what the HUD shows, how much it fades and where the level-up arrow sits.</sub></p>
+<p align="center"><img src="docs/screenshots/hud-settings.png" alt="Make the HUD yours" width="100%" /><br /><b>Make the HUD yours</b><br /><sub>Pick what the HUD shows and how much it fades, with a live preview beside you as you scroll.</sub></p>
+
+<p align="center"><img src="docs/screenshots/settings.png" alt="Detection and layout settings" width="100%" /><br /><b>Calm settings</b><br /><sub>Search, short rows, and everything about reading your screen and positions in one place.</sub></p>
 
 </details>
 
