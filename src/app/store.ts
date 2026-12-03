@@ -462,7 +462,10 @@ export interface State {
   settings: Settings;
   hotkeyErrors: string[];
   live: GameSnapshot | null; // real game from the Live Client API
-  demo: boolean; // show a sample in-game state
+  /** A sample game is shown (the in-game demo stages; kept in sync with `demoStage`). */
+  demo: boolean;
+  /** Demo stage picked in the menu bar (null = off): a sample champ select, game, offer or post-game. */
+  demoStage: DemoStage | null;
   explore: Explore;
   champSelect: ChampSelectState | null;
   history: MatchRecord[];
@@ -534,6 +537,7 @@ let state: State = {
   hotkeyErrors: [],
   live: null,
   demo: false,
+  demoStage: null,
   explore: { champion: "", enemies: [], source: "detected" },
   champSelect: null,
   history: [],
@@ -648,7 +652,7 @@ export function rolePosition(s: State): string | undefined {
 export function currentGame(s: State): GameSnapshot | null {
   if (s.live) return s.live;
   if (!s.data) return null;
-  if (s.demo && demoFactory) return demoFactory(s.data);
+  if (s.demo && demoKit) return demoKit.game(s.data, s.demoStage ?? "game");
   // Champ select: your pick, unless you clicked another option (pick helper / pick bar) to see its
   // build; that preview lasts until your own pick changes.
   const preview = s.champSelect && s.explore.source === "manual" && s.explore.champion ? findChampion(s.data, s.explore.champion) : undefined;
@@ -681,10 +685,37 @@ export function currentGame(s: State): GameSnapshot | null {
   };
 }
 
-let demoFactory: ((data: StaticData) => GameSnapshot) | null = null;
-/** Registers the sample game used by demo mode (kept out of the main bundle path). */
-export function registerDemo(factory: (data: StaticData) => GameSnapshot) {
-  demoFactory = factory;
+/**
+ * Demo stages, in the order a game goes: champ select (picking, hovering, locked in), the loading
+ * screen, the game, an augment offer, a Stat Anvil offer, dead (shopping), the post-game summary.
+ */
+export type DemoStage = "pick" | "hover" | "locked" | "loading" | "game" | "augments" | "stats" | "dead" | "postgame";
+export const DEMO_STAGES: DemoStage[] = ["pick", "hover", "locked", "loading", "game", "augments", "stats", "dead", "postgame"];
+/** Stages that show the sample game (the rest are champ select or the post-game summary). */
+const DEMO_GAME_STAGES: ReadonlySet<DemoStage> = new Set(["loading", "game", "augments", "stats", "dead"]);
+const DEMO_CS_STAGES: ReadonlySet<DemoStage> = new Set(["pick", "hover", "locked"]);
+/** gameKey of the sample OP.GG profiles in `scout`. */
+const DEMO_SCOUT_KEY = "demo";
+
+/** The sample data behind the demo stages (src/app/demo.ts, registered from main.tsx). */
+export interface DemoKit {
+  game(data: StaticData, stage: DemoStage): GameSnapshot;
+  champSelect(data: StaticData, stage: "pick" | "hover" | "locked"): ChampSelectRaw;
+  /** OP.GG-like profiles keyed by Riot ID. */
+  profiles(data: StaticData): Record<string, PlayerProfile>;
+  offered: string[];
+  /** Augments already taken in the sample game. */
+  owned: string[];
+  statCards: StatCard[];
+  postGame(data: StaticData): MatchRecord;
+  /** Id of the post-game record (it's never added to History). */
+  recordId: string;
+}
+
+let demoKit: DemoKit | null = null;
+/** Registers the demo stages' sample data (kept out of the main bundle path). */
+export function registerDemo(kit: DemoKit) {
+  demoKit = kit;
 }
 
 export interface DataSourceInfo extends SourceResolution {
@@ -756,6 +787,7 @@ function useDerivedCompute(): Derived {
   const data = useApp((s) => s.data);
   const live = useApp((s) => s.live);
   const demo = useApp((s) => s.demo);
+  const demoStage = useApp((s) => s.demoStage);
   const explore = useApp((s) => s.explore);
   const champSelect = useApp((s) => s.champSelect);
   const settings = useApp((s) => s.settings);
@@ -769,7 +801,7 @@ function useDerivedCompute(): Derived {
   // The mode picks the explore starting gold, so a mode switch must rebuild the stand-in game.
   const modeForGame = effectiveMode(state);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rawGame = useMemo(() => currentGame(state), [data, live, demo, explore, champSelect, settings.startGold, modeForGame]);
+  const rawGame = useMemo(() => currentGame(state), [data, live, demo, demoStage, explore, champSelect, settings.startGold, modeForGame]);
   // Summoner's Rift role overrides (Players tab / Build row) apply on top of the API's roles.
   const roleKey = modeForGame === "sr" && rawGame && (live || demo) ? roleGameKey(rawGame) : undefined;
   const roles = useMemo(() => activeRoles(settings.roleOverrides, roleKey), [settings.roleOverrides, roleKey]);
@@ -992,6 +1024,8 @@ export const actions = {
     return actions.updateSettings({ favorites: favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id] });
   },
   dismissPostGame() {
+    // Closing the demo's summary ends the demo (there's nothing else on that stage).
+    if (state.demoStage === "postgame") return setDemoStage(null);
     set({ postGame: null });
   },
   setTierPosition(position: TierPosition) {
@@ -1068,10 +1102,13 @@ export const actions = {
     const errors = await bridge.suspendHotkeys(suspended);
     if (!suspended) set({ hotkeyErrors: errors });
   },
+  /** The demo on (the sample game) or off. */
   setDemo(demo: boolean) {
-    if (demo === state.demo) return;
-    if (state.live) return set({ demo }); // never touch a real game's augments
-    set({ demo, myAugments: demo ? ["Eureka"] : [], offered: demo ? ["Jeweled Gauntlet", "Infinite Recursion", "Draw Your Sword"] : [], offeredSource: "manual" });
+    setDemoStage(demo ? "game" : null);
+  },
+  /** Show a demo stage (null = off). Switching stages clears the previous stage's sample state. */
+  setDemoStage(stage: DemoStage | null) {
+    setDemoStage(stage);
   },
   setExploreChampion(id: string) {
     if (id) rememberPick(id);
@@ -1213,6 +1250,11 @@ async function runLeagueImport(input: LeagueImportInput | undefined, auto: boole
   const li = state.settings.leagueImport;
   const skipped = (message: string): LeagueImportPart => ({ status: "skipped", message });
   const result: LeagueImportResult = { ok: false, runes: skipped("Rune import is off"), itemSet: skipped("Item set import is off") };
+  // The demo never writes to the League client.
+  if (state.demoStage) {
+    if (!auto) toast("Not available in the demo", "warn", { id: "league-import", detail: "Turn the demo off to import a build." });
+    return { ...result, runes: skipped("Demo"), itemSet: skipped("Demo") };
+  }
   if (!li.runes && !li.itemSets) {
     if (!auto) toast("Import to League is off", "warn", { id: "league-import", detail: "Turn it on in Settings → League client." });
     return result;
@@ -1304,7 +1346,7 @@ export function useLeagueAutoImport(d: Derived) {
     if (!inChampSelect) lastAutoImported = undefined; // next champ select imports again
   }, [inChampSelect]);
   useEffect(() => {
-    if (!li.auto || !(li.runes || li.itemSets) || !meId || currentView !== "main" || statsLoading) return;
+    if (!li.auto || !(li.runes || li.itemSets) || !meId || currentView !== "main" || statsLoading || state.demoStage) return;
     if (!autoImportDue(lastAutoImported, meId) || input?.champion.id !== meId || !input.plan) return;
     const t = setTimeout(() => {
       if (!autoImportDue(lastAutoImported, meId) || leagueImportInput?.champion.id !== meId) return;
@@ -1317,7 +1359,7 @@ export function useLeagueAutoImport(d: Derived) {
 
 // ------------------------------------------------------------------ backend wiring
 
-interface ChampSelectRaw {
+export interface ChampSelectRaw {
   localPlayerCellId?: number;
   myTeam?: Array<{ cellId: number; championId: number; championPickIntent?: number; assignedPosition?: string; gameName?: string; tagLine?: string; nameVisibilityType?: string }>;
   benchChampions?: Array<{ championId: number }>;
@@ -1396,6 +1438,8 @@ const PARK_MS = 10 * 60_000;
 function onLiveGame(raw: AllGameDataRaw) {
   const parsed = parseLiveGame(raw, state.data, state.champSelect?.me?.id || state.explore.champion || state.settings.lastChampion);
   if (!parsed) return;
+  // A real game ends the demo (and clears its sample champ select / offers first).
+  if (state.demoStage) setDemoStage(null);
   // Reuse unchanged parts of the previous snapshot (an identical poll keeps the same object).
   const snap = stabilizeSnapshot(state.live, parsed);
   // New game → reset per-game augment state. The key ignores player order, and a snapshot with
@@ -1419,7 +1463,7 @@ function onLiveGame(raw: AllGameDataRaw) {
     const parked = parkedAugments && parkedAugments.key === key && Date.now() - parkedAugments.at < PARK_MS ? parkedAugments.augs : [];
     parkedAugments = null;
     // The main window owns your augments; the HUD only mirrors them (sync-augments).
-    set({ ...(currentView === "main" ? { myAugments: parked } : {}), offered: [], scan: { status: "idle" }, demo: false, intel: [] });
+    set({ ...(currentView === "main" ? { myAugments: parked } : {}), offered: [], scan: { status: "idle" }, intel: [] });
   }
   const fromChampSelect = !!state.champSelect;
   if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "live" as Tab } : {}) });
@@ -1826,6 +1870,120 @@ async function loadStats() {
   }
 }
 
+/**
+ * A champ select update from the League client (`demo`: a demo stage's sample session, which shows
+ * the same way but saves nothing, scouts no one and never ends the demo).
+ */
+function onChampSelect(raw: ChampSelectRaw | null, demo = false) {
+  if (!demo && state.demoStage) {
+    // Nothing real going on: keep the demo. A real champ select ends it (its sample state first).
+    if (!raw) return;
+    setDemoStage(null);
+  }
+  const cs = state.data ? parseChampSelect(raw, state.data) : null;
+  const fresh = !!cs && !state.champSelect;
+  const prevMe = state.champSelect?.me?.id;
+  const prevHover = state.champSelect?.hover?.id;
+  set({ champSelect: cs });
+  // Champ select opens the Live game page (not from Settings, mid-change). When nothing is on any
+  // more (a dodge), App leaves that page for Home; a game starting keeps it.
+  if (fresh && currentView === "main" && state.tab !== "settings") set({ tab: "live" });
+  // A champion browsed by hand before queueing isn't a pick preview: until you hover or lock one,
+  // champ select shows suggested picks.
+  if (fresh && state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, source: "detected" } }));
+  // A new game is starting: augments marked in an earlier game don't belong to it.
+  if (fresh && !state.live) {
+    if (!demo) parkedAugments = null; // a new champ select is a new game
+    set({ myAugments: [], offered: [] });
+  }
+  if (demo) {
+    // The sample session saves nothing (Riot ID, role, last champion) and scouts no one.
+    if (cs?.me) void ensureChampionStats(effectiveMode(state), cs.me.id);
+    if (cs?.hover && state.settings.webStats) void ensureChampionStats(effectiveMode(state), cs.hover.id);
+    if (cs && currentView === "main") void actions.loadTierList(effectiveMode(state));
+    return;
+  }
+  if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
+  if (fresh) rememberMe(cs?.mates?.find((m) => m.isMe)?.riotId);
+  // A new champ select with an assigned role replaces a role picked by hand earlier (even when
+  // it's the same role as last time, so a browsed role never leaks into this game's build).
+  if (fresh && cs?.position && state.settings.srRole && currentView === "main") void actions.updateSettings({ srRole: "" });
+  // A new hover replaces a pick-helper preview, so the build follows what you're hovering.
+  if (cs && !cs.me && cs.hover && cs.hover.id !== prevHover) {
+    const id = cs.hover.id;
+    if (state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, champion: id, source: "detected" } }));
+    if (state.settings.webStats) void ensureChampionStats(effectiveMode(state), id);
+  }
+  if (cs?.me) {
+    // Only when your pick changes: a champion clicked in the pick helper stays previewed meanwhile.
+    if (cs.me.id !== prevMe) rememberChampion(cs.me.id);
+    // Warm the stats cache now so augment ratings are instant once the game starts.
+    if (state.settings.webStats) void ensureChampionStats(effectiveMode(state), cs.me.id);
+  }
+  // Scout your teammates (when their names are visible) while you pick.
+  const ids = (cs?.mates ?? []).map((m) => m.riotId).filter((x): x is string => !!x);
+  if (ids.length) void scoutRiotIds(ids, `cs:${[...ids].sort().join(",")}`);
+  // Champ select helper needs this mode's tier list (bench / trade suggestions).
+  if (cs && currentView === "main") void actions.loadTierList(effectiveMode(state));
+}
+
+// ------------------------------------------------------------------ demo stages
+
+/** What the user had before the demo started (restored when it's switched off). */
+let beforeDemo: { explore: Explore } | null = null;
+
+/** Clears the sample state the current demo stage put in place (never a real game's). */
+function clearDemoStage() {
+  const stage = state.demoStage;
+  if (!stage) return;
+  const patch: Partial<State> = { demo: false, demoStage: null };
+  if (!state.live) {
+    if (DEMO_CS_STAGES.has(stage)) patch.champSelect = null;
+    Object.assign(patch, { offered: [], offeredSource: "manual", statCards: [], cards: [], myAugments: [], scan: { status: "idle" }, intel: [] } satisfies Partial<State>);
+  }
+  if (state.postGame && state.postGame.id === demoKit?.recordId) patch.postGame = null;
+  if (state.scout.gameKey === DEMO_SCOUT_KEY) patch.scout = { profiles: {} };
+  set(patch);
+}
+
+/**
+ * Show a demo stage (null = off), fed through the same paths real data takes: a sample champ
+ * select session (onChampSelect), the sample game (currentGame), offers / stat cards as a scan
+ * sets them, the post-game summary. Nothing is saved, imported or sent to the League client, and
+ * switching stages (or off) clears the previous stage's state. Ignored during a real game or
+ * champ select (they end the demo).
+ */
+function setDemoStage(stage: DemoStage | null) {
+  if (stage === state.demoStage) return;
+  if (stage && (state.live || (state.champSelect && !state.demoStage))) return;
+  if (stage && !state.demoStage) beforeDemo = { explore: state.explore };
+  clearDemoStage();
+  if (currentView === "main") void bridge.broadcast("demo-stage", stage);
+  if (!stage) {
+    if (beforeDemo) set({ explore: beforeDemo.explore });
+    beforeDemo = null;
+    return;
+  }
+  set({ demoStage: stage, demo: DEMO_GAME_STAGES.has(stage) });
+  const data = state.data;
+  if (!demoKit || !data) return;
+  if (stage === "pick" || stage === "hover" || stage === "locked") {
+    onChampSelect(demoKit.champSelect(data, stage), true);
+  } else if (stage === "postgame") {
+    set({ postGame: demoKit.postGame(data) });
+    return;
+  } else {
+    set({
+      myAugments: [...demoKit.owned],
+      offered: stage === "augments" ? [...demoKit.offered] : [],
+      offeredSource: "manual",
+      statCards: stage === "stats" ? [...demoKit.statCards] : [],
+    });
+  }
+  set({ scout: { region: "na", gameKey: DEMO_SCOUT_KEY, profiles: demoKit.profiles(data) } });
+  if (currentView === "main") set({ tab: "live" });
+}
+
 let started = false;
 let currentView: "main" | "hud" = "main";
 export async function init(view: "main" | "hud" = "main") {
@@ -1861,6 +2019,8 @@ export async function init(view: "main" | "hud" = "main") {
 
   await bridge.on<AllGameDataRaw>("live-game", onLiveGame);
   await bridge.on("live-game-ended", () => {
+    // No real game to end: leave a demo stage's sample offers alone.
+    if (state.demoStage && !state.live) return;
     // Missed the game-over event? Recover the game from the client's match history.
     if (currentView === "main" && state.live && !state.live.loading && recordedGame !== lastGameKey) {
       void recoverUnrecordedGame(state.live, [...state.myAugments], timelineRec?.timeline);
@@ -1879,57 +2039,20 @@ export async function init(view: "main" | "hud" = "main") {
     rememberMode(modeFromGameMode(info?.gameMode));
     rememberMe();
   });
-  await bridge.on<ChampSelectRaw | null>("champ-select", (raw) => {
-    const cs = state.data ? parseChampSelect(raw, state.data) : null;
-    const fresh = !!cs && !state.champSelect;
-    const prevMe = state.champSelect?.me?.id;
-    const prevHover = state.champSelect?.hover?.id;
-    // A real champ select ends the demo game.
-    set(cs && state.demo ? { champSelect: cs, demo: false } : { champSelect: cs });
-    // Champ select opens the Live game page (not from Settings, mid-change). When nothing is on any
-    // more (a dodge), App leaves that page for Home; a game starting keeps it.
-    if (fresh && currentView === "main" && state.tab !== "settings") set({ tab: "live" });
-    // A champion browsed by hand before queueing isn't a pick preview: until you hover or lock one,
-    // champ select shows suggested picks.
-    if (fresh && state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, source: "detected" } }));
-    // A new game is starting: augments marked in an earlier game don't belong to it.
-    if (fresh && !state.live) {
-      parkedAugments = null; // a new champ select is a new game
-      set({ myAugments: [], offered: [] });
-    }
-    if (cs?.position && cs.position !== state.lastPosition) set({ lastPosition: cs.position });
-    if (fresh) rememberMe(cs?.mates?.find((m) => m.isMe)?.riotId);
-    // A new champ select with an assigned role replaces a role picked by hand earlier (even when
-    // it's the same role as last time, so a browsed role never leaks into this game's build).
-    if (fresh && cs?.position && state.settings.srRole && currentView === "main") void actions.updateSettings({ srRole: "" });
-    // A new hover replaces a pick-helper preview, so the build follows what you're hovering.
-    if (cs && !cs.me && cs.hover && cs.hover.id !== prevHover) {
-      const id = cs.hover.id;
-      if (state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, champion: id, source: "detected" } }));
-      if (state.settings.webStats) void ensureChampionStats(effectiveMode(state), id);
-    }
-    if (cs?.me) {
-      // Only when your pick changes: a champion clicked in the pick helper stays previewed meanwhile.
-      if (cs.me.id !== prevMe) rememberChampion(cs.me.id);
-      // Warm the stats cache now so augment ratings are instant once the game starts.
-      if (state.settings.webStats) void ensureChampionStats(effectiveMode(state), cs.me.id);
-    }
-    // Scout your teammates (when their names are visible) while you pick.
-    const ids = (cs?.mates ?? []).map((m) => m.riotId).filter((x): x is string => !!x);
-    if (ids.length) void scoutRiotIds(ids, `cs:${[...ids].sort().join(",")}`);
-    // Champ select helper needs this mode's tier list (bench / trade suggestions).
-    if (cs && currentView === "main") void actions.loadTierList(effectiveMode(state));
-  });
+  await bridge.on<ChampSelectRaw | null>("champ-select", (raw) => onChampSelect(raw));
   await bridge.on("augment-scan", onScan);
   await bridge.on<boolean>("shop-open", (open) => set({ shopOpen: !!open }));
   if (view === "hud") {
     await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
+    // The main window's demo stage (the sample game, dead / shopping…) shows on the HUD too.
+    await bridge.on<DemoStage | null>("demo-stage", (stage) => setDemoStage(stage && DEMO_STAGES.includes(stage) ? stage : null));
     // A (re)loaded HUD asks the main window for the current list.
     void bridge.broadcast("request-augments", null);
   } else {
     await bridge.on("request-augments", () => {
       lastSyncedAugs = "";
       syncAugmentsToHud();
+      if (state.demoStage) void bridge.broadcast("demo-stage", state.demoStage);
     });
   }
   if (view === "main") {
@@ -1946,7 +2069,7 @@ function gameStarting(info: ClientInfo | null): boolean {
 
 /** Whether the Live game page has something to show: champ select, a game (or one loading), the demo. */
 export function liveTabAvailable(s: State): boolean {
-  return !!s.champSelect || !!s.live || s.demo || gameStarting(s.clientInfo);
+  return !!s.champSelect || !!s.live || s.demo || (!!s.demoStage && s.demoStage !== "postgame") || gameStarting(s.clientInfo);
 }
 
 /** Backend `navigate` requests: champ select and in-game augment scans land on the Live game page. */

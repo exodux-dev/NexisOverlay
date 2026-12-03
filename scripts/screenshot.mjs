@@ -121,7 +121,7 @@ async function tab(page, t) {
 {
   const page = await openPage();
   await shot(page, "01-build-explore");
-  await act(page, "n.actions.setDemo(true)");
+  await act(page, "n.actions.setDemoStage('augments')");
   await shot(page, "02-build-demo");
   // item tooltip
   await page.hover(".order .slot:nth-child(3) .slot-icon");
@@ -166,7 +166,7 @@ async function tab(page, t) {
 
 for (const preset of ["light", "void", "hextech"]) {
   const page = await openPage({ settings: { theme: { preset } } });
-  await act(page, "n.actions.setDemo(true)");
+  await act(page, "n.actions.setDemoStage('augments')");
   await shot(page, `10-theme-${preset}-build`);
   await tab(page, "augments");
   await shot(page, `10-theme-${preset}-augments`);
@@ -178,7 +178,7 @@ for (const preset of ["light", "void", "hextech"]) {
 
 {
   const page = await openPage({ width: 900, height: 600, withHistory: false });
-  await act(page, "n.actions.setDemo(true)");
+  await act(page, "n.actions.setDemoStage('augments')");
   await shot(page, "11-min-build");
   await tab(page, "enemies");
   await shot(page, "11-min-enemies");
@@ -189,7 +189,7 @@ for (const preset of ["light", "void", "hextech"]) {
 
 {
   const page = await openPage({ settings: { theme: { density: "compact", scale: 0.9 } } });
-  await act(page, "n.actions.setDemo(true)");
+  await act(page, "n.actions.setDemoStage('augments')");
   await shot(page, "12-compact-scaled");
   await page.context().close();
 }

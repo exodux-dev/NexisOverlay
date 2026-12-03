@@ -200,6 +200,47 @@
   margin: 0;
   padding: 4px 10px;
 }
+/* Demo stage menu (under the Demo pill). */
+.mb-demo-wrap {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.mb-demo .mb-chev {
+  margin-left: -1px;
+}
+.mb-demo[aria-expanded="true"] .mb-chev {
+  transform: rotate(180deg);
+}
+.mb-demo-stage {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mb-demo-menu {
+  min-width: 220px;
+}
+.mb-menu-head {
+  padding: 6px 10px 4px;
+  font: 700 10.5px/1.2 var(--font-body, var(--font));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.mb-menu-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--fr-line);
+}
+.demo-stage-check {
+  display: inline-flex;
+  width: 14px;
+  flex: none;
+  color: var(--accent);
+}
+
 .nx-main .mb-patch,
 .mb-patch {
   margin: 0;

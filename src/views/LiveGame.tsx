@@ -164,6 +164,7 @@ function ChampSelectTeam({ cs, mode }: { cs: ChampSelectState; mode: Derived["ga
 
 function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
   const previewing = useApp((s) => s.explore.source === "manual" && !!s.explore.champion);
+  const demo = useApp((s) => !!s.demoStage);
   const mine = cs.me ?? cs.hover;
   // Build once you hover or lock a champion (or click an option to preview it); suggestions before.
   const hasBuild = !!mine || previewing;
@@ -175,7 +176,7 @@ function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
   const status = previewing && champ && mine && champ.id !== mine.id ? "Previewing" : cs.me ? "Your build" : cs.hover ? "Hovering" : previewing ? "Previewing" : "Pick a champion";
   return (
     <div className="view view-live live-cs">
-      <LiveHeader kicker={tx("Live game")} title={tx("Champ select")} sub={MODE_LABEL[d.gameMode]}>
+      <LiveHeader kicker={tx(demo ? "Demo game" : "Live game")} title={tx("Champ select")} sub={MODE_LABEL[d.gameMode]}>
         {hasBuild && (
           <Segmented<"build" | "picks">
             size="sm"

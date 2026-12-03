@@ -87,6 +87,9 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   const dataset = useApp((s) => s.stats);
   const web = useApp((s) => s.web);
   const lastPosition = useApp((s) => s.lastPosition);
+  // The demo's sample game is only shown, never saved.
+  const demo = useApp((s) => s.demoStage === "postgame");
+  const footNote = demo ? "Demo game: not saved to your match history." : "Saved to your match history on this PC.";
   const [splashOk, setSplashOk] = useState(true);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -404,9 +407,9 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
         </div>
 
         <footer className="pg-foot">
-          <span className="pg-foot-note pg-muted" title={tx("Saved to your match history on this PC.")}>
-            <Icon name="check" size={12} />
-            <span>{tx("Saved to your match history on this PC.")}</span>
+          <span className="pg-foot-note pg-muted" title={tx(footNote)}>
+            <Icon name={demo ? "info" : "check"} size={12} />
+            <span>{tx(footNote)}</span>
           </span>
           <span className="pg-foot-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void shareRecap(record, history, data, "save")} title={tx("Save a Wrapped-style picture of this game (PNG) to share")}>

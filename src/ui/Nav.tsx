@@ -5,7 +5,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { displayPatch } from "./format";
 import { t } from "../i18n";
-import { actions, liveTabAvailable, useApp, type Tab } from "../app/store";
+import { actions, DEMO_STAGES, liveTabAvailable, useApp, type DemoStage, type Tab } from "../app/store";
 import { Icon, type IconName } from "./icons";
 import { dragWindow } from "./TopBar";
 
@@ -152,23 +152,135 @@ function MoreMenu({ items, tab, badgeFor }: { items: Section[]; tab: Tab; badgeF
   );
 }
 
-/** Small "Demo" switch: a sample game to try the overlay. Hidden during a real game or champ select
- *  (the demo also switches itself off when one is detected). */
-function DemoToggle() {
-  const demo = useApp((s) => s.demo);
-  const busy = useApp((s) => !!s.live || !!s.champSelect);
+/** Demo stages in the menu, in the order a game goes. `short` names the stage on the pill. */
+export const DEMO_STAGE_LABELS: Record<DemoStage, { label: string; short: string }> = {
+  pick: { label: "Champ select (picking)", short: "Champ select" },
+  hover: { label: "Champ select (hovering)", short: "Hovering" },
+  locked: { label: "Champ select (locked in)", short: "Locked in" },
+  loading: { label: "Loading screen", short: "Loading screen" },
+  game: { label: "In game", short: "In game" },
+  augments: { label: "Augment offer", short: "Augment offer" },
+  stats: { label: "Stat Anvil offer", short: "Stat Anvil" },
+  dead: { label: "Dead / shopping", short: "Dead" },
+  postgame: { label: "Post-game", short: "Post-game" },
+};
+
+/**
+ * "Demo" menu: preview each stage of a game (champ select → post-game) with sample data. The pill
+ * names the stage on show. Hidden during a real game or champ select (which also end the demo).
+ * ↑ ↓ move, Home / End jump, Esc closes back to the button.
+ */
+function DemoMenu() {
+  const stage = useApp((s) => s.demoStage);
+  const busy = useApp((s) => !!s.live || (!!s.champSelect && !s.demoStage));
+  const [open, setOpen] = useState(false);
+  const [focusAt, setFocusAt] = useState<"current" | "first" | "last">("current");
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const menuItems = () => Array.from(menu.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? []);
+  useEffect(() => {
+    if (!open) return;
+    const els = menuItems();
+    const current = els.find((el) => el.getAttribute("aria-checked") === "true");
+    (focusAt === "last" ? els[els.length - 1] : focusAt === "first" ? els[0] : (current ?? els[0]))?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("mousedown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useEffect(() => {
+    if (busy) setOpen(false);
+  }, [busy]);
   if (busy) return null;
-  return (
+  const onMenuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const els = menuItems();
+    const i = els.indexOf(document.activeElement as HTMLElement);
+    const to = (n: number) => {
+      e.preventDefault();
+      els[(n + els.length) % els.length]?.focus();
+    };
+    if (e.key === "ArrowDown") to(i + 1);
+    else if (e.key === "ArrowUp") to(i < 0 ? -1 : i - 1);
+    else if (e.key === "Home") to(0);
+    else if (e.key === "End") to(-1);
+    else if (e.key === "Tab") setOpen(false);
+  };
+  const show = (at: "current" | "first" | "last") => {
+    setFocusAt(at);
+    setOpen(true);
+  };
+  const pick = (next: DemoStage | null) => {
+    setOpen(false);
+    trigger.current?.focus();
+    actions.setDemoStage(next);
+  };
+  const item = (value: DemoStage | null, label: string) => (
     <button
+      key={value ?? "off"}
       type="button"
-      className={`nav-demo mb-demo ${demo ? "is-on" : ""}`}
-      aria-pressed={demo}
-      onClick={() => actions.setDemo(!demo)}
-      title={t(demo ? "Turn off the demo game" : "Try the overlay with a sample in-game state")}
+      role="menuitemradio"
+      aria-checked={stage === value}
+      tabIndex={-1}
+      className={`mb-menu-item demo-stage-item ${stage === value ? "active" : ""}`}
+      data-stage={value ?? "off"}
+      onClick={() => pick(value)}
     >
-      <span className="nav-demo-dot" />
-      {t("Demo")}
+      <span className="demo-stage-check" aria-hidden="true">
+        {stage === value && <Icon name="check" size={14} />}
+      </span>
+      <span>{label}</span>
     </button>
+  );
+  return (
+    <div className="mb-demo-wrap" ref={root}>
+      <button
+        ref={trigger}
+        type="button"
+        className={`nav-demo mb-demo ${stage ? "is-on" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => (open ? setOpen(false) : show("current"))}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            show(e.key === "ArrowUp" ? "last" : "first");
+          }
+        }}
+        title={t(stage ? "Pick another demo stage, or turn the demo off" : "Preview each stage of a game with sample data")}
+      >
+        <span className="nav-demo-dot" />
+        {t("Demo")}
+        {stage && " "}
+        {stage && <span className="mb-demo-stage">· {t(`${DEMO_STAGE_LABELS[stage].short}||demo stage`)}</span>}
+        <Icon name="chevronDown" size={12} className="mb-chev" />
+      </button>
+      {open && (
+        <div ref={menu} id={menuId} className="dd-menu dd-right mb-menu mb-demo-menu" role="menu" aria-label={t("Demo stage")} onKeyDown={onMenuKey}>
+          <div className="mb-menu-head" aria-hidden="true">
+            {t("Demo stage")}
+          </div>
+          {item(null, t("Off||demo"))}
+          <div className="mb-menu-sep" role="separator" />
+          {DEMO_STAGES.map((s) => item(s, t(DEMO_STAGE_LABELS[s].label)))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -252,7 +364,7 @@ export function Nav() {
         </div>
       </div>
       <div className="mb-right">
-        <DemoToggle />
+        <DemoMenu />
         <MenuItem s={{ tab: "settings", label: "Settings", icon: "settings" }} active={tab === "settings"} />
         {version && (
           <span className="nav-version mb-patch" title={`Game data ${version}`}>

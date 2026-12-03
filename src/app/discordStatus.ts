@@ -26,7 +26,9 @@ export function useDiscordStatus(d: Derived) {
   const cfg = useApp((s) => s.settings.discord);
   const last = useRef<string>("");
   const timer = useRef<number | undefined>(undefined);
-  const act = cfg.enabled && cfg.appId ? discordActivity(d) : null;
+  // A demo stage (sample champ select / game) is never shown as your Discord status.
+  const demo = useApp((s) => !!s.demoStage);
+  const act = cfg.enabled && cfg.appId && !demo ? discordActivity(d) : null;
   // The start time drifts a second per poll: only the text decides whether to resend.
   const sig = cfg.enabled && cfg.appId ? `${cfg.appId}|${act ? `${act.details}|${act.state}` : "none"}` : "off";
   useEffect(() => {

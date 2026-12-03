@@ -1,10 +1,10 @@
 import "./styles";
 import { StrictMode, Suspense, lazy, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { demoGame } from "./app/demo";
+import { demoKit } from "./app/demo";
 import { actions, devHooks, getState, init, registerDemo, DerivedProvider } from "./app/store";
 
-registerDemo(demoGame);
+registerDemo(demoKit);
 
 /** Dev only: `window.__nexis`, handy for manual testing, the screenshot script and the e2e tests.
  *  Set once the (lazy) UI has mounted, so "hooks present" still means the app is listening. */
