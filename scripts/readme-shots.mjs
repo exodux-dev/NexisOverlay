@@ -62,7 +62,7 @@ const only = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const want = (name) => !only.length || only.includes(name);
 
 // Live game (demo game): players first, then your build.
-await act("n.actions.setDemo(true); n.actions.setTab('live')");
+await act("n.actions.setDemoStage('augments'); n.actions.setTab('live')");
 if (want("live-game")) await shot("live-game");
 await act("n.actions.setTab('build')");
 if (want("build")) await shot("build");

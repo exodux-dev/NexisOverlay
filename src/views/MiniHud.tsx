@@ -426,8 +426,11 @@ export function MiniHud() {
   const settings = useApp((s) => s.settings);
   const data = useApp((s) => s.data);
   const hud = useMemo(() => hudOf(settings), [settings]);
-  const live = useApp((s) => s.live);
+  const realGame = useApp((s) => s.live);
   const demo = useApp((s) => s.demo);
+  // The demo's sample game counts as the game here (e.g. its Dead / shopping stage).
+  const derivedGame = useDerived().game;
+  const live = realGame ?? (demo ? derivedGame : null);
   const model = useHudModel();
   const editing = useHudEditing();
   const cardsUp = useApp((s) => s.cards.length > 0 || s.statCards.length > 0);

@@ -1072,17 +1072,179 @@ test("Build tab: type to pick a champion, or open the full list", async ({ start
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("Demo switch in the menu bar opens the Live game page and turns off when champ select starts", async ({ start }) => {
+/** Pick a stage from the menu bar's Demo menu ("Off" turns the demo off). */
+async function demoStage(page: Page, name: string) {
+  const pill = page.locator(".nav-demo");
+  await pill.click();
+  const menu = page.getByRole("menu", { name: "Demo stage" });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(menu).toHaveCount(0);
+}
+
+test("Demo menu: each stage of a game, through the real paths, and Off leaves nothing behind", async ({ start }) => {
   const page = await start();
-  const demo = page.locator(".nav-demo");
-  await demo.click();
-  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  const pill = page.locator(".nav-demo");
+  await expect(pill).toHaveText("Demo");
+  const view = page.locator(".view-live");
+
+  // Champ select, picking: suggestions, your slot still picking, teammates scouted from sample profiles.
+  await demoStage(page, "Champ select (picking)");
+  await expect(pill).toContainText("Demo · Champ select");
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await expect(view.locator(".lt-cs .lp-me")).toContainText("Picking");
+  await expect(page.getByRole("region", { name: "Pick helper" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your build" })).toHaveCount(0);
+  await expect(view.locator(".sc-card")).toHaveCount(5);
+  expect(await storeValue<string>(page, "(s) => s.demoStage")).toBe("pick");
+
+  // Hovering Ahri: her build, marked as a hover.
+  await demoStage(page, "Champ select (hovering)");
+  await expect(pill).toContainText("Hovering");
+  const build = page.getByRole("region", { name: "Your build" });
+  await expect(build).toContainText("Hovering");
+  await expect(build).toContainText("Ahri");
+  await expect(view.locator(".lt-cs .lp-me")).toContainText("Hovering");
+
+  // Locked in.
+  await demoStage(page, "Champ select (locked in)");
+  await expect(build).toContainText("Your build");
+  await expect(view.locator(".lt-cs .lp-me")).toContainText("Ahri");
+  expect(await storeValue<string>(page, "(s) => s.champSelect.me.id")).toBe("Ahri");
+
+  // Loading screen: both teams, a game plan, scouting tags from the sample profiles.
+  await demoStage(page, "Loading screen");
+  expect(await storeValue<unknown>(page, "(s) => s.champSelect")).toBeNull();
+  await expect(view.locator(".lt-game .lt-ally .lp-card")).toHaveCount(5);
+  await expect(view.locator(".lt-game .lt-enemy .lp-card")).toHaveCount(5);
+  await expect(page.locator(".gp-card")).toBeVisible();
+  await expect(view.locator(".lt-game .sc-tag").first()).toBeVisible();
+
+  // In game: no offer up.
+  await demoStage(page, "In game");
+  await expect(pill).toContainText("Demo · In game");
+  await expect(page.locator(".gp-card")).toHaveCount(0);
+  await expect(view.locator(".live-offers")).toHaveCount(0);
+
+  // Augment offer: three cards, the best one marked.
+  await demoStage(page, "Augment offer");
+  const offers = view.locator(".live-offers");
+  await expect(offers.locator("article.offer:not(.stat-offer)")).toHaveCount(3);
+  await expect(offers.locator(".offer-best")).toHaveCount(1);
+
+  // Stat Anvil offer: three stat cards (Ahri: ability power), no augment cards.
+  await demoStage(page, "Stat Anvil offer");
+  await expect(offers.locator("article.stat-offer")).toHaveCount(3);
+  await expect(offers.locator(".offer-best .offer-name")).toHaveText("Ability Power Shard");
+  await expect(offers.locator("article.offer:not(.stat-offer)")).toHaveCount(0);
+  expect(await storeValue<string[]>(page, "(s) => s.offered")).toEqual([]);
+
+  // Dead: the sample game says so (the HUD shows the shop, see the HUD test).
+  await demoStage(page, "Dead / shopping");
+  await expect(pill).toContainText("Demo · Dead");
+  expect(await storeValue<Record<string, unknown>>(page, "(s) => ({ demo: s.demo, stage: s.demoStage, stats: s.statCards.length, offered: s.offered.length })")).toEqual({ demo: true, stage: "dead", stats: 0, offered: 0 });
+
+  // Post-game: the summary of a sample game, never added to History.
+  await demoStage(page, "Post-game");
+  const summary = page.getByRole("dialog");
+  await expect(summary).toBeVisible();
+  await expect(summary.locator(".pg-champ")).toHaveText("Ahri");
+  await expect(summary).toContainText("Demo game: not saved to your match history.");
+  expect(await storeValue<number>(page, "(s) => s.history.length")).toBe(0);
+  await summary.getByRole("button", { name: "Close summary" }).click();
+  await expect(summary).toHaveCount(0);
+  // Closing the demo's summary ends the demo.
+  await expect(pill).toHaveText("Demo");
+
+  // Off from a game stage: everything the demo set is gone, nothing saved.
+  await demoStage(page, "Augment offer");
+  await demoStage(page, "Off");
+  await expect(pill).toHaveText("Demo");
+  await expect(tab(page, "home")).toHaveAttribute("aria-current", "page");
+  const left = await storeValue<Record<string, unknown>>(
+    page,
+    "(s) => ({ demo: s.demo, stage: s.demoStage, cs: s.champSelect, offered: s.offered, stats: s.statCards, post: s.postGame, mine: s.myAugments, scout: Object.keys(s.scout.profiles).length, history: s.history.length, me: s.settings.myRiotId ?? null })",
+  );
+  expect(left).toEqual({ demo: false, stage: null, cs: null, offered: [], stats: [], post: null, mine: [], scout: 0, history: 0, me: null });
+});
+
+test("Demo menu works from the keyboard: arrows move, Enter picks, Esc closes", async ({ start }) => {
+  const page = await start();
+  const pill = page.locator(".nav-demo");
+  await pill.focus();
+  await page.keyboard.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "Demo stage" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitemradio", { name: "Off", exact: true })).toBeFocused();
+  await expect(menu.getByRole("menuitemradio", { name: "Off", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitemradio", { name: "Champ select (picking)" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(pill).toBeFocused();
+  // Enter on a stage picks it; reopening focuses (and checks) the current stage.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(menu.getByRole("menuitemradio", { name: "Post-game" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(pill).toContainText("Demo · Dead");
+  await pill.click();
+  await expect(menu.getByRole("menuitemradio", { name: "Dead / shopping" })).toBeFocused();
+  await expect(menu.getByRole("menuitemradio", { name: "Dead / shopping" })).toHaveAttribute("aria-checked", "true");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  expect(await storeValue<string>(page, "(s) => s.demoStage")).toBe("dead");
+});
+
+test("a real champ select or game ends the demo (and replaces its sample champ select)", async ({ start }) => {
+  const page = await start();
+  const pill = page.locator(".nav-demo");
+  await demoStage(page, "In game");
   await expect(page.locator(".view-live .lt-game")).toBeVisible();
-  expect(await storeValue<boolean>(page, "(s) => s.demo")).toBe(true);
   await emit(page, "champ-select", champSelect);
-  await expect.poll(() => storeValue<boolean>(page, "(s) => s.demo")).toBe(false);
-  await expect(demo).toHaveCount(0); // hidden during champ select
+  await expect.poll(() => storeValue<string | null>(page, "(s) => s.demoStage")).toBeNull();
+  expect(await storeValue<boolean>(page, "(s) => s.demo")).toBe(false);
+  await expect(pill).toHaveCount(0); // hidden during champ select
+  await emit(page, "champ-select", null);
+  await expect(pill).toBeVisible();
+
+  // A demo champ select: a real one takes its place.
+  await demoStage(page, "Champ select (hovering)");
+  await expect(pill).toContainText("Hovering");
+  await emit(page, "champ-select", { ...champSelect, myTeam: champSelect.myTeam.map((m) => (m.cellId === 0 ? { ...m, championId: 238 } : m)) });
+  await expect.poll(() => storeValue<string | null>(page, "(s) => s.demoStage")).toBeNull();
+  expect(await storeValue<string>(page, "(s) => s.champSelect.me.id")).toBe("Zed");
+  await expect(page.locator(".view-live .lt-cs .lp-me")).toContainText("Zed");
+  await expect(pill).toHaveCount(0);
+  await emit(page, "champ-select", null);
+
+  // A real game ends a demo offer stage, and its sample offer goes with it.
+  await demoStage(page, "Augment offer");
+  await emit(page, "live-game", liveGame());
+  await expect.poll(() => storeValue<string | null>(page, "(s) => s.demoStage")).toBeNull();
+  expect(await storeValue<string[]>(page, "(s) => s.offered")).toEqual([]);
+  await expect(pill).toHaveCount(0);
+});
+
+test("Demo: the HUD shows the dead / shopping stage", async ({ start, context }) => {
+  await start({ settings: { hud: { collapsed: true } } });
+  const hud = await context.newPage();
+  await hud.goto("/?view=hud");
+  await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
+  await expect(hud.locator(".nl-hud")).toHaveCount(0);
+  // The main window broadcasts its stage to the HUD window.
+  await emit(hud, "demo-stage", "dead");
+  await expect(hud.locator(".nl-dead")).toHaveText("Dead · 14s · shop now");
+  await expect(hud.locator(".nl-sec").first()).toHaveClass(/nl-sec-shop/);
+  if (process.env.SHOT) await hud.screenshot({ path: process.env.SHOT });
+  await emit(hud, "demo-stage", "game");
+  await expect(hud.locator(".nl-dead")).toHaveCount(0);
+  await emit(hud, "demo-stage", null);
+  await expect(hud.locator(".nl-collapsed")).toHaveCount(0);
+  await expect(hud.locator(".nl-dead")).toHaveCount(0);
+  expect(await storeValue<boolean>(hud, "(s) => s.demo")).toBe(false);
 });
 
 test("Home: Grow your pool suggests champions in your style", async ({ start }) => {

@@ -58,7 +58,7 @@ export function CommandPalette() {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const champions = useApp((s) => s.data?.champions ?? []);
-  const demo = useApp((s) => s.demo);
+  const demo = useApp((s) => !!s.demoStage);
   // Labels are translated when the list is built; English labels stay searchable as keywords.
   const lang = useApp((s) => s.settings.language);
 
