@@ -4,6 +4,8 @@
 //  · Loading screen / in game — both teams with their damage split (or your build first, Settings),
 //    the augment / stat cards on offer at the top, then threats and scoreboard intel.
 // Read-only: nothing here locks a pick, types in chat or presses keys in the client or the game.
+// (The champ select demo stage adds controls to hover / lock in a sample pick: they only change
+// Nexis's own sample session, never the League client.)
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { tf, t as tx } from "../i18n";
@@ -16,6 +18,8 @@ import { Card, Empty, Segmented, Spinner } from "../ui/controls";
 import { clock } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
 import { PickingIcon } from "../ui/PickingIcon";
+import { ChampionPicker } from "../ui/ChampionPicker";
+import { ChampionSearch } from "../ui/ChampionSearch";
 import { MoreTags, TagChip } from "./Scout";
 import { scoutTags, type ScoutTag } from "../engine/sources/opggProfile";
 import { Icon, type IconName } from "../ui/icons";
@@ -162,9 +166,83 @@ function ChampSelectTeam({ cs, mode }: { cs: ChampSelectState; mode: Derived["ga
   );
 }
 
+/**
+ * Demo champ select only: hover any champion, lock it in, or start over. Each control builds a new
+ * sample champ select session that goes through the same path as a real one (actions.demoHover…).
+ */
+function DemoChampSelectControls({ cs }: { cs: ChampSelectState }) {
+  const champions = useApp((s) => s.data?.champions);
+  const [browse, setBrowse] = useState(false);
+  // Teammates' champions (locked in or hovering) can't be yours.
+  const taken = useMemo(() => (cs.mates ?? []).filter((m) => !m.isMe).flatMap((m) => [m.champion?.id, m.hover?.id].filter((x): x is string => !!x)), [cs.mates]);
+  if (!champions) return null;
+  const locked = cs.me;
+  const status = locked ? tf("Locked in: {name}", { name: locked.name }) : cs.hover ? tf("Hovering {name}", { name: cs.hover.name }) : tx("Picking: nothing hovered");
+  return (
+    <section className="demo-cs-bar" aria-label={tx("Demo controls")}>
+      <div className="demo-cs-head">
+        <span className="demo-cs-badge">
+          <span className="nav-demo-dot" aria-hidden="true" /> {tx("Demo controls")}
+        </span>
+        <span className="demo-cs-status" aria-live="polite">
+          {status}
+        </span>
+      </div>
+      <div className="demo-cs-row">
+        {locked ? (
+          <span className="demo-cs-locked">
+            <Icon name="lock" size={14} /> <GameIcon src={locked.icon} name={locked.name} size={26} round /> {locked.name}
+          </span>
+        ) : (
+          <>
+            <ChampionSearch
+              className="demo-cs-search"
+              champions={champions}
+              exclude={taken}
+              current={cs.hover}
+              placeholder="Hover a champion"
+              label={tx("Hover a champion (demo)")}
+              onPick={(c) => actions.demoHover(c.id)}
+            />
+            <button type="button" className="btn btn-sm" onClick={() => setBrowse(true)} title={tx("Pick from all champions")}>
+              <Icon name="grid" size={13} /> {tx("All champions")}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          disabled={!cs.hover || !!locked}
+          onClick={() => actions.demoLockIn()}
+          title={cs.hover ? tf("Lock in {name}", { name: cs.hover.name }) : undefined}
+        >
+          <Icon name="lock" size={13} /> {tx("Lock in")}
+        </button>
+        <button type="button" className="btn btn-sm" disabled={!cs.hover && !locked} onClick={() => actions.demoResetPick()} title={tx("Reset champ select")}>
+          <Icon name="refresh" size={13} /> {tx("Reset")}
+        </button>
+      </div>
+      <p className="demo-cs-note dim small">{tx("Demo champ select: these controls only change what Nexis shows, never the League client.")}</p>
+      {browse && (
+        <ChampionPicker
+          title={tx("Hover a champion")}
+          champions={champions}
+          exclude={taken}
+          onPick={(c) => {
+            setBrowse(false);
+            actions.demoHover(c.id);
+          }}
+          onClose={() => setBrowse(false)}
+        />
+      )}
+    </section>
+  );
+}
+
 function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
   const previewing = useApp((s) => s.explore.source === "manual" && !!s.explore.champion);
   const demo = useApp((s) => !!s.demoStage);
+  const demoControls = useApp((s) => s.demoStage === "champselect");
   const mine = cs.me ?? cs.hover;
   // Build once you hover or lock a champion (or click an option to preview it); suggestions before.
   const hasBuild = !!mine || previewing;
@@ -190,6 +268,7 @@ function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
           />
         )}
       </LiveHeader>
+      {demoControls && <DemoChampSelectControls cs={cs} />}
       <ChampSelectTeam cs={cs} mode={d.gameMode} />
       {showBuild ? (
         <section className="live-sec" aria-label={tx("Your build")}>

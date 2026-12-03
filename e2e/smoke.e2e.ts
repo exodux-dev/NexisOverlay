@@ -1087,30 +1087,78 @@ test("Demo menu: each stage of a game, through the real paths, and Off leaves no
   const pill = page.locator(".nav-demo");
   await expect(pill).toHaveText("Demo");
   const view = page.locator(".view-live");
+  const lastChampion = await storeValue<string>(page, "(s) => s.settings.lastChampion");
 
   // Champ select, picking: suggestions, your slot still picking, teammates scouted from sample profiles.
-  await demoStage(page, "Champ select (picking)");
+  await demoStage(page, "Champ select");
   await expect(pill).toContainText("Demo · Champ select");
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   await expect(view.locator(".lt-cs .lp-me")).toContainText("Picking");
   await expect(page.getByRole("region", { name: "Pick helper" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your build" })).toHaveCount(0);
   await expect(view.locator(".sc-card")).toHaveCount(5);
-  expect(await storeValue<string>(page, "(s) => s.demoStage")).toBe("pick");
+  expect(await storeValue<string>(page, "(s) => s.demoStage")).toBe("champselect");
+
+  // The demo controls: hover a champion, lock it in, start over.
+  const controls = page.getByRole("region", { name: "Demo controls" });
+  await expect(controls).toContainText("Picking: nothing hovered");
+  const lockIn = controls.getByRole("button", { name: "Lock in" });
+  const reset = controls.getByRole("button", { name: "Reset" });
+  await expect(lockIn).toBeDisabled();
+  await expect(reset).toBeDisabled();
+  const search = controls.getByRole("combobox", { name: "Hover a champion (demo)" });
+  // Teammates' champions can't be hovered.
+  await search.fill("jinx");
+  await expect(controls.getByRole("option", { name: /Jinx/ })).toHaveCount(0);
+  await search.fill("ahri");
+  await page.keyboard.press("Enter");
 
   // Hovering Ahri: her build, marked as a hover.
-  await demoStage(page, "Champ select (hovering)");
-  await expect(pill).toContainText("Hovering");
+  await expect(controls).toContainText("Hovering Ahri");
   const build = page.getByRole("region", { name: "Your build" });
   await expect(build).toContainText("Hovering");
   await expect(build).toContainText("Ahri");
   await expect(view.locator(".lt-cs .lp-me")).toContainText("Hovering");
+  expect(await storeValue<unknown>(page, "(s) => ({ hover: s.champSelect.hover?.id, me: s.champSelect.me ?? null })")).toEqual({ hover: "Ahri", me: null });
 
-  // Locked in.
-  await demoStage(page, "Champ select (locked in)");
+  // Locked in: your build, your champion in the team (and its damage split).
+  const teamBefore = await storeValue<number>(page, "(s) => s.champSelect.team.length");
+  await lockIn.click();
+  await expect(controls).toContainText("Locked in: Ahri");
   await expect(build).toContainText("Your build");
   await expect(view.locator(".lt-cs .lp-me")).toContainText("Ahri");
   expect(await storeValue<string>(page, "(s) => s.champSelect.me.id")).toBe("Ahri");
+  expect(await storeValue<number>(page, "(s) => s.champSelect.team.length")).toBe(teamBefore + 1);
+  await expect(lockIn).toBeDisabled();
+  await expect(search).toHaveCount(0);
+
+  // Reset: back to picking, nothing hovered.
+  await reset.click();
+  await expect(controls).toContainText("Picking: nothing hovered");
+  await expect(view.locator(".lt-cs .lp-me")).toContainText("Picking");
+  await expect(build).toHaveCount(0);
+  expect(await storeValue<unknown>(page, "(s) => ({ hover: s.champSelect.hover ?? null, me: s.champSelect.me ?? null })")).toEqual({ hover: null, me: null });
+
+  // Clicking a suggested pick hovers it in the demo.
+  const option = page.getByRole("region", { name: "Pick helper" }).locator(".csh-opt").first();
+  const optionName = (await option.locator(".csh-opt-title").textContent())!.trim();
+  await option.click();
+  await expect(controls).toContainText(`Hovering ${optionName}`);
+  await expect(build).toContainText("Hovering");
+  await lockIn.click();
+  await expect(controls).toContainText(`Locked in: ${optionName}`);
+
+  // Off from champ select: the sample session and its controls are gone, nothing saved.
+  await demoStage(page, "Off");
+  await expect(pill).toHaveText("Demo");
+  await expect(controls).toHaveCount(0);
+  expect(await storeValue<unknown>(page, "(s) => ({ stage: s.demoStage, cs: s.champSelect, history: s.history.length, last: s.settings.lastChampion, me: s.settings.myRiotId ?? null })")).toEqual({
+    stage: null,
+    cs: null,
+    history: 0,
+    last: lastChampion,
+    me: null,
+  });
 
   // Loading screen: both teams, a game plan, scouting tags from the sample profiles.
   await demoStage(page, "Loading screen");
@@ -1178,7 +1226,7 @@ test("Demo menu works from the keyboard: arrows move, Enter picks, Esc closes", 
   await expect(menu.getByRole("menuitemradio", { name: "Off", exact: true })).toBeFocused();
   await expect(menu.getByRole("menuitemradio", { name: "Off", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitemradio", { name: "Champ select (picking)" })).toBeFocused();
+  await expect(menu.getByRole("menuitemradio", { name: "Champ select", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(pill).toBeFocused();
@@ -1211,12 +1259,15 @@ test("a real champ select or game ends the demo (and replaces its sample champ s
   await expect(pill).toBeVisible();
 
   // A demo champ select: a real one takes its place.
-  await demoStage(page, "Champ select (hovering)");
-  await expect(pill).toContainText("Hovering");
+  await demoStage(page, "Champ select");
+  await page.getByRole("combobox", { name: "Hover a champion (demo)" }).fill("ahri");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Demo controls" })).toContainText("Hovering Ahri");
   await emit(page, "champ-select", { ...champSelect, myTeam: champSelect.myTeam.map((m) => (m.cellId === 0 ? { ...m, championId: 238 } : m)) });
   await expect.poll(() => storeValue<string | null>(page, "(s) => s.demoStage")).toBeNull();
   expect(await storeValue<string>(page, "(s) => s.champSelect.me.id")).toBe("Zed");
   await expect(page.locator(".view-live .lt-cs .lp-me")).toContainText("Zed");
+  await expect(page.getByRole("region", { name: "Demo controls" })).toHaveCount(0);
   await expect(pill).toHaveCount(0);
   await emit(page, "champ-select", null);
 

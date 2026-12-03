@@ -17,7 +17,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Guide: every champion in a searchable grid, with full ability details, best augments and tips.",
       "Settings: its own menu with search; screen reading and positions in Detection & layout; a live HUD preview beside the HUD settings.",
       "The HUD follows the League window on any monitor; level-ups show instantly; the respawn timer is smooth.",
-      "Demo stages: preview champ select, loading, in game, offers, dead and post-game from the Demo button.",
+      "Demo stages: preview champ select (hover a champion, lock it in, start over), loading, in game, offers, dead and post-game from the Demo button.",
       "Fixed: picked augments disappearing mid-game.",
     ],
   },

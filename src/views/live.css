@@ -458,3 +458,59 @@
   --sc-info: var(--blue);
   --sc-r: max(2px, calc(var(--radius) * 0.6));
 }
+
+/* Champ select demo stage: hover / lock in / reset a sample pick (marked as demo). */
+.demo-cs-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 12px;
+  background: var(--fr-accent-soft, rgba(255, 255, 255, 0.03));
+}
+.demo-cs-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.demo-cs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.demo-cs-badge .nav-demo-dot {
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+.demo-cs-status {
+  font-size: 13px;
+  font-weight: 600;
+}
+.demo-cs-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.demo-cs-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 340px;
+}
+.demo-cs-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.demo-cs-note {
+  margin: 0;
+}

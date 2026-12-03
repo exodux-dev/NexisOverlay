@@ -8,7 +8,7 @@ import type { PlayerProfile, RecentGame } from "../engine/sources/opggProfile";
 import type { StatCard } from "../engine/statPicks";
 import type { GameTimeline } from "../engine/timeline";
 import type { GameSnapshot, MatchRecord, PlayerItem, PlayerState, StaticData } from "../engine/types";
-import type { ChampSelectRaw, DemoKit, DemoStage } from "./store";
+import type { ChampSelectRaw, DemoKit, DemoPick, DemoStage } from "./store";
 
 interface DemoPlayer {
   champ: string;
@@ -82,9 +82,14 @@ export function demoGame(data: StaticData, stage: DemoStage = "game"): GameSnaps
 
 // ------------------------------------------------------------------ champ select
 
-/** Champ select as the League client reports it: your slot picking, hovering Ahri or locked in on her. */
-function demoChampSelect(data: StaticData, stage: "pick" | "hover" | "locked"): ChampSelectRaw {
+/** Your slot in the sample champ select: a champion hovered (pick intent) or locked in (DDragon ids). */
+/**
+ * Champ select as the League client reports it, with your slot as the demo controls set it:
+ * picking (nothing hovered), hovering a champion (championPickIntent) or locked in (championId).
+ */
+function demoChampSelect(data: StaticData, pick: DemoPick = {}): ChampSelectRaw {
   const key = (name: string) => findChampion(data, name)?.key ?? 0;
+  const keyOf = (id?: string) => (id ? (data.championsById.get(id)?.key ?? 0) : 0);
   const mate = (p: DemoPlayer, cellId: number, locked: boolean) => ({
     cellId,
     championId: locked ? key(p.champ) : 0,
@@ -94,10 +99,8 @@ function demoChampSelect(data: StaticData, stage: "pick" | "hover" | "locked"): 
     tagLine: TAG,
     nameVisibilityType: "VISIBLE",
   });
-  const me = {
-    ...mate(ME, 0, stage === "locked"),
-    ...(stage === "pick" ? { championPickIntent: 0 } : {}),
-  };
+  const locked = keyOf(pick.locked);
+  const me = { ...mate(ME, 0, false), championId: locked, championPickIntent: locked ? 0 : keyOf(pick.hover) };
   return {
     localPlayerCellId: 0,
     // Teammates: two locked in, two still hovering.
