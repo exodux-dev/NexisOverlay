@@ -85,7 +85,7 @@
 - **Fades during play:** mostly see-through while you play, fully visible when you're dead, can afford your next item, have a skill point or augments are on screen (opacity is adjustable).
 - **Level-up arrow** on League's own ability bar over the ability to level next (lines up with League's standard HUD; fine-tune it in Settings).
 - **CS per minute** (optional), colored against a target for your role on Summoner's Rift.
-- Drag and resize it anywhere (Ctrl+Shift+L); toggle, reorder or collapse each widget; fade or hide it when your mouse is over it.
+- Drag and resize it anywhere (Ctrl+Shift+L): the on-screen layout editor moves every overlay piece (HUD, augment badges, level-up arrow, notices) with snapping and guide lines; toggle, reorder or collapse each widget; fade or hide it when your mouse is over it.
 - **Shop view while dead:** opens up with the shop first and your respawn time.
 - **Augment badges** appear about half a second after the cards, above them; your pick is detected from the screen ("✓ Picked") and a short reminder covers the rest.
 - Optional power spike line: your next item spike and enemies close to finishing an item.
@@ -127,7 +127,7 @@ Nexis is fully portable: settings, history and caches stay in a `data` folder ne
 | --- | --- |
 | **`** (the key under Esc) | Open / close the overlay (works while League or Nexis is in front, so typing ` in other apps is untouched) |
 | **Ctrl+Shift+H** | Show / hide the in-game mini HUD |
-| **Ctrl+Shift+L** | Move and resize the mini HUD |
+| **Ctrl+Shift+L** | Edit the overlay layout on screen (drag every piece; Esc or Done saves) |
 | **Ctrl+Shift+X** | Scan the screen for augments now |
 | **Ctrl+K** | Command palette |
 

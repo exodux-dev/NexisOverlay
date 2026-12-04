@@ -7,8 +7,9 @@
 //!   * it is only `show()`n when hidden, and if Windows still hands it the foreground, the previous
 //!     foreground window (the game) gets it straight back.
 //!
-//! Layout editor ("edit HUD layout"): while on, the window takes mouse input so the panel can be
-//! dragged / resized. Click-through is always restored when it ends — via the Done button, the
+//! Layout editor ("edit HUD layout"): while on, the window takes mouse input so every overlay
+//! piece (HUD panel, tier badges, level-up arrow, notices) can be dragged / resized, and the
+//! arrow keys / Alt are reported to it (`EditKeys`). Click-through is always restored when it ends — via the Done button, the
 //! hotkey, Esc (polled, works without focus), a 3-minute timeout, or the foreground window changing
 //! (Alt+Tab, opening the overlay…).
 
@@ -122,6 +123,55 @@ pub fn poll_edit(app: &AppHandle, esc_now: bool, esc_was: bool, since: std::time
             set_edit(app, false, false);
         }
         _ => {}
+    }
+}
+
+/// Arrow keys (nudge the selected piece) and Alt (move without snapping) for the layout editor.
+/// The layer never takes keyboard focus, so while editing the hotkey poller reads these keys'
+/// state (GetAsyncKeyState, read-only, like Esc above) and reports them to the layer as events.
+/// Nothing is sent to the game or any other window.
+#[derive(Default)]
+pub struct EditKeys {
+    /// Per arrow (Left, Up, Right, Down): when it went down and when it last fired.
+    held: [Option<(std::time::Instant, std::time::Instant)>; 4],
+    alt: bool,
+}
+
+const ARROWS: [(i32, &str); 4] = [(0x25, "ArrowLeft"), (0x26, "ArrowUp"), (0x27, "ArrowRight"), (0x28, "ArrowDown")];
+/// Key repeat while an arrow is held: first repeat after this, then every `REPEAT_EVERY`.
+const REPEAT_AFTER: Duration = Duration::from_millis(350);
+const REPEAT_EVERY: Duration = Duration::from_millis(45);
+
+impl EditKeys {
+    /// One poller tick while editing. `down` reads a virtual key's state.
+    pub fn poll(&mut self, app: &AppHandle, down: impl Fn(i32) -> bool) {
+        let now = std::time::Instant::now();
+        let shift = down(0x10);
+        for (i, (vk, name)) in ARROWS.iter().enumerate() {
+            if !down(*vk) {
+                self.held[i] = None;
+                continue;
+            }
+            let fire = match self.held[i] {
+                None => {
+                    self.held[i] = Some((now, now));
+                    true
+                }
+                Some((since, last)) if now.duration_since(since) >= REPEAT_AFTER && now.duration_since(last) >= REPEAT_EVERY => {
+                    self.held[i] = Some((since, now));
+                    true
+                }
+                _ => false,
+            };
+            if fire {
+                let _ = app.emit("hud-edit-key", serde_json::json!({ "key": name, "shift": shift }));
+            }
+        }
+        let alt = down(0x12);
+        if alt != self.alt {
+            self.alt = alt;
+            let _ = app.emit("hud-edit-alt", alt);
+        }
     }
 }
 

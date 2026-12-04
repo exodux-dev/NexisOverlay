@@ -29,6 +29,7 @@ import { Card, Empty } from "../ui/controls";
 import { ToggleRow } from "./settingsUi";
 import { Icon } from "../ui/icons";
 import { toast } from "../ui/Toasts";
+import { hudOf } from "./hudSettings";
 import "./diagnostics.css";
 
 const POLL_MS = 2000;
@@ -228,7 +229,7 @@ export function DiagnosticsSection() {
     const s = getState();
     const extra = [
       `Mode setting: ${s.settings.mode} (last ${s.settings.lastMode}) · queue ${s.clientInfo?.queueId ?? "–"} · gameMode ${s.clientInfo?.gameMode ?? s.live?.gameMode ?? "–"}`,
-      `Scan region: x ${s.settings.scanRegion.x} y ${s.settings.scanRegion.y} w ${s.settings.scanRegion.w} h ${s.settings.scanRegion.h} · badge offset ${s.settings.badgeOffset}`,
+      `Scan region: x ${s.settings.scanRegion.x} y ${s.settings.scanRegion.y} w ${s.settings.scanRegion.w} h ${s.settings.scanRegion.h} · badge shift ${JSON.stringify(hudOf(s.settings).layout.badges)}`,
       `Hotkeys: ${diag?.hotkeys.map((h) => `${h.action}=${h.combo}${h.registered ? "" : ` [${h.error ?? "not registered"}${h.polled ? ", polled" : ""}]`}`).join(" | ") ?? "–"}`,
       `Web stats: ${s.settings.webStats ? webStatus : "off"}${webError ? ` (${webError})` : ""} · game data ${s.data?.version ?? "–"}`,
       `Window: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio} · screen ${screen.width}x${screen.height}`,

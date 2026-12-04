@@ -14,7 +14,7 @@ import { COMBOS_URL, parseCombos, type AugmentCombo } from "../engine/sources/co
 import { appendIntel, buildChanges, diffSnapshots, type IntelEvent } from "../engine/intel";
 import { scoreboardPower, type TeamPower } from "../engine/power";
 import { toast } from "../ui/Toasts";
-import { HUD_DEFAULTS, HUD_FULL_WIDGETS, activeHudPreset, hudPreset, normalizeHud, type HudSettings } from "../views/hudSettings";
+import { HUD_DEFAULTS, HUD_FULL_WIDGETS, activeHudPreset, hudPreset, migrateBadgeLayout, normalizeHud, type HudSettings } from "../views/hudSettings";
 import { parseTierList, tierListPatch, tierListUrl, type ChampionTierRow, type TierPosition } from "../engine/sources/tierlists";
 import { recordTierSnapshot } from "./tierHistory";
 import { recommendBuild, type BuildPlan } from "../engine/build";
@@ -274,6 +274,17 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
   const r = raw as Partial<Settings>;
   const s: Settings = { ...DEFAULT_SETTINGS, ...r, theme: { ...DEFAULT_THEME, ...(r.theme ?? {}) }, buildStyles: { ...(r.buildStyles ?? {}) }, hud: normalizeHud(r.hud) };
   s.collapsedCards = Array.isArray(r.collapsedCards) ? r.collapsedCards.filter((x): x is string => typeof x === "string").slice(0, 50) : [];
+  // Badge position / size moved into the HUD layout (per mode, set in the layout editor): a HUD
+  // without its own badge layout takes the old global values over, so nothing moves.
+  {
+    const legacy = { badgeOffset: r.badgeOffset, badgeScale: (r.theme as Partial<ThemeSettings> | undefined)?.badgeScale };
+    s.hud = migrateBadgeLayout(s.hud, r.hud, legacy);
+    const byMode = r.hudByMode;
+    if (byMode && typeof byMode === "object" && !Array.isArray(byMode)) {
+      s.hudByMode = {};
+      for (const [k, v] of Object.entries(byMode)) if (v && typeof v === "object") s.hudByMode[k as GameModeKind] = migrateBadgeLayout(normalizeHud(v), v, legacy);
+    }
+  }
   // v0.1 defaults collided with the NVIDIA overlay (Alt+Z) — move stored *old defaults* off it,
   // once, at startup (a user who deliberately picks Alt+Z later keeps it).
   // The HUD's default got leaner (next buy, skills, augments): a HUD whose widgets were never

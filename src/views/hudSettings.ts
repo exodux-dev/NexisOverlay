@@ -65,12 +65,33 @@ export interface HudSettings {
   hoverMode: HudHoverMode;
   /** Panel opacity while the mouse is over it ("fade"), 0.05..0.9. */
   hoverOpacity: number;
+  /** Where the other overlay pieces sit (set in the on-screen layout editor). */
+  layout: HudLayout;
 }
+
+/**
+ * Positions of the overlay pieces besides the HUD panel (which keeps `x` / `y` / `scale`) and the
+ * level-up arrow (which keeps `barX` / `barY` / `barGap`: League's ability bar). All screen fractions.
+ */
+export interface HudLayout {
+  /** Augment / stat tier badges: shift from their spot at the cards (fractions of width / height) + size. */
+  badges: { dx: number; dy: number; scale: number };
+  /** Top notices (pick reminder, reroll hint, "Picked"): top-center point of the row. */
+  notices: { x: number; y: number };
+}
+
+/** The pieces the layout editor can move. */
+export type HudElementId = "hud" | "badges" | "levelup" | "notices";
+export const HUD_ELEMENTS: HudElementId[] = ["hud", "badges", "levelup", "notices"];
+
+export const BADGE_SCALE = { min: 0.75, max: 1.5 } as const;
+export const BADGE_SHIFT = { min: -0.5, max: 0.5 } as const;
+export const LAYOUT_DEFAULTS: HudLayout = { badges: { dx: 0, dy: 0, scale: 1 }, notices: { x: 0.5, y: 0.005 } };
 
 export type HudHoverMode = "off" | "fade" | "hide";
 export const HUD_HOVER_OPACITY = { min: 0.05, max: 0.9 } as const;
 export const HUD_IDLE_OPACITY = { min: 0.05, max: 0.6 } as const;
-export const BAR = { x: { min: 0.3, max: 0.7 }, y: { min: 0.75, max: 0.995 }, gap: { min: 0.025, max: 0.09 } } as const;
+export const BAR = { x: { min: 0.2, max: 0.8 }, y: { min: 0.6, max: 0.995 }, gap: { min: 0.025, max: 0.09 } } as const;
 
 /** Screen position (px) of League's Q / W / E / R from the calibration (`barX` / `barY` / `barGap`). */
 export function abilitySlot(h: Pick<HudSettings, "barX" | "barY" | "barGap">, key: "Q" | "W" | "E" | "R", width: number, height: number): { x: number; y: number; size: number } {
@@ -126,6 +147,7 @@ export const HUD_DEFAULTS: HudSettings = {
   collapsed: false,
   hoverMode: "off",
   hoverOpacity: 0.25,
+  layout: LAYOUT_DEFAULTS,
 };
 
 export const HUD_SCALE = { min: 0.7, max: 1.6 } as const;
@@ -260,7 +282,74 @@ export function normalizeHud(raw: unknown): HudSettings {
     collapsed: bool("collapsed"),
     hoverMode: r.hoverMode === "fade" || r.hoverMode === "hide" ? r.hoverMode : "off",
     hoverOpacity: clampNum(r.hoverOpacity, HUD_HOVER_OPACITY.min, HUD_HOVER_OPACITY.max, HUD_DEFAULTS.hoverOpacity),
+    layout: normalizeLayout(r.layout),
   };
+}
+
+/** Stored (possibly missing / partial) `hud.layout` with defaults applied and values clamped. */
+export function normalizeLayout(raw: unknown): HudLayout {
+  const r = (raw && typeof raw === "object" ? raw : {}) as { badges?: unknown; notices?: unknown };
+  const b = (r.badges && typeof r.badges === "object" ? r.badges : {}) as Record<string, unknown>;
+  const n = (r.notices && typeof r.notices === "object" ? r.notices : {}) as Record<string, unknown>;
+  const D = LAYOUT_DEFAULTS;
+  return {
+    badges: {
+      dx: clampNum(b.dx, BADGE_SHIFT.min, BADGE_SHIFT.max, D.badges.dx),
+      dy: clampNum(b.dy, BADGE_SHIFT.min, BADGE_SHIFT.max, D.badges.dy),
+      scale: clampNum(b.scale, BADGE_SCALE.min, BADGE_SCALE.max, D.badges.scale),
+    },
+    notices: { x: clampNum(n.x, 0, 1, D.notices.x), y: clampNum(n.y, 0, 1, D.notices.y) },
+  };
+}
+
+/**
+ * Badge position / size used to be global settings (`badgeOffset`, `theme.badgeScale`). A stored
+ * HUD without its own badge layout takes them over, so the badges stay exactly where they were.
+ * `rawHud` is the HUD as stored (before defaults were applied).
+ */
+export function migrateBadgeLayout(h: HudSettings, rawHud: unknown, legacy: { badgeOffset?: unknown; badgeScale?: unknown }): HudSettings {
+  const stored = (rawHud as { layout?: { badges?: unknown } } | null | undefined)?.layout?.badges;
+  if (stored && typeof stored === "object") return h;
+  const badges = normalizeLayout({ badges: { dx: 0, dy: legacy.badgeOffset, scale: legacy.badgeScale } }).badges;
+  return { ...h, layout: { ...h.layout, badges } };
+}
+
+/** The layout fields of the HUD settings (what the layout editor changes). */
+export type HudLayoutFields = Pick<HudSettings, "position" | "x" | "y" | "scale" | "barX" | "barY" | "barGap" | "layout">;
+
+/** `h` with one piece (or every piece) back at its default place and size. */
+export function withReset(h: HudSettings, id: HudElementId | "all"): HudSettings {
+  const D = HUD_DEFAULTS;
+  switch (id) {
+    case "all":
+      return HUD_ELEMENTS.reduce((acc, e) => withReset(acc, e), h);
+    case "hud":
+      return { ...h, x: null, y: null, position: D.position, scale: D.scale };
+    case "levelup":
+      return { ...h, barX: D.barX, barY: D.barY, barGap: D.barGap };
+    case "badges":
+      return { ...h, layout: { ...h.layout, badges: { ...LAYOUT_DEFAULTS.badges } } };
+    case "notices":
+      return { ...h, layout: { ...h.layout, notices: { ...LAYOUT_DEFAULTS.notices } } };
+  }
+}
+
+/** `to` with the layout fields of `from` (everything else in `to`, e.g. widget toggles, is kept). */
+export function withLayoutOf(to: HudSettings, from: HudLayoutFields): HudSettings {
+  return { ...to, position: from.position, x: from.x, y: from.y, scale: from.scale, barX: from.barX, barY: from.barY, barGap: from.barGap, layout: from.layout };
+}
+
+export function sameLayout(a: HudLayoutFields, b: HudLayoutFields): boolean {
+  return (
+    a.position === b.position &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.scale === b.scale &&
+    a.barX === b.barX &&
+    a.barY === b.barY &&
+    a.barGap === b.barGap &&
+    JSON.stringify(a.layout) === JSON.stringify(b.layout)
+  );
 }
 
 /** `settings.hud` with defaults applied, for any settings object (typed or not). */
