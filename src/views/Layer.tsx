@@ -1,7 +1,8 @@
 // The "hud" window: a full-monitor, transparent, click-through layer drawn over the game.
-// It renders (1) tier badges under the in-game augment cards detected by OCR and
-// (2) the persistent mini HUD (MiniHud.tsx), which is also the only interactive part — and only
-// while its layout editor is open.
+// It renders (1) tier badges under the in-game augment cards detected by OCR,
+// (2) notices, the level-up arrow and (3) the persistent mini HUD (MiniHud.tsx). The layer is only
+// interactive while the on-screen layout editor (LayoutEditor.tsx) is open: it then draws sample
+// versions of every piece so each can be dragged into place.
 //
 // Riot policy: the HUD only shows static reference info (what to build next, the usual
 // skill order). It never issues real-time combat prompts.
@@ -13,11 +14,13 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { actions, devHooks, getState, registerDemo, useApp, useDerived } from "../app/store";
 import { rerollAdvice, type AugmentScore } from "../engine/augments";
 import type { OcrMatch } from "../engine/ocrMatch";
-import { statName, type StatCardScore } from "../engine/statPicks";
-import { MiniHud, useHudModel } from "./MiniHud";
-import { abilitySlotCss, hudOf } from "./hudSettings";
+import type { StatCardScore } from "../engine/statPicks";
+import { MiniHud, useHudEditing, useHudModel } from "./MiniHud";
+import { abilitySlotCss, hudOf, type HudLayout } from "./hudSettings";
 import * as bridge from "../bridge";
 import { collectMask } from "./captureMask";
+import { AbilityArrow, Badge, RerollIcon, SAMPLE_CARDS, badgeStyle, noticesStyle } from "./layerParts";
+import { LayoutEditor } from "./LayoutEditor";
 import "./layer.css";
 
 export { HudCard, hudHasContent, sampleHudModel, useHudModel, type HudModel } from "./MiniHud";
@@ -29,11 +32,10 @@ if (import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(
 
 const FADE_MS = 320;
 
-/** Badge anchor: above the scan region (clear of the reroll buttons under the cards) or below it. */
-function badgeAnchor(region: { y: number; h: number }, offset: number, placement: "above" | "below"): CSSProperties {
-  return placement === "below"
-    ? { top: `calc(${(region.y + region.h + offset) * 100}vh + 8px)` }
-    : ({ top: `calc(${(region.y + offset) * 100}vh - 8px)`, "--nl-shift": "-100%" } as CSSProperties);
+/** The badge layout (position shift + size) of the active HUD layout. */
+function useBadgeLayout(): HudLayout["badges"] {
+  const settingsObj = useApp((s) => s.settings);
+  return useMemo(() => hudOf(settingsObj).layout.badges, [settingsObj]);
 }
 
 export default function Layer() {
@@ -45,21 +47,32 @@ export default function Layer() {
 
   // The HUD window has its own copy of the settings: follow the language too (remount on change).
   const lang = useApp((s) => s.settings.language);
+  const settingsObj = useApp((s) => s.settings);
+  const layout = useMemo(() => hudOf(settingsObj).layout, [settingsObj]);
+  const editing = useHudEditing();
   setLanguage(lang);
+  // Badge size (and the notices, which share its unit) comes from the HUD layout.
+  const rootStyle = { "--badge-scale": String(layout.badges.scale) } as CSSProperties;
   return (
-    <div className="nl-root" aria-hidden="true" key={lang}>
+    <div className="nl-root" aria-hidden={editing ? undefined : "true"} key={lang} style={rootStyle}>
       <CaptureMask />
-      <AugmentBadges />
-      <StatBadges />
-      {/* One row at the top center: never stacks down into the badges (720p is tight). */}
-      <div className="nl-top-notices">
-        <PickReminder />
-        <PickedNotice />
-        <RerollNotice />
-      </div>
-      <LevelUpArrow />
-      <CalibrationPreview />
-      <MiniHud />
+      {editing ? (
+        <LayoutEditor />
+      ) : (
+        <>
+          <AugmentBadges />
+          <StatBadges />
+          {/* One row at the top center: never stacks down into the badges (720p is tight). */}
+          <div className="nl-top-notices" style={noticesStyle(layout.notices)}>
+            <PickReminder />
+            <PickedNotice />
+            <RerollNotice />
+          </div>
+          <LevelUpArrow />
+          <CalibrationPreview />
+          <MiniHud />
+        </>
+      )}
     </div>
   );
 }
@@ -113,7 +126,7 @@ interface Shown {
 function AugmentBadges() {
   const cards = useApp((s) => s.cards);
   const region = useApp((s) => s.settings.scanRegion);
-  const badgeOffset = useApp((s) => s.settings.badgeOffset);
+  const badges = useBadgeLayout();
   const placement = useApp((s) => s.settings.badgePlacement);
   const { offeredRanked } = useDerived();
 
@@ -139,7 +152,6 @@ function AugmentBadges() {
   }, [cards, offeredRanked]);
 
   if (!shown) return null;
-  const anchor = badgeAnchor(region, badgeOffset, placement);
   return (
     <div key={shown.key} className={`nl-badges ${visible ? "nl-in" : "nl-out"}`}>
       {shown.cards.map(({ card, score }, i) => (
@@ -148,7 +160,7 @@ function AugmentBadges() {
           name={card.augment.name}
           score={score}
           best={card.augment.name === shown.bestName}
-          style={{ left: `${(region.x + card.x * region.w) * 100}vw`, ...anchor, animationDelay: `${i * 70}ms` }}
+          style={{ ...badgeStyle(region, card.x, badges, placement), animationDelay: `${i * 70}ms` }}
         />
       ))}
     </div>
@@ -160,7 +172,7 @@ function AugmentBadges() {
 /** Stat Anvil offer: a badge under each stat card, the best one for your champion highlighted. */
 function StatBadges() {
   const region = useApp((s) => s.settings.scanRegion);
-  const badgeOffset = useApp((s) => s.settings.badgeOffset);
+  const badges = useBadgeLayout();
   const placement = useApp((s) => s.settings.badgePlacement);
   const { statOfferRanked } = useDerived();
   const [shown, setShown] = useState<StatCardScore[] | null>(null);
@@ -176,7 +188,6 @@ function StatBadges() {
     return () => window.clearTimeout(id);
   }, [statOfferRanked]);
   if (!shown) return null;
-  const anchor = badgeAnchor(region, badgeOffset, placement);
   const bestName = shown.length >= 2 ? shown[0].card.name : undefined;
   const ordered = [...shown].sort((a, b) => a.card.x - b.card.x);
   return (
@@ -187,7 +198,7 @@ function StatBadges() {
           name={s.card.name}
           stat={s}
           best={s.card.name === bestName}
-          style={{ left: `${(region.x + s.card.x * region.w) * 100}vw`, ...anchor, animationDelay: `${i * 70}ms` }}
+          style={{ ...badgeStyle(region, s.card.x, badges, placement), animationDelay: `${i * 70}ms` }}
         />
       ))}
     </div>
@@ -324,23 +335,6 @@ function LevelUpArrow() {
   return <AbilityArrow slot={abilitySlotCss(hud, key)} label={key} />;
 }
 
-function AbilityArrow({ slot, label, sample = false }: { slot: { left: string; top: string; size: string }; label: string; sample?: boolean }) {
-  return (
-    <div className={`nl-lvl-arrow ${sample ? "nl-lvl-sample" : ""}`} style={{ left: slot.left, top: slot.top, width: slot.size, height: slot.size }} aria-hidden="true">
-      <span className="nl-lvl-ring" />
-      <svg className="nl-lvl-chevron" viewBox="0 0 24 16">
-        <path d="M2 2l10 11L22 2" />
-      </svg>
-      {sample && <span className="nl-lvl-key">{label}</span>}
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ calibration preview
-
-/** Where sample badges sit (centres of three cards across the scan region). */
-const SAMPLE_CARDS = [1 / 6, 1 / 2, 5 / 6];
-
 /**
  * Settings → Diagnostics "Preview on HUD": outlines the scan region and draws sample badges where
  * real ones would appear, so the region / badge offset can be tuned against the actual game screen.
@@ -348,7 +342,7 @@ const SAMPLE_CARDS = [1 / 6, 1 / 2, 5 / 6];
 function CalibrationPreview() {
   const [on, setOn] = useState(false);
   const region = useApp((s) => s.settings.scanRegion);
-  const badgeOffset = useApp((s) => s.settings.badgeOffset);
+  const badges = useBadgeLayout();
   const placement = useApp((s) => s.settings.badgePlacement);
   const settingsObj = useApp((s) => s.settings);
   const hud = useMemo(() => hudOf(settingsObj), [settingsObj]);
@@ -369,7 +363,6 @@ function CalibrationPreview() {
     };
   }, []);
   if (!on) return null;
-  const anchor = badgeAnchor(region, badgeOffset, placement);
   return (
     <div className="nl-calib">
       <div className="nl-calib-region" style={{ left: `${region.x * 100}vw`, top: `${region.y * 100}vh`, width: `${region.w * 100}vw`, height: `${region.h * 100}vh` }}>
@@ -380,75 +373,9 @@ function CalibrationPreview() {
       ))}
       {!realCards &&
         SAMPLE_CARDS.map((x, i) => (
-          <Badge key={i} name={`Sample augment ${i + 1}`} best={false} style={{ left: `${(region.x + x * region.w) * 100}vw`, ...anchor }} />
+          <Badge key={i} name={`Sample augment ${i + 1}`} best={false} style={badgeStyle(region, x, badges, placement)} />
         ))}
     </div>
   );
 }
 
-function Badge({ name, score, stat: statPick, best, style }: { name: string; score?: AugmentScore; stat?: StatCardScore; best: boolean; style: CSSProperties }) {
-  const grade = statPick?.grade ?? score?.grade ?? "?";
-  const stat = statPick ? (
-    <>
-      {t("Stat pick")} <small>· {statPick.card.stats.map((id) => t(statName(id))).join(" + ")}</small>
-    </>
-  ) : score?.winRate ? (
-    <>
-      {(score.winRate.rate * 100).toFixed(1)}% {score.winRate.metric === "top4" ? "Top 4" : "WR"}{" "}
-      <small>
-        {score.winRate.pickRate !== undefined && <>· {(score.winRate.pickRate * 100).toFixed(1)}% {t("pick")} </>}·{" "}
-        {fmtGames(score.winRate.games)} {t(score.winRate.source === "personal" ? "of your games" : "games")}
-      </small>
-    </>
-  ) : score ? (
-    `${t("Score")} ${Math.round(score.score * 100)}`
-  ) : (
-    t("Not rated")
-  );
-  const reason = statPick ? statPick.reason : score?.reasons[0];
-  return (
-    <div className="nl-badge-pos" style={style}>
-      <div className={`nl-badge nl-g-${grade.toLowerCase()} ${best ? "nl-best" : ""}`}>
-        {best && (
-          <div className="nl-ribbon">
-            <Crown />
-            #1 PICK
-          </div>
-        )}
-        <div className="nl-grade">{grade}</div>
-        <div className="nl-body">
-          <div className="nl-name">{name}</div>
-          <div className="nl-stat">
-            {stat}
-          </div>
-          {reason && <div className="nl-reason">{te(reason)}</div>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function RerollIcon() {
-  return (
-    <svg className="nl-reroll-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 11a8 8 0 0 0-14.6-4.5L4 8" />
-      <path d="M4 3v5h5" />
-      <path d="M4 13a8 8 0 0 0 14.6 4.5L20 16" />
-      <path d="M20 21v-5h-5" />
-    </svg>
-  );
-}
-
-function Crown() {
-  return (
-    <svg className="nl-crown" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-1.8 10H4.8L3 8z" fill="currentColor" />
-    </svg>
-  );
-}
-
-function fmtGames(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-  return String(n);
-}

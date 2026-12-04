@@ -1,4 +1,4 @@
-// The persistent in-game mini HUD (drawn by the "hud" layer window) + its layout editor.
+// The persistent in-game mini HUD (drawn by the "hud" layer window).
 //
 // Widgets (each toggleable / reorderable in Settings → In-game overlay): shop advice ("buy now" /
 // "save for", falls back to the build plan's next item), core build progress, skill order (and the
@@ -8,11 +8,11 @@
 // Riot policy: build / shop / skill-order reference only — no timers, no hidden information, no
 // real-time combat prompts. Skill advice only says which ability the build levels next.
 //
-// Layout editor (hotkey, default Ctrl+Shift+L, or Settings → "Edit layout"): the backend lets the
-// window take mouse input, the panel gets a dashed outline + toolbar and can be dragged anywhere
-// (snapping to edges / center) and resized. Positions are saved as free-space fractions
-// (hudSettings.ts). Click-through always comes back: Done, the hotkey, Esc, a timeout, or a focus
-// change all end edit mode (src-tauri/src/hud.rs), and this window has its own timeout too.
+// Edit mode (hotkey, default Ctrl+Shift+L, or Settings → "Edit layout in game"): the backend lets
+// the window take mouse input and the layer swaps to the on-screen layout editor (LayoutEditor.tsx),
+// where this panel and every other overlay piece can be dragged. Click-through always comes back:
+// Done, the hotkey, Esc, a timeout, or a focus change all end edit mode (src-tauri/src/hud.rs), and
+// this window has its own timeout too (useHudEditing).
 
 import { t as tx } from "../i18n";
 import { t, tf } from "../i18n";
@@ -29,7 +29,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { actions, getState, useApp, useDerived } from "../app/store";
+import { useApp, useDerived } from "../app/store";
 import * as bridge from "../bridge";
 import { findAugment } from "../engine/augments";
 import { farmPace, type FarmPace } from "../engine/farm";
@@ -53,11 +53,8 @@ import {
   type HudPower,
 } from "./hudLogic";
 import {
-  HUD_DEFAULTS,
-  HUD_SCALE,
   WIDGET_FLAG,
   deathView,
-  dragToFrac,
   hudFrac,
   hudOf,
   type HudSettings,
@@ -68,9 +65,6 @@ import "./minihud.css";
 
 type Basic = "Q" | "W" | "E";
 
-/** Screen margin the panel keeps (px) — matches `--hud-m` in minihud.css. */
-const MARGIN = 14;
-const SNAP = 18;
 const EDIT_TIMEOUT_MS = 185_000;
 
 // ------------------------------------------------------------------ model
@@ -417,14 +411,11 @@ function widgetHasContent(w: HudWidget, m: HudModel, slim = false): boolean {
 
 // ------------------------------------------------------------------ in-game host (hud window)
 
-/** Mounted by Layer: the persistent HUD while in game, plus the layout editor. */
+/** Mounted by Layer: the persistent HUD while in game (the layout editor draws its own copy). */
 export function MiniHud() {
   const enabled = useApp((s) => s.settings.hudEnabled);
   const hotkey = useApp((s) => s.settings.hotkeyToggle);
-  const editKey = useApp((s) => s.settings.hotkeyHudEdit);
-  const hudKey = useApp((s) => s.settings.hotkeyHud);
   const settings = useApp((s) => s.settings);
-  const data = useApp((s) => s.data);
   const hud = useMemo(() => hudOf(settings), [settings]);
   const realGame = useApp((s) => s.live);
   const demo = useApp((s) => s.demo);
@@ -432,72 +423,56 @@ export function MiniHud() {
   const derivedGame = useDerived().game;
   const live = realGame ?? (demo ? derivedGame : null);
   const model = useHudModel();
-  const editing = useHudEditing();
   const cardsUp = useApp((s) => s.cards.length > 0 || s.statCards.length > 0);
   const shopOpen = useApp((s) => s.shopOpen);
 
-  if (!editing) {
-    if (!enabled || !(live || demo)) return null;
-    // Dead: full HUD with the shop first, so the back / death timer is used for shopping.
-    if (live?.me.dead && hud.deathShop) {
-      const banner = (
-        <div className="nl-dead" role="status">
-          <span className="nl-dead-dot" />
-          {t("Dead")}
-          {live.respawnIn ? (
-            <>
-              {" · "}
-              <RespawnCountdown seconds={live.respawnIn} />
-            </>
-          ) : (
-            ""
-          )}{" "}
-          · {t("shop now")}
-        </div>
-      );
-      return (
-        <HoverFade
-          hud={deathView(hud)}
-          model={model}
-          hotkey={hotkey}
-          banner={banner}
-        />
-      );
-    }
-    // Fade during normal play; fully visible when the game reports a reason to look.
-    const wake = hudWakeReason({
-      dead: live?.me.dead,
-      augmentCards: cardsUp,
-      // Your next core item, or any real purchase (800 g+) the shop suggests — not a lone component.
-      canBuy:
-        !!model.next?.affordable ||
-        !!model.shop?.buyNow.some(
-          (b) => b.affordable && b.cost >= MEANINGFUL_BUY,
-        ),
-      gameTime: live ? live.gameTime : 0,
-    });
-    // Shopping: show the HUD in full (what to buy).
-    const shopping = shopOpen;
+  if (!enabled || !(live || demo)) return null;
+  // Dead: full HUD with the shop first, so the back / death timer is used for shopping.
+  if (live?.me.dead && hud.deathShop) {
+    const banner = (
+      <div className="nl-dead" role="status">
+        <span className="nl-dead-dot" />
+        {t("Dead")}
+        {live.respawnIn ? (
+          <>
+            {" · "}
+            <RespawnCountdown seconds={live.respawnIn} />
+          </>
+        ) : (
+          ""
+        )}{" "}
+        · {t("shop now")}
+      </div>
+    );
     return (
       <HoverFade
-        hud={hud}
+        hud={deathView(hud)}
         model={model}
         hotkey={hotkey}
-        dim={hud.idleDim && !wake && !shopping}
+        banner={banner}
       />
     );
   }
-  // Editing: always show something to position, even outside a game or with the HUD toggled off.
-  const view = hudHasContent(hud, model) ? model : sampleHudModel(data);
+  // Fade during normal play; fully visible when the game reports a reason to look.
+  const wake = hudWakeReason({
+    dead: live?.me.dead,
+    augmentCards: cardsUp,
+    // Your next core item, or any real purchase (800 g+) the shop suggests — not a lone component.
+    canBuy:
+      !!model.next?.affordable ||
+      !!model.shop?.buyNow.some(
+        (b) => b.affordable && b.cost >= MEANINGFUL_BUY,
+      ),
+    gameTime: live ? live.gameTime : 0,
+  });
+  // Shopping: show the HUD in full (what to buy).
+  const shopping = shopOpen;
   return (
-    <HudEditor
+    <HoverFade
       hud={hud}
-      model={view}
+      model={model}
       hotkey={hotkey}
-      editKey={editKey}
-      hidden={!enabled}
-      hudKey={hudKey}
-      sample={view !== model}
+      dim={hud.idleDim && !wake && !shopping}
     />
   );
 }
@@ -578,7 +553,7 @@ function HoverFade({
 }
 
 /** Edit mode as reported by the backend (`hud-edit` events). */
-function useHudEditing(): boolean {
+export function useHudEditing(): boolean {
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -621,257 +596,6 @@ function useHudEditing(): boolean {
     };
   }, [editing]);
   return editing;
-}
-
-const saveHud = (patch: Partial<HudSettings>) =>
-  void actions.updateSettings({
-    hud: { ...hudOf(getState().settings), ...patch },
-  });
-
-interface Local {
-  x: number;
-  y: number;
-  scale: number;
-  snapX?: string;
-  snapY?: string;
-}
-
-interface DragState {
-  kind: "move" | "resize";
-  id: number;
-  dx: number;
-  dy: number;
-  startX: number;
-  startScale: number;
-  width: number;
-}
-
-function HudEditor({
-  hud,
-  model,
-  hotkey,
-  editKey,
-  hidden,
-  hudKey,
-  sample,
-}: {
-  hud: HudSettings;
-  model: HudModel;
-  hotkey: string;
-  editKey: string;
-  hidden: boolean;
-  hudKey: string;
-  sample: boolean;
-}) {
-  // Tooltips (portaled to <body>) would pop up under the cursor while dragging the panel.
-  useEffect(() => {
-    document.body.classList.add("nl-editing");
-    return () => document.body.classList.remove("nl-editing");
-  }, []);
-  const panel = useRef<HTMLDivElement>(null);
-  const drag = useRef<DragState | null>(null);
-  // Local copy while dragging (saved once on release, so settings aren't written per frame).
-  const [local, setLocalState] = useState<Local | null>(null);
-  const localRef = useRef<Local | null>(null);
-  const setLocal = (l: Local | null) => {
-    localRef.current = l;
-    setLocalState(l);
-  };
-  const frac = hudFrac(hud);
-  const cur = local ?? { ...frac, scale: hud.scale };
-  const view: HudSettings = { ...hud, x: cur.x, y: cur.y, scale: cur.scale };
-
-  const onDown = (kind: DragState["kind"]) => (e: ReactPointerEvent) => {
-    if (e.button !== 0 || !panel.current) return;
-    if (kind === "move" && (e.target as HTMLElement).closest("button")) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const r = panel.current.getBoundingClientRect();
-    drag.current = {
-      kind,
-      id: e.pointerId,
-      dx: e.clientX - r.left,
-      dy: e.clientY - r.top,
-      startX: e.clientX,
-      startScale: cur.scale,
-      width: r.width,
-    };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setLocal({ x: cur.x, y: cur.y, scale: cur.scale });
-  };
-  const onMove = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId || !panel.current) return;
-    const r = panel.current.getBoundingClientRect();
-    const screen = { width: window.innerWidth, height: window.innerHeight };
-    if (d.kind === "move") {
-      const res = dragToFrac(
-        {
-          left: e.clientX - d.dx,
-          top: e.clientY - d.dy,
-          width: r.width,
-          height: r.height,
-        },
-        screen,
-        MARGIN,
-        SNAP,
-      );
-      setLocal({
-        x: res.x,
-        y: res.y,
-        scale: localRef.current?.scale ?? d.startScale,
-        snapX: res.snapX,
-        snapY: res.snapY,
-      });
-    } else {
-      const scale =
-        Math.round(
-          Math.min(
-            HUD_SCALE.max,
-            Math.max(
-              HUD_SCALE.min,
-              d.startScale * ((d.width + (e.clientX - d.startX)) / d.width),
-            ),
-          ) * 100,
-        ) / 100;
-      const l = localRef.current;
-      if (l) setLocal({ ...l, scale });
-    }
-  };
-  const onUp = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    drag.current = null;
-    const l = localRef.current;
-    if (l) {
-      setLocal({ x: l.x, y: l.y, scale: l.scale }); // keep it (sans guides) until the save lands
-      saveHud(d.kind === "move" ? { x: l.x, y: l.y } : { scale: l.scale });
-    }
-  };
-  // Settings round-trip done: drop the local copy only once the saved values arrive (no jump).
-  useEffect(() => {
-    if (!drag.current) setLocal(null);
-  }, [hud.x, hud.y, hud.scale]);
-
-  const step = (d: number) =>
-    saveHud({
-      scale:
-        Math.round(
-          Math.min(HUD_SCALE.max, Math.max(HUD_SCALE.min, hud.scale + d)) * 100,
-        ) / 100,
-    });
-  const dragging = !!drag.current && drag.current.kind === "move";
-
-  return (
-    <div className="nl-edit">
-      <div className="nl-edit-scrim" />
-      {dragging && local?.snapX && (
-        <div className={`nl-guide nl-guide-v nl-g-${local.snapX}`} />
-      )}
-      {dragging && local?.snapY && (
-        <div className={`nl-guide nl-guide-h nl-g-${local.snapY}`} />
-      )}
-      <div className="nl-edit-banner">
-        <strong>{tx("Edit HUD layout")}</strong>
-        <span>
-          {tx(
-            "Drag the panel anywhere \u00b7 drag the corner to resize \u00b7 it snaps to edges and center",
-          )}
-        </span>
-        <span className="nl-edit-keys">
-          <span className="nl-kbd">Esc</span> or{" "}
-          <span className="nl-kbd">{editKey || "Done"}</span> to finish
-        </span>
-        {hidden && (
-          <span className="nl-edit-warn">
-            The HUD is switched off — <span className="nl-kbd">{hudKey}</span>{" "}
-            shows it in game
-          </span>
-        )}
-        {sample && (
-          <span className="nl-edit-note">
-            {tx("Sample content \u2014 your build shows here in game")}
-          </span>
-        )}
-      </div>
-      <HudCard
-        hud={view}
-        model={model}
-        hotkey={hotkey}
-        editing
-        panelRef={panel}
-        onPointerDown={onDown("move")}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        toolbar={
-          <div
-            className="nl-toolbar"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <span
-              className="nl-grip"
-              title="Drag to move"
-              onPointerDown={onDown("move")}
-            >
-              <GripIcon />
-              Move
-            </span>
-            <span className="nl-tb-group">
-              <button
-                type="button"
-                onClick={() => step(-0.05)}
-                aria-label="Smaller"
-              >
-                −
-              </button>
-              <span className="nl-tb-val">{Math.round(cur.scale * 100)}%</span>
-              <button
-                type="button"
-                onClick={() => step(0.05)}
-                aria-label="Bigger"
-              >
-                +
-              </button>
-            </span>
-            <button
-              type="button"
-              onClick={() => saveHud({ collapsed: !hud.collapsed })}
-            >
-              {hud.collapsed ? "Expand" : "Collapse"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                saveHud({
-                  x: null,
-                  y: null,
-                  position: HUD_DEFAULTS.position,
-                  scale: HUD_DEFAULTS.scale,
-                })
-              }
-            >
-              Reset
-            </button>
-            <button
-              type="button"
-              className="nl-tb-done"
-              onClick={() => void bridge.setHudEdit(false)}
-            >
-              Done
-            </button>
-          </div>
-        }
-        resizeHandle={
-          <span
-            className="nl-resize"
-            onPointerDown={onDown("resize")}
-            title="Drag to resize"
-          />
-        }
-      />
-    </div>
-  );
 }
 
 // ------------------------------------------------------------------ the card
@@ -957,8 +681,6 @@ export function HudCard({
     hud.collapsed && "nl-collapsed",
     inline && "nl-hud-inline",
     editing && "nl-hud-editing",
-    y < 0.3 && "nl-tb-under",
-    x > 0.5 && "nl-tb-right",
   ]
     .filter(Boolean)
     .join(" ");
@@ -1605,7 +1327,7 @@ function Coin() {
   );
 }
 
-function GripIcon() {
+export function GripIcon() {
   return (
     <svg className="nl-grip-ico" viewBox="0 0 10 16" aria-hidden="true">
       {[3, 8, 13].map((y) => (

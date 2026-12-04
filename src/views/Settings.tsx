@@ -499,6 +499,16 @@ function AppearanceSection() {
 
 /** Saves `settings.hud` (merged onto the latest stored value). */
 const updateHud = (patch: Partial<HudSettings>) => void actions.updateSettings({ hud: { ...hudOf(getState().settings), ...patch } });
+/** Tier badge position / size (part of the HUD layout, like in the on-screen editor). */
+const updateBadges = (patch: Partial<HudSettings["layout"]["badges"]>) => {
+  const h = hudOf(getState().settings);
+  updateHud({ layout: { ...h.layout, badges: { ...h.layout.badges, ...patch } } });
+};
+/** The HUD with the badges back at their default spot (size kept). */
+const badgeOffsetReset = (): HudSettings => {
+  const h = hudOf(getState().settings);
+  return { ...h, layout: { ...h.layout, badges: { ...h.layout.badges, dx: 0, dy: 0 } } };
+};
 
 const HUD_WIDGET_INFO: Record<HudWidget, { label: string; hint: string; tip: string }> = {
   shop: { label: "Shop", hint: "Your next buy and what you're saving for", tip: "What to buy on your next back and what you're saving for (falls back to the next build item)" },
@@ -791,8 +801,8 @@ function DetectionSection() {
   const s = useApp((st) => st.settings);
   const hud = hudOf(s);
   const [region, setRegion] = useDebounced(s.scanRegion, (scanRegion) => update({ scanRegion }));
-  const [offset, setOffset] = useDebounced(s.badgeOffset, (v) => update({ badgeOffset: v }));
-  const [badge, setBadge] = useDebounced(s.theme.badgeScale, (v) => updateTheme({ badgeScale: v }));
+  const [offset, setOffset] = useDebounced(hud.layout.badges.dy, (dy) => updateBadges({ dy }));
+  const [badge, setBadge] = useDebounced(hud.layout.badges.scale, (scale) => updateBadges({ scale }));
   const [barX, setBarX] = useDebounced(hud.barX, (v) => updateHud({ barX: v }), 120);
   const [barY, setBarY] = useDebounced(hud.barY, (v) => updateHud({ barY: v }), 120);
   const [barGap, setBarGap] = useDebounced(hud.barGap, (v) => updateHud({ barGap: v }), 120);
@@ -835,10 +845,10 @@ function DetectionSection() {
           title="Edit layout in game"
           hint={
             <>
-              {tr("Drag and resize the HUD in game")} · <Kbd>{s.hotkeyHudEdit || "—"}</Kbd>
+              {tr("Drag every overlay piece on screen: HUD, augment badges, level-up arrow, notices")} · <Kbd>{s.hotkeyHudEdit || "—"}</Kbd>
             </>
           }
-          tip="Or press the Edit HUD layout hotkey in game: drag the HUD anywhere, resize it from the corner, Esc when done."
+          tip="Or press the Edit HUD layout hotkey in game. Every piece gets a frame: drag it anywhere (it snaps to the edges, the center and the other pieces; hold Alt to move freely), resize it from the corner, nudge it with the arrow keys. Done or Esc saves and makes the overlay click-through again."
         >
           <button type="button" className="btn btn-primary btn-sm" onClick={edit}>
             <Icon name="spark" size={14} />
@@ -904,7 +914,7 @@ function DetectionSection() {
           </button>
         </Row>
         <Row title="Reset region & badge offset" hint="Scan region and badge offset back to defaults">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void actions.updateSettings({ scanRegion: DEFAULT_SETTINGS.scanRegion, badgeOffset: DEFAULT_SETTINGS.badgeOffset })}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void actions.updateSettings({ scanRegion: DEFAULT_SETTINGS.scanRegion, hud: badgeOffsetReset() })}>
             {tx("Reset region & offset")}
           </button>
         </Row>

@@ -551,6 +551,7 @@ fn spawn_hotkey_poller(app: AppHandle) {
         let mut was = [false; 4];
         let mut esc_was = false;
         let mut edit_since: Option<std::time::Instant> = None;
+        let mut edit_keys = hud::EditKeys::default();
         loop {
             // ~60 polls/s: a few GetAsyncKeyState calls each, far below even a fast tap's length.
             std::thread::sleep(std::time::Duration::from_millis(16));
@@ -561,9 +562,14 @@ fn spawn_hotkey_poller(app: AppHandle) {
                 let esc = hotkey_poll::vk_down(0x1B);
                 hud::poll_edit(&app, esc, esc_was, since);
                 esc_was = esc;
+                // Arrow-key nudges / Alt for the layout editor (the layer never has focus).
+                if state.hud_edit.load(Ordering::Relaxed) {
+                    edit_keys.poll(&app, hotkey_poll::vk_down);
+                }
             } else {
                 edit_since = None;
                 esc_was = false;
+                edit_keys = hud::EditKeys::default();
             }
             if state.hotkeys_suspended.load(Ordering::Relaxed) {
                 // Treat keys as already held: after recording a new combo it must be

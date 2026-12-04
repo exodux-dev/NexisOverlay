@@ -774,15 +774,17 @@ html.nexis-layer.nl-edit-on #root {
 .nl-root .nl-edit * {
   pointer-events: auto !important;
 }
-.nl-edit-scrim {
+/* Dim backdrop with a faint grid and the screen center lines: edit mode is obvious at a glance. */
+.nl-ed-scrim {
   position: fixed;
   inset: 0;
   background:
-    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(var(--nl-hl), 0.12) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(var(--nl-hl), 0.12) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    rgba(var(--nl-deep3), 0.42);
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(var(--nl-hl), 0.22) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(var(--nl-hl), 0.22) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    repeating-linear-gradient(90deg, rgba(var(--nl-tx), 0.05) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(var(--nl-tx), 0.05) 0 1px, transparent 1px 48px),
+    rgba(var(--nl-deep3), 0.45);
   box-shadow: inset 0 0 0 14px rgba(var(--nl-deep3), 0.2), inset 0 0 0 15px rgba(var(--nl-hl), 0.18);
-  cursor: default;
   animation: nl-scrim-in 200ms ease both;
 }
 @keyframes nl-scrim-in {
@@ -790,138 +792,202 @@ html.nexis-layer.nl-edit-on #root {
     opacity: 0;
   }
 }
-.nl-edit-banner {
+.nl-ed-content,
+.nl-ed-piece {
   position: fixed;
-  left: 50%;
-  top: 4vh;
-  translate: -50% 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.75em 1.4em 0.8em;
-  font-size: var(--u-base);
-  text-align: center;
-  color: var(--text);
-  background: linear-gradient(180deg, rgba(var(--nl-navy), 0.96), rgba(var(--nl-deep2), 0.96));
-  border: 1px solid var(--frame);
-  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(var(--nl-tx), 0.08);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  inset: 0;
 }
-.nl-edit-banner strong {
-  font-size: 0.82em;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.nl-edit-banner > span {
-  font-size: 0.8em;
-  color: var(--muted);
-}
-.nl-edit-banner .nl-kbd {
-  font-size: 0.9em;
-  color: var(--text);
-}
-.nl-edit-warn {
-  color: #f5c451 !important;
-}
-.nl-edit-note {
-  font-style: italic;
-}
-
-.nl-hud.nl-hud-editing {
-  cursor: grab;
-  outline: 1px dashed rgba(var(--nl-tx), 0.75);
-  outline-offset: 0.35em;
+/* Samples stand still (no pop-in / bobbing) so their frames sit exactly on them. */
+.nl-ed-content .nl-badge-pos,
+.nl-ed-content .nl-hud {
   animation: none;
 }
-.nl-hud.nl-hud-editing:active {
-  cursor: grabbing;
+.nl-ed-content .nl-hud.nl-hud-editing {
+  cursor: default;
+  outline: none;
 }
-.nl-resize {
-  position: absolute;
-  right: -0.75em;
-  bottom: -0.75em;
-  width: 1.1em;
-  height: 1.1em;
-  cursor: nwse-resize;
-  background:
-    linear-gradient(135deg, transparent 0 45%, var(--frame-hi) 45% 55%, transparent 55% 70%, var(--frame-hi) 70% 80%, transparent 80%),
-    rgba(var(--nl-deep), 0.9);
-  border: 1px solid var(--frame-hi);
+.nl-lvl-arrow.nl-lvl-idle .nl-lvl-ring {
+  border-color: rgba(var(--nl-ok-rgb), 0.55);
+  box-shadow: none;
 }
-.nl-toolbar {
-  position: absolute;
-  bottom: calc(100% + 0.9em);
-  left: -1px;
-  display: flex;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.25em;
-  font-size: 0.78em;
-  white-space: nowrap;
-  background: linear-gradient(180deg, rgba(var(--nl-navy), 0.98), rgba(var(--nl-deep2), 0.98));
-  border: 1px solid var(--frame-hi);
-  box-shadow: 0 0.4em 1.2em rgba(0, 0, 0, 0.6);
+
+.nl-ed-overlay {
+  position: fixed;
+  inset: 0;
+  font-size: var(--u-base);
   cursor: default;
 }
-.nl-tb-right .nl-toolbar {
-  left: auto;
-  right: -1px;
+
+/* Edit frame around each piece: drag anywhere on it; label + reset on top, resize at the corner. */
+.nl-ed-frame {
+  position: fixed;
+  border: 1px dashed rgba(var(--nl-tx), 0.7);
+  background: rgba(var(--nl-hl), 0.06);
+  cursor: grab;
+  touch-action: none;
 }
-.nl-tb-under .nl-toolbar {
+.nl-ed-frame:hover {
+  border-color: var(--frame-hi);
+  background: rgba(var(--nl-hl), 0.1);
+}
+.nl-ed-frame.is-selected {
+  border: 1px solid var(--frame-hi);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 0.8em rgba(var(--nl-hl), 0.35);
+}
+.nl-ed-frame.is-dragging {
+  cursor: grabbing;
+}
+.nl-ed-label {
+  position: absolute;
+  left: -1px;
+  bottom: calc(100% + 3px);
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.18em 0.25em 0.18em 0.4em;
+  font-size: 0.74em;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(var(--nl-navy), 0.97), rgba(var(--nl-deep2), 0.97));
+  border: 1px solid var(--line);
+  box-shadow: 0 0.3em 0.9em rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.nl-ed-frame.is-selected .nl-ed-label {
+  border-color: var(--frame-hi);
+}
+.nl-ed-frame.is-low .nl-ed-label {
   bottom: auto;
-  top: calc(100% + 0.9em);
+  top: calc(100% + 3px);
 }
-.nl-toolbar button {
+.nl-ed-name {
+  letter-spacing: 0.04em;
+}
+.nl-ed-size {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.nl-ed-off {
+  padding: 0 0.35em;
+  font-size: 0.85em;
+  color: #f5c451;
+  border: 1px solid rgba(245, 196, 81, 0.6);
+}
+.nl-ed-btn {
   font: inherit;
   font-weight: 700;
   color: var(--text);
-  padding: 0.3em 0.65em;
+  padding: 0.2em 0.55em;
   border: 1px solid var(--line);
   border-radius: 1px;
   background: linear-gradient(180deg, #1e2328, #0a0f15);
   cursor: pointer;
   text-shadow: none;
 }
-.nl-toolbar button:hover {
+.nl-ed-btn:hover {
   border-color: var(--frame-hi);
   color: #fff;
 }
-.nl-toolbar .nl-tb-done {
+.nl-ed-reset {
+  padding: 0.2em 0.45em;
+  line-height: 1;
+}
+.nl-ed-resize {
+  position: absolute;
+  right: -0.55em;
+  bottom: -0.55em;
+  width: 1.1em;
+  height: 1.1em;
+  cursor: nwse-resize;
+  background:
+    linear-gradient(135deg, transparent 0 45%, var(--frame-hi) 45% 55%, transparent 55% 70%, var(--frame-hi) 70% 80%, transparent 80%),
+    rgba(var(--nl-deep), 0.92);
+  border: 1px solid var(--frame-hi);
+}
+
+/* Snap guides: green for the screen (edges / center), gold for another piece. */
+.nl-ed-guide {
+  position: fixed;
+  border: 0 dashed rgba(var(--nl-ok-rgb), 0.9);
+  filter: drop-shadow(0 0 3px rgba(var(--nl-ok-rgb), 0.6));
+}
+.nl-ed-guide.is-element {
+  border-color: var(--frame-hi);
+  filter: drop-shadow(0 0 3px rgba(var(--nl-hl), 0.6));
+}
+.nl-ed-guide-x {
+  top: 0;
+  bottom: 0;
+  border-left-width: 1px;
+}
+.nl-ed-guide-y {
+  left: 0;
+  right: 0;
+  border-top-width: 1px;
+}
+
+/* Floating toolbar: between the augment cards and the ability bar, out of the way of both. */
+.nl-ed-bar {
+  position: fixed;
+  left: 50%;
+  top: 68vh;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.55em 0.8em 0.6em;
+  text-align: center;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(var(--nl-navy), 0.96), rgba(var(--nl-deep2), 0.96));
+  border: 1px solid var(--frame);
+  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(var(--nl-tx), 0.08);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  transition: opacity 150ms ease;
+}
+.nl-ed-overlay.is-dragging .nl-ed-bar {
+  opacity: 0.25;
+  pointer-events: none !important;
+}
+.nl-ed-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.82em;
+}
+.nl-ed-bar strong {
+  margin-right: 0.4em;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.nl-ed-snap.is-on {
+  border-color: rgba(var(--nl-ok-rgb), 0.8);
+  color: var(--nl-ok-hi);
+}
+.nl-ed-done {
   color: #021b1a;
   border-color: var(--nl-ok-hi);
   background: linear-gradient(180deg, var(--nl-ok-hi), var(--nl-ok));
 }
-.nl-toolbar .nl-tb-done:hover {
+.nl-ed-done:hover {
   color: #000;
   filter: brightness(1.08);
 }
-.nl-tb-group {
-  display: flex;
-  align-items: center;
-  gap: 0.15em;
-}
-.nl-tb-group button {
-  width: 1.9em;
-  padding: 0.3em 0;
-}
-.nl-tb-val {
-  min-width: 3em;
-  text-align: center;
-  font-weight: 700;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-}
-.nl-grip {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  padding: 0 0.5em 0 0.3em;
-  font-weight: 700;
+.nl-ed-hint {
+  font-size: 0.72em;
   color: var(--muted);
-  cursor: grab;
+}
+.nl-ed-warn {
+  font-size: 0.72em;
+  color: #f5c451;
+}
+.nl-ed-note {
+  font-size: 0.72em;
+  font-style: italic;
+  color: var(--muted);
 }
 .nl-grip-ico {
   width: 0.6em;
@@ -929,45 +995,10 @@ html.nexis-layer.nl-edit-on #root {
   fill: var(--gold);
 }
 
-/* snap guides */
-.nl-guide {
-  position: fixed;
-  border: 0 dashed rgba(var(--nl-ok-rgb), 0.85);
-  filter: drop-shadow(0 0 3px rgba(var(--nl-ok-rgb), 0.6));
-}
-.nl-guide-v {
-  top: 0;
-  bottom: 0;
-  border-left-width: 1px;
-}
-.nl-guide-h {
-  left: 0;
-  right: 0;
-  border-top-width: 1px;
-}
-.nl-guide-v.nl-g-start {
-  left: 14px;
-}
-.nl-guide-v.nl-g-center {
-  left: 50%;
-}
-.nl-guide-v.nl-g-end {
-  right: 14px;
-}
-.nl-guide-h.nl-g-start {
-  top: 14px;
-}
-.nl-guide-h.nl-g-center {
-  top: 50%;
-}
-.nl-guide-h.nl-g-end {
-  bottom: 14px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .nl-hud,
   .nl-key-up,
-  .nl-edit-scrim {
+  .nl-ed-scrim {
     animation-duration: 1ms;
     animation-iteration-count: 1;
   }
