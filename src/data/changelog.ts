@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Settings: its own menu with search; screen reading and positions in Detection & layout; a live HUD preview beside the HUD settings.",
       "The HUD follows the League window on any monitor; level-ups show instantly; the respawn timer is smooth.",
       "Demo stages: preview champ select (hover a champion, lock it in, start over), loading, in game, offers, dead and post-game from the Demo button.",
+      "Ctrl+Shift+L in game: drag the HUD, augment badges, level-up arrow and notices anywhere, with snapping.",
       "A new font: Inter, cleaner at small sizes.",
       "Fixed: picked augments disappearing mid-game.",
     ],
