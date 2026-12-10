@@ -2,11 +2,10 @@ import { Suspense, lazy, memo, useEffect, useState, type ComponentType } from "r
 import { useDiscordStatus } from "./app/discordStatus";
 import { setLanguage } from "./i18n";
 import { actions, getState, liveTabAvailable, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
-import { opggPosition } from "./engine/sources/opgg";
 import * as bridge from "./bridge";
 import { ChampSelectMini } from "./views/ChampSelectMini";
 import { CommandPalette } from "./ui/CommandPalette";
-import { TierListView } from "./views/TierList";
+import { TiersTab } from "./views/TierList";
 import { Spinner } from "./ui/controls";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Icon } from "./ui/icons";
@@ -71,32 +70,6 @@ function GuideView() {
     >
       <Guide />
     </Suspense>
-  );
-}
-
-function TiersTab({ d }: { d: Derived }) {
-  const mode = d.gameMode;
-  const tl = useApp((s) => s.tierLists[mode]);
-  const pos = useApp((s) => s.tierPosition ?? opggPosition(s.lastPosition) ?? "mid");
-  useEffect(() => {
-    void actions.loadTierList(mode);
-  }, [mode]);
-  return (
-    <TierListView
-      mode={mode}
-      rows={tl?.rows}
-      status={tl?.status ?? "loading"}
-      error={tl?.error}
-      patch={tl?.patch}
-      position={pos}
-      onPosition={actions.setTierPosition}
-      onPick={(id) => {
-        actions.setExploreChampion(id);
-        actions.setTab("build");
-      }}
-      onRefresh={() => void actions.loadTierList(mode, true)}
-      highlight={d.baseChampion ? [d.baseChampion.id] : []}
-    />
   );
 }
 

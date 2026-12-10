@@ -3,18 +3,84 @@
 .tl-view {
   container-type: inline-size;
 }
-.tl-card .card-head {
-  flex-wrap: wrap;
-  row-gap: 8px;
+/* ---------- mode tabs (above the card) */
+.tl-modes {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 3px;
+  border-radius: var(--r-md);
+  background: rgba(var(--bg-rgb), 0.45);
+  border: 1px solid var(--frame-subtle, var(--border));
 }
-.tl-tools {
+.tl-mode-tab {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display, inherit);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+.tl-mode-tab:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+.tl-mode-tab.active {
+  color: var(--gold-text, var(--text));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--frame-bright, var(--accent)) 16%, transparent), transparent);
+  border-color: var(--frame, var(--border-2));
+}
+.tl-mode-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tl-mode-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---------- filter bar */
+.tl-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: rgba(var(--bg-rgb), 0.35);
+  border: 1px solid var(--frame-subtle, var(--border));
+}
+.tl-bar-row {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 8px;
+}
+.tl-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 .tl-search {
-  width: 200px;
+  flex: 1 1 200px;
+  max-width: 320px;
 }
 .tl-clear {
   display: grid;
@@ -31,6 +97,11 @@
 .tl-clear:hover {
   color: var(--text);
 }
+.tl-layout .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .tl-refresh {
   width: 30px;
   height: 30px;
@@ -43,18 +114,65 @@
   min-width: 14px;
   height: 14px;
 }
+.tl-filters {
+  gap: 6px 10px;
+}
+.tl-chipset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tl-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+.tl-fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(var(--ink-rgb), 0.03);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.tl-fchip:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.tl-fchip.on {
+  color: var(--on-accent, #fff);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tl-fchip svg {
+  opacity: 0.85;
+}
+.tl-role-n {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
 
-/* ---------- sub line */
+/* ---------- source / patch / updated line */
 .tl-sub {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  margin: -2px 0 12px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
 }
-.tl-mode {
+.tl-src {
   color: var(--text-2);
   font-weight: 600;
 }
@@ -68,59 +186,6 @@
   margin-left: auto;
   color: var(--orange);
   font-weight: 600;
-}
-
-/* ---------- role tabs */
-.tl-roles {
-  display: flex;
-  gap: 2px;
-  margin: 0 0 12px;
-  padding: 3px;
-  border-radius: var(--r-md);
-  background: rgba(var(--bg-rgb), 0.45);
-  border: 1px solid var(--frame-subtle, var(--border));
-}
-.tl-role {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-display, inherit);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.12s, background 0.12s, border-color 0.12s;
-}
-.tl-role:hover {
-  color: var(--text);
-  background: var(--panel-2);
-}
-.tl-role.active {
-  color: var(--gold-text, var(--text));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--frame-bright, var(--accent)) 16%, transparent), transparent);
-  border-color: var(--frame, var(--border-2));
-}
-.tl-role svg {
-  opacity: 0.85;
-}
-.tl-role.active svg {
-  color: var(--frame-bright, var(--accent));
-  opacity: 1;
-}
-.tl-role-n {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- tier badges */
@@ -382,7 +447,7 @@
   text-overflow: ellipsis;
 }
 .tl-c-num {
-  width: 120px;
+  width: 100px;
   text-align: right !important;
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
@@ -402,31 +467,65 @@
 .tl-wr {
   font-weight: 700;
 }
-.tl-c-pick {
-  width: 150px;
+.tl-c-delta {
+  width: 84px;
 }
-.tl-pick {
+/* A number with a thin bar under it. */
+.tl-num {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  min-width: 56px;
 }
-.tl-pick-n {
-  min-width: 40px;
-  text-align: right;
+.tl-num-v {
+  line-height: 1.1;
 }
-.tl-pick-bar {
-  width: 54px;
-  height: 4px;
+.tl-nbar {
+  display: block;
+  width: 56px;
+  height: 3px;
   border-radius: 2px;
   background: var(--panel-3);
   overflow: hidden;
 }
-.tl-pick-bar span {
+.tl-nbar span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--frame-bright, var(--accent));
   opacity: 0.75;
+}
+.tl-nbar span.tl-up {
+  background: var(--green);
+}
+.tl-nbar span.tl-down {
+  background: var(--red);
+}
+.tl-nbar span.tl-bar-ban {
+  background: var(--red);
+  opacity: 0.55;
+}
+.tl-nbar span.tl-bar-games {
+  background: var(--muted);
+  opacity: 0.6;
+}
+.tl-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.tl-delta-up {
+  color: var(--green);
+}
+.tl-delta-down {
+  color: var(--red);
+}
+.tl-na {
+  color: var(--faint);
 }
 
 /* ---------- tooltip */
@@ -446,6 +545,40 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+.tl-tt-tags {
+  margin: -2px 0 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tl-tt-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+}
+.tl-tt-roles-h {
+  width: 100%;
+  color: var(--muted);
+}
+.tl-tt-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+}
+.tl-tt-role.on {
+  color: var(--text);
+  font-weight: 650;
+}
+.tl-tt-role .tl-badge-sm {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
 }
 .tl-tt-foot {
   padding-top: 5px;
@@ -473,28 +606,39 @@
 
 /* ---------- compact widths */
 @container (max-width: 760px) {
-  .tl-search {
-    width: 150px;
-  }
-  .tl-role {
+  .tl-mode-tab {
     padding: 0 6px;
-    gap: 5px;
+    font-size: 12px;
+  }
+  .tl-fchip {
+    padding: 0 8px;
   }
   .tl-role-n {
     display: none;
   }
-  .tl-c-pick .tl-pick-bar {
+  .tl-nbar {
+    width: 44px;
+  }
+  .tl-num {
+    min-width: 44px;
+  }
+  .tl-c-num {
+    width: 76px;
+  }
+  .tl-c-delta {
+    width: 66px;
+  }
+  .tl-c-games {
     display: none;
   }
-  .tl-c-num,
-  .tl-c-pick {
-    width: 84px;
-  }
   .tl-c-rank {
-    width: 36px;
+    width: 32px;
+  }
+  .tl-c-tier {
+    width: 44px;
   }
   .tl-table td,
   .tl-table thead th {
-    padding: 0 8px;
+    padding: 0 7px;
   }
 }

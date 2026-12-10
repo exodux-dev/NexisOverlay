@@ -497,6 +497,8 @@ export interface State {
   tierLists: Partial<Record<GameModeKind, TierListState>>;
   /** Role shown on the Summoner's Rift tier list (defaults to your champ-select role). */
   tierPosition?: TierPosition;
+  /** Mode picked on the Tiers tab's own mode tabs; only while the app's mode is still `base`. */
+  tierView?: { mode: GameModeKind; base: GameModeKind };
   /** Last role from champ select (used to pick the right OP.GG build on Summoner's Rift). */
   lastPosition?: string;
   statsError?: string;
@@ -1048,6 +1050,10 @@ export const actions = {
   },
   setTierPosition(position: TierPosition) {
     set({ tierPosition: position });
+  },
+  /** Show another mode's tier list on the Tiers tab (the app's own mode setting stays as it is). */
+  setTierViewMode(mode: GameModeKind) {
+    set({ tierView: { mode, base: effectiveMode(state) } });
   },
   setMode(mode: "auto" | GameModeKind) {
     return actions.updateSettings({ mode });
