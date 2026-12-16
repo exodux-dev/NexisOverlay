@@ -19,6 +19,8 @@ async function editOn(page: Page) {
 
 async function openEditor(start: (o: { path: string }) => Promise<Page>) {
   const page = await start({ path: "/?view=hud" });
+  // Measure with the final font: a late font swap changes the width of the centered pieces.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await editOn(page);
   for (const el of ["hud", "badges", "levelup", "notices"]) await expect(page.locator(`.nl-ed-frame[data-el="${el}"]`)).toBeVisible();
   return page;
@@ -71,7 +73,8 @@ test("layout editor: drag a piece, Done saves and leaves edit mode", async ({ st
   expect(after.layout.notices.x).toBeCloseTo(before.layout.notices.x - 236 / 1180, 3);
   expect(after.layout.notices.y).toBeCloseTo(before.layout.notices.y + 152 / 760, 3);
   const moved = await boxOf(page, "notices");
-  expect(moved.x - b.x).toBeCloseTo(-236, 0);
+  // Centers, not left edges: the notices piece is centered on its x.
+  expect(moved.x + moved.width / 2 - (b.x + b.width / 2)).toBeCloseTo(-236, 0);
   expect(moved.y - b.y).toBeCloseTo(152, 0);
 
   // Badges: drag + resize from the corner
@@ -127,7 +130,10 @@ test("layout editor: arrow keys nudge, reset puts pieces back", async ({ start }
   await expect(frame(page, "notices")).toHaveClass(/is-selected/);
   await page.keyboard.press("Shift+ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => (await boxOf(page, "notices")).x - n.x).toBeCloseTo(11, 0);
+  await expect.poll(async () => {
+    const m = await boxOf(page, "notices");
+    return m.x + m.width / 2 - (n.x + n.width / 2);
+  }).toBeCloseTo(11, 0);
   await expect.poll(async () => (await saved(page))?.layout?.notices?.x ?? 0).toBeCloseTo(0.5 + 11 / 1180, 3);
 
   // move the badges too, then reset just the notices
