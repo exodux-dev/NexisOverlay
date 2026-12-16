@@ -21,6 +21,7 @@ import { recommendBuild, type BuildPlan } from "../engine/build";
 import { buildItemSetBlocks, buildRunePage, itemSetTitle } from "../engine/importLeague";
 import { mergeChoice, migrateChoice, needsMigration, runeKey, runeOptions, spellKey, spellOptions, type BuildChoice, type ChoiceValue } from "../engine/options";
 import { personalChampionStats } from "../engine/history";
+import { patchOf } from "../engine/profile";
 import { stepTimeline, type GameTimeline, type TimelineRecorder } from "../engine/timeline";
 import { datasetMode, historyForMode, modeFromGameMode, type GameModeKind } from "../engine/mode";
 import { activeRoles, applyRoles, assignRole, NO_OVERRIDES, playerKey, roleGameKey, type RoleOverrides } from "../engine/roles";
@@ -1577,6 +1578,7 @@ async function recordMatch(snap: GameSnapshot) {
     augments: [...state.myAugments],
     enemies: snap.enemies.map((e) => e.champion?.id ?? e.championName),
     gameMode: snap.gameMode,
+    ...gameExtras(snap),
     ...(timelineRec?.timeline.samples.length ? { timeline: timelineRec.timeline } : {}),
   };
   // Never record the same game twice (e.g. the end screen still answering after a lost poll).
@@ -1585,6 +1587,13 @@ async function recordMatch(snap: GameSnapshot) {
   );
   if (dup) return;
   await saveGameRecord(rec);
+}
+
+/** Your team's kills (for kill participation) and the patch (the game data's version), when known. */
+function gameExtras(snap: GameSnapshot): Pick<MatchRecord, "teamKills" | "patch"> {
+  const teamKills = snap.me.kills + snap.allies.reduce((n, p) => n + (p.kills || 0), 0);
+  const patch = patchOf(state.data?.version);
+  return { ...(teamKills > 0 ? { teamKills } : {}), ...(patch ? { patch } : {}) };
 }
 
 /** Add a finished game to History and open its post-game summary (if that's on). */
@@ -1620,6 +1629,9 @@ async function recoverUnrecordedGame(snap: GameSnapshot, augments: string[], tim
         augments,
         enemies: snap.enemies.map((e) => e.champion?.id ?? e.championName),
         items: found.items.length ? found.items : snap.me.items.map((it) => it.id),
+        // The client's patch (the game's own version) wins over the game data's.
+        ...gameExtras(snap),
+        ...(found.patch ? { patch: found.patch } : {}),
         ...(timeline?.samples.length ? { timeline } : {}),
       });
       bridge.diagNote("ui", `recorded ${champ.id} from the client's match history (no game-over event seen)`);

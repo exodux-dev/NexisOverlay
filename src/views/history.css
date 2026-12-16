@@ -1,6 +1,7 @@
 /* ==================================================================
-   History view (prefix hi-): personal profile — summary, trend,
-   champions, best augments / items and an expandable match list.
+   History pieces (prefix hi-) used by the Profile tab: chart, tables,
+   win bars, augment chips, item slots, match rows, Manage history
+   menu, Clear dialog and the empty state. Layout lives in profile.css.
    ================================================================== */
 
 .hi-view {
@@ -41,171 +42,11 @@ span.hi-sub:not(:only-child) {
   gap: 10px 16px;
   flex-wrap: wrap;
 }
-.hi-filters,
-.hi-actions {
+.hi-filters {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-.hi-actions {
-  gap: 8px;
-  margin-left: auto;
-}
-.hi-search {
-  width: 180px;
-}
-.hi-search-clear {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--panel-3);
-  color: var(--text-2);
-  cursor: pointer;
-}
-.hi-focus-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 9px 0 4px;
-  border-radius: 999px;
-  border: 1px solid var(--frame);
-  background: color-mix(in srgb, var(--frame-bright) 10%, transparent);
-  color: var(--gold-text);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.hi-focus-chip:hover {
-  border-color: var(--frame-bright);
-}
-.hi-act-danger:hover {
-  color: var(--red-text);
-  border-color: color-mix(in srgb, var(--red) 45%, transparent);
-}
-.hi-confirm {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 4px 2px 10px;
-  border-radius: var(--r-md);
-  border: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
-  background: rgba(248, 113, 113, 0.08);
-}
-
-/* ------------------------------------------------------------------ summary */
-
-.hi-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: calc(14px * var(--d));
-}
-.hi-summary {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  grid-template-rows: auto auto;
-  gap: 14px 0;
-  padding: 16px 18px;
-  align-content: center;
-}
-.hi-summary > div {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.hi-sum-wr {
-  flex-direction: row !important;
-  align-items: center;
-  gap: 12px !important;
-  padding-right: 18px;
-}
-.hi-sum-wr > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.hi-sum-cell {
-  padding: 0 18px;
-  border-left: 1px solid var(--border);
-  justify-content: center;
-}
-.hi-summary:has(.hi-sum-cs) {
-  grid-template-columns: auto auto auto auto;
-}
-.hi-sum-form {
-  grid-column: 1 / -1;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.hi-form-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.hi-big {
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-.hi-mid-num {
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 650;
-  line-height: 1.15;
-  color: var(--gold-text);
-  font-variant-numeric: tabular-nums;
-}
-.hi-mid-num.hi-good {
-  color: var(--hi-good);
-}
-.hi-mid-num.hi-bad {
-  color: var(--hi-bad);
-}
-.hi-donut {
-  flex: none;
-}
-.hi-donut-track {
-  fill: none;
-  stroke: rgba(var(--ink-rgb), 0.08);
-  stroke-width: 6;
-}
-.hi-donut-arc {
-  fill: none;
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke: currentColor;
-  transition: stroke-dasharray 0.4s var(--ease);
-}
-.hi-form {
-  display: grid;
-  grid-template-columns: repeat(20, minmax(0, 1fr));
-  gap: 3px;
-  margin-top: 6px;
-}
-.hi-form-cell {
-  height: 16px;
-  border-radius: 3px;
-  background: rgba(var(--ink-rgb), 0.05);
-}
-.hi-form-cell.w {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hi-good) 85%, white), color-mix(in srgb, var(--hi-good) 70%, black));
-}
-.hi-form-cell.l {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hi-bad) 85%, white), color-mix(in srgb, var(--hi-bad) 65%, black));
-  opacity: 0.85;
-}
-.hi-form-cell.e {
-  border: 1px dashed rgba(var(--ink-rgb), 0.08);
-  background: transparent;
 }
 
 /* ------------------------------------------------------------------ trend chart */
@@ -297,32 +138,9 @@ span.hi-sub:not(:only-child) {
 
 /* ------------------------------------------------------------------ champions + side */
 
-.hi-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(260px, 1fr);
-  gap: calc(14px * var(--d));
-  align-items: start;
-}
-.hi-side {
-  display: flex;
-  flex-direction: column;
-  gap: calc(14px * var(--d));
-  min-width: 0;
-}
 .hi-table-wrap {
   container: hi-table / inline-size;
   overflow-x: auto;
-}
-/* The Champions table fits its card: less important columns step aside as it narrows. */
-@container hi-table (max-width: 700px) {
-  .hi-table .hi-col-items {
-    display: none;
-  }
-}
-@container hi-table (max-width: 560px) {
-  .hi-table .hi-col-aug {
-    display: none;
-  }
 }
 .hi-table {
   width: 100%;
@@ -357,30 +175,6 @@ span.hi-sub:not(:only-child) {
 .hi-table td.num {
   text-align: right;
 }
-.hi-sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.hi-sort:hover,
-.hi-sort.active {
-  color: var(--title);
-}
-.hi-sort-caret {
-  font-size: 9px;
-  opacity: 0;
-}
-.hi-sort.active .hi-sort-caret {
-  opacity: 1;
-}
 .hi-table td {
   padding: 7px 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
@@ -405,17 +199,6 @@ span.hi-sub:not(:only-child) {
 .hi-table tbody tr:focus-visible {
   outline-offset: -2px;
 }
-.hi-cell-champ {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.hi-cell-champ > span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
 .hi-champ-name {
   display: block;
   font-weight: 600;
@@ -435,28 +218,8 @@ span.hi-sub:not(:only-child) {
   font-weight: 650;
   font-size: 12.5px;
 }
-.hi-kda-cell {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-weight: 600;
-}
-.hi-col-aug {
-  width: 1%;
-}
-.hi-col-aug .tip-anchor {
-  display: flex;
-  max-width: 132px;
-}
-.hi-col-aug .hi-aug {
-  max-width: 132px;
-}
 .hi-table .hi-wrbar {
   width: 48px;
-}
-.hi-table td.hi-col-items,
-.hi-table th.hi-col-items {
-  width: 1%;
 }
 .hi-wrbar {
   position: relative;
@@ -492,15 +255,6 @@ span.hi-sub:not(:only-child) {
   bottom: 0;
   width: 1px;
   background: rgba(var(--ink-rgb), 0.3);
-}
-
-.hi-scope {
-  font-size: 11.5px;
-  color: var(--text-2);
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .hi-best-list {
   list-style: none;
@@ -705,17 +459,6 @@ span.hi-sub:not(:only-child) {
   font-size: 13.5px;
   white-space: nowrap;
 }
-.hi-m-augs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-.hi-m-augs .hi-aug {
-  flex: 0 1 auto;
-  max-width: 150px;
-}
 .hi-more {
   flex: none;
   font-size: 11px;
@@ -732,30 +475,11 @@ span.hi-sub:not(:only-child) {
   transform: rotate(180deg);
   color: var(--title);
 }
-
-.hi-match-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 14px 22px;
-  padding: 12px 16px 14px 19px;
-  background: rgba(var(--bg-rgb), 0.32);
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  animation: hi-open 0.18s var(--ease);
-}
 @keyframes hi-open {
   from {
     opacity: 0;
     transform: translateY(-3px);
   }
-}
-.hi-md-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.hi-md-sec:first-child {
-  grid-row: span 2;
 }
 .hi-md-items {
   display: grid;
@@ -800,31 +524,6 @@ span.hi-sub:not(:only-child) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hi-md-foot {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-}
-.hi-more-btn {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background: transparent;
-  color: var(--title);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-.hi-more-btn:hover {
-  background: var(--panel-2);
-}
 
 /* ------------------------------------------------------------------ empty */
 
@@ -861,107 +560,6 @@ span.hi-sub:not(:only-child) {
 .hi-empty-actions {
   display: flex;
   justify-content: center;
-}
-
-/* ------------------------------------------------------------------ responsive */
-
-@container hi-view (max-width: 1000px) {
-  .hi-match-row {
-    grid-template-columns: 70px minmax(140px, 1fr) minmax(120px, auto) auto 20px;
-  }
-  .hi-m-augs {
-    display: none;
-  }
-}
-@container hi-view (max-width: 900px) {
-  .hi-top,
-  .hi-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hi-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-@container hi-view (max-width: 760px) {
-  .hi-col-aug {
-    display: none;
-  }
-  .hi-match-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hi-md-sec:first-child {
-    grid-row: auto;
-  }
-}
-@container hi-view (max-width: 640px) {
-  .hi-side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hi-col-items {
-    display: none;
-  }
-  .hi-match-row {
-    grid-template-columns: 62px minmax(0, 1fr) minmax(110px, auto) 20px;
-  }
-  .hi-m-items {
-    display: none;
-  }
-}
-
-/* game timeline (match detail) */
-.hi-md-timeline {
-  grid-column: 1 / -1;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-}
-
-.hi-col-cs {
-  white-space: nowrap;
-}
-@media (max-width: 760px) {
-  .hi-col-cs {
-    display: none;
-  }
-}
-
-.hi-spark {
-  display: block;
-  margin: 2px 0 1px;
-  overflow: visible;
-}
-.hi-spark polyline {
-  stroke: var(--accent);
-}
-.hi-spark circle {
-  fill: var(--accent);
-}
-.hi-spark-up polyline,
-.hi-spark-up circle {
-  stroke: var(--green, #34d399);
-  fill: none;
-}
-.hi-spark-up circle {
-  fill: var(--green, #34d399);
-}
-
-/* Four stats don't fit a narrow summary: two per row instead (win rate | KDA, streak | CS). */
-.hi-summary-wrap {
-  container: hi-sum / inline-size;
-  min-width: 0;
-}
-.hi-summary-wrap > .hi-summary {
-  height: 100%;
-}
-@container hi-sum (max-width: 600px) {
-  .hi-summary:has(.hi-sum-cs) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .hi-summary:has(.hi-sum-cs) > .hi-sum-cell:nth-child(3) {
-    border-left: 0;
-    padding-left: 0;
-  }
 }
 
 /* Manage history menu */
@@ -1123,8 +721,4 @@ span.hi-sub:not(:only-child) {
   color: var(--muted);
   border: 1px solid var(--border);
   vertical-align: 1px;
-}
-/* Spare table width goes to the champion column, not a gap in the middle. */
-.hi-table th.hi-th-champ {
-  width: 34%;
 }

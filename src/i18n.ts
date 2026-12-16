@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { DICT_BUILD } from "./i18nBuild";
 import { DICT_ENGINE } from "./i18nEngine";
+import { DICT_PROFILE } from "./i18nProfile";
 
 export type Lang = "en" | "es" | "pt";
 export const LANGUAGES: Array<{ value: Lang; label: string }> = [
@@ -45,6 +46,7 @@ export function tn(n: ReactNode): ReactNode {
 const DICT: Record<string, [string, string]> = {
   ...DICT_ENGINE,
   ...DICT_BUILD,
+  ...DICT_PROFILE,
   // Menu bar / tabs
   "Live game||nav": ["En vivo", "Ao vivo"],
   "All||class": ["Todas", "Todas"],

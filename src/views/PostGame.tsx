@@ -24,6 +24,8 @@ import { Icon } from "../ui/icons";
 import { AugmentTip } from "../ui/GameTips";
 import { GameTimelinePanel } from "./GameTimeline";
 import { compareToUsual } from "../engine/gameReport";
+import { matchAwards } from "../engine/profile";
+import { AwardBadges } from "./profileParts";
 import { ItemIcon } from "../ui/ItemIcon";
 import { Tip } from "../ui/Tip";
 import { useDialogFocus } from "../ui/useDialogFocus";
@@ -34,6 +36,7 @@ const SPLASH = "https://ddragon.leagueoflegends.com/cdn/img/champion/centered";
 interface Props {
   record: MatchRecord;
   onClose: () => void;
+  /** "View in Profile": open this game's match page. */
   onOpenHistory: () => void;
 }
 
@@ -204,6 +207,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   }, [history, record]);
 
   const usual = useMemo(() => compareToUsual(record, history, data), [record, history, data]);
+  const awards = useMemo(() => matchAwards(record, history), [record, history]);
   const name = champ?.name ?? record.champion;
   const ratio = record.deaths === 0 ? record.kills + record.assists : (record.kills + record.assists) / record.deaths;
   const ratioDelta = champStats.ratioBefore !== undefined ? ratio - champStats.ratioBefore : undefined;
@@ -228,6 +232,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                 {win ? tx("Victory") : tx("Defeat")}
               </h2>
               <span className="pg-champ">{name}</span>
+              {awards.length > 0 && <AwardBadges awards={awards} champion={name} size="md" />}
             </div>
             <div className="pg-kda">
               <span className="pg-kda-line tnum">
@@ -423,10 +428,12 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
                 <Icon name="external" size={14} /> {tx("Copy OP.GG link")}
               </button>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>
-              <Icon name="history" size={14} />
-              {tx("Open history")}
-            </button>
+            {!demo && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory} title={tx("Open this game's page in Profile")}>
+                <Icon name="history" size={14} />
+                {tx("View in Profile")}
+              </button>
+            )}
             <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
               {tx("Done")}
             </button>

@@ -3,6 +3,7 @@
 // name against the loaded Data Dragon data so ids / icons always match the patch.
 // Nothing here is saved anywhere: the store shows it while a demo stage is picked (see DemoKit).
 
+import { patchOf } from "../engine/profile";
 import { findChampion, findItem } from "../engine/staticData";
 import type { PlayerProfile, RecentGame } from "../engine/sources/opggProfile";
 import type { StatCard } from "../engine/statPicks";
@@ -240,6 +241,8 @@ function demoPostGame(data: StaticData): MatchRecord {
     augments: [...OWNED, ...OFFERED.slice(0, 2)],
     enemies: ENEMIES.map((p) => findChampion(data, p.champ)?.id ?? p.champ),
     gameMode: "KIWI",
+    teamKills: 30,
+    ...(patchOf(data.version) ? { patch: patchOf(data.version) } : {}),
     timeline,
   };
 }
