@@ -23,6 +23,7 @@ const SECTIONS: Section[] = [
   { tab: "guide", label: "Guide", icon: "book" },
   { tab: "tiers", label: "Tiers", icon: "tiers" },
   { tab: "history", label: "Profile", icon: "history" },
+  { tab: "overlays", label: "Overlays", icon: "layers" },
 ];
 
 /** The tab a menu entry stands for (the old Champ select / Players tabs live on the Live game page). */

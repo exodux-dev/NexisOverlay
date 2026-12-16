@@ -29,6 +29,7 @@ const TABS: Array<{ tab: Tab; label: string; icon: IconName; keywords?: string }
   { tab: "tiers", label: "Tier list", icon: "tiers" },
   { tab: "enemies", label: "Players", icon: "enemies" },
   { tab: "history", label: "Profile", icon: "history", keywords: "Profile History" },
+  { tab: "overlays", label: "Overlays", icon: "layers", keywords: "Overlays HUD in-game badges pick bar Discord" },
   { tab: "settings", label: "Settings", icon: "settings" },
 ];
 

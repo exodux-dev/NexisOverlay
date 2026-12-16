@@ -44,7 +44,10 @@ import type { ChampionSpell } from "../engine/types";
 import { useEffect, useState } from "react";
 import type { Champion, ChampionStats, GameSnapshot, MatchRecord, PlayerState, Playstyle, StaticData, StatsDataset } from "../engine/types";
 
-export type Tab = "live" | "champselect" | "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "settings";
+export type Tab = "live" | "champselect" | "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "overlays" | "settings";
+
+/** Pages where you change settings: champ select or a game starting never pulls you away from them. */
+const keepsTab = (tab: Tab) => tab === "settings" || tab === "overlays";
 
 export type { GameModeKind } from "../engine/mode";
 export { modeFromGameMode } from "../engine/mode";
@@ -1515,10 +1518,10 @@ function onLiveGame(raw: AllGameDataRaw) {
   if (!snap.loading) intelPrev = snap;
   if (currentView === "main" && state.data) timelineRec = stepTimeline(timelineRec, snap, state.data);
   // Open the Live game page once per game: on the loading screen, straight from champ select or
-  // from Home (only matters if the overlay is open; never mid-change in Settings).
+  // from Home (only matters if the overlay is open; never mid-change in Settings or Overlays).
   if (tabSwitchedFor !== key && currentView === "main" && !snap.ended && (snap.loading || fromChampSelect || state.tab === "home")) {
     tabSwitchedFor = key;
-    if (state.tab !== "settings") set({ tab: "live" });
+    if (!keepsTab(state.tab)) set({ tab: "live" });
   }
   void scoutPlayers(snap, key);
   if (snap.me.champion) rememberChampion(snap.me.champion.id);
@@ -1925,9 +1928,9 @@ function onChampSelect(raw: ChampSelectRaw | null, demo = false) {
   const prevMe = state.champSelect?.me?.id;
   const prevHover = state.champSelect?.hover?.id;
   set({ champSelect: cs });
-  // Champ select opens the Live game page (not from Settings, mid-change). When nothing is on any
+  // Champ select opens the Live game page (not from Settings or Overlays, mid-change). When nothing is on any
   // more (a dodge), App leaves that page for Home; a game starting keeps it.
-  if (fresh && currentView === "main" && state.tab !== "settings") set({ tab: "live" });
+  if (fresh && currentView === "main" && !keepsTab(state.tab)) set({ tab: "live" });
   // A champion browsed by hand before queueing isn't a pick preview: until you hover or lock one,
   // champ select shows suggested picks.
   if (fresh && state.explore.source === "manual") set((s) => ({ explore: { ...s.explore, source: "detected" } }));

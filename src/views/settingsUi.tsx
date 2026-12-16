@@ -1,8 +1,24 @@
 // Settings building blocks: a section header, boxed groups of rows (title + one-line hint on the
 // left, the control on the right), an "Advanced" expander and a reset area at the bottom.
-import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t as tr, tn } from "../i18n";
 import { Icon } from "../ui/icons";
+
+/** Local value that commits shortly after the user stops changing it (every save re-registers hotkeys). */
+export function useDebounced<T>(value: T, commit: (v: T) => void, ms = 200): [T, (v: T) => void] {
+  const [local, setLocal] = useState(value);
+  const timer = useRef<number | undefined>(undefined);
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  useEffect(() => setLocal(value), [value]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const change = (v: T) => {
+    setLocal(v);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => commitRef.current(v), ms);
+  };
+  return [local, change];
+}
 
 /** True while the settings search is active: every Advanced expander opens so matches show. */
 export const SearchingCtx = createContext(false);
