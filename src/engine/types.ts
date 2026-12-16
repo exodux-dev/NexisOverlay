@@ -249,4 +249,10 @@ export interface MatchRecord {
   source?: "client";
   /** Final CS, when known without a timeline (client imports). */
   cs?: number;
+  /** Patch the game was played on ("16.23"), when known. */
+  patch?: string;
+  /** Kills by your whole team (you included), for kill participation; absent when unknown. */
+  teamKills?: number;
+  /** End-of-game stats from the League client (damage, gold, vision…; client imports only). */
+  stats?: Record<string, number>;
 }

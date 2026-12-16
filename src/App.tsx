@@ -24,6 +24,7 @@ import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
 import { LiveGameBanner } from "./ui/LiveGameBanner";
 import { BackToTop } from "./ui/BackToTop";
+import { openProfileMatch } from "./views/profileNav";
 
 // The Guide view is developed separately; glob-import it so the app still builds if it's absent.
 const guideModules = import.meta.glob<{ default: ComponentType }>("./views/Guide.tsx");
@@ -224,7 +225,7 @@ export default function App() {
             onClose={actions.dismissPostGame}
             onOpenHistory={() => {
               actions.dismissPostGame();
-              actions.setTab("history");
+              openProfileMatch(postGame.id);
             }}
           />
         </Suspense>

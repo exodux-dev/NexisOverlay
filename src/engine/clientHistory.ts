@@ -1,7 +1,8 @@
 // Past games from the League client's own match history (read-only LCU:
 // /lol-match-history/v1/products/lol/current-summoner/matches). The client lists your recent
-// games with your champion, result, K/D/A, final items and CS, but not augments, the enemy team
-// or a timeline. They're stored in History marked `source: "client"`.
+// games with your champion, result, K/D/A, final items, CS, the patch and end-of-game stats
+// (damage, gold, vision…), but not augments, the enemy team or a timeline. They're stored in History marked `source: "client"`.
+import { patchOf, pickStats } from "./profile";
 import type { Champion, MatchRecord } from "./types";
 
 interface LcuParticipant {
@@ -19,6 +20,7 @@ interface LcuGame {
   gameCreationDate?: string;
   gameDuration?: number;
   gameMode?: string;
+  gameVersion?: string;
   participants?: LcuParticipant[];
   participantIdentities?: LcuIdentity[];
 }
@@ -61,6 +63,8 @@ export function parseClientHistory(raw: unknown, championsByKey: Map<number, Cha
     if (!g.gameId || !champ || !st || typeof st.win !== "boolean" || !created || Number.isNaN(created.getTime())) continue;
     const items = [0, 1, 2, 3, 4, 5, 6].map((i) => n(st[`item${i}`])).filter((id) => id > 0);
     const cs = n(st.totalMinionsKilled) + n(st.neutralMinionsKilled);
+    const patch = patchOf(g.gameVersion);
+    const stats = pickStats(st);
     out.push({
       id: `lcu-${g.gameId}`,
       date: new Date(created.getTime() + n(g.gameDuration) * 1000).toISOString(),
@@ -76,6 +80,8 @@ export function parseClientHistory(raw: unknown, championsByKey: Map<number, Cha
       gameMode: g.gameMode ?? "",
       source: "client",
       ...(cs > 0 ? { cs } : {}),
+      ...(patch ? { patch } : {}),
+      ...(stats ? { stats } : {}),
     });
   }
   return out;

@@ -31,7 +31,15 @@ describe("League client match history", () => {
       gameMode: "KIWI",
       source: "client",
       cs: 42,
+      stats: { totalMinionsKilled: 40, neutralMinionsKilled: 2 },
     });
+  });
+  it("keeps the patch and the end-of-game stats", () => {
+    const stats = { win: false, kills: 3, deaths: 5, assists: 20, totalDamageDealtToChampions: 31250, goldEarned: 11800, visionScore: 14, largestMultiKill: 3, firstBloodKill: true, someNewField: 7, item0: 3020 };
+    const [r] = parseClientHistory({ games: { games: [game({ gameVersion: "16.23.734.5521", participants: [{ championId: 103, stats }] })] } }, byKey);
+    expect(r.patch).toBe("16.23");
+    expect(r.stats).toEqual({ totalDamageDealtToChampions: 31250, goldEarned: 11800, visionScore: 14, largestMultiKill: 3, firstBloodKill: 1 });
+    expect(r.cs).toBeUndefined();
   });
   it("skips games it can't read", () => {
     const bad = [game({ gameId: undefined }), game({ participants: [{ championId: 999, stats: { win: true } }] }), game({ participants: [] })];

@@ -1,3 +1,4 @@
+import { patchOf, STAT_KEYS } from "./profile";
 import { normalizeTimeline } from "./timeline";
 import type { ChampionStats, MatchRecord, WinStat } from "./types";
 
@@ -129,6 +130,17 @@ export function withValidTimeline(m: MatchRecord): MatchRecord {
   return rest;
 }
 
+/** Known end-of-game stats in an imported record (others are dropped). */
+function statsOf(raw: unknown): { stats?: Record<string, number> } {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, number> = {};
+  for (const k of STAT_KEYS) {
+    const v = num((raw as Record<string, unknown>)[k]);
+    if (v !== undefined) out[k] = v;
+  }
+  return Object.keys(out).length ? { stats: out } : {};
+}
+
 export function parseHistoryImport(raw: unknown): HistoryImport {
   const list = Array.isArray(raw)
     ? raw
@@ -174,6 +186,9 @@ export function parseHistoryImport(raw: unknown): HistoryImport {
       ...(timeline ? { timeline } : {}),
       ...(o.source === "client" ? { source: "client" as const } : {}),
       ...(num(o.cs) !== undefined ? { cs: Math.round(num(o.cs)!) } : {}),
+      ...(typeof o.patch === "string" && patchOf(o.patch) ? { patch: patchOf(o.patch) } : {}),
+      ...(num(o.teamKills) !== undefined && num(o.teamKills)! > 0 ? { teamKills: Math.round(num(o.teamKills)!) } : {}),
+      ...statsOf(o.stats),
     });
   }
   return { records, invalid };
