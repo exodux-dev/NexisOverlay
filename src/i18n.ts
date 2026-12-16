@@ -47,6 +47,14 @@ const DICT: Record<string, [string, string]> = {
   ...DICT_BUILD,
   // Menu bar / tabs
   "Live game||nav": ["En vivo", "Ao vivo"],
+  "The shop is open. Close it and scan again while the cards are on screen.": [
+    "La tienda está abierta. Ciérrala y vuelve a escanear con las cartas en pantalla.",
+    "A loja está aberta. Feche-a e escaneie de novo com as cartas na tela.",
+  ],
+  "No augment names recognized. Press the scan hotkey while the augment cards are on screen, or adjust the scan region in Settings.": [
+    "No se reconoció ningún aumento. Pulsa el atajo de escaneo con las cartas de aumento en pantalla, o ajusta la región de escaneo en Ajustes.",
+    "Nenhum aumento reconhecido. Use o atalho de escaneamento com as cartas de aumento na tela, ou ajuste a região de escaneamento nas Configurações.",
+  ],
   Profile: ["Perfil", "Perfil"],
   "More||nav": ["Más", "Mais"],
   Sections: ["Secciones", "Seções"],

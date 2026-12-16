@@ -33,6 +33,7 @@ import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, source
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
 import { matchAugments, type OcrLine, type OcrMatch } from "../engine/ocrMatch";
+import { isShopScreen } from "../engine/shopScreen";
 import { isStatOffer, matchStatCards, rankStatCards, rankStats, type StatCard, type StatCardScore, type StatScore } from "../engine/statPicks";
 import { findChampion, loadStaticData } from "../engine/staticData";
 import { analyzeEnemies, type ThreatReport } from "../engine/threat";
@@ -1637,10 +1638,13 @@ let lastTrace = "";
 function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: { lines: OcrLine[]; millis: number; bright?: number[] } }) {
   if (payload.auto) {
     // Background detection: update the in-game badges quietly.
-    const augMatches = payload.ok && payload.scan ? matchAugments(payload.scan.lines, AUGMENTS) : [];
+    // The open shop is never an offer: its item tags read like stat cards.
+    const shop = payload.ok && !!payload.scan && isShopScreen(payload.scan.lines);
+    const augMatches = payload.ok && payload.scan && !shop ? matchAugments(payload.scan.lines, AUGMENTS) : [];
     // A Stat Anvil offer (stat cards, not augments): rated separately, never recorded as a pick.
-    const statOffer = payload.ok && payload.scan ? matchStatCards(payload.scan.lines) : undefined;
-    const statsUp = !!statOffer && isStatOffer(statOffer, augMatches.length);
+    const statOffer = payload.ok && payload.scan && !shop ? matchStatCards(payload.scan.lines) : undefined;
+    // With the shop open, bare stat names aren't enough: only the "Stat Anvil" label / shard titles.
+    const statsUp = !!statOffer && isStatOffer(statOffer, augMatches.length) && (!state.shopOpen || statOffer.anvil || statOffer.shards >= 2);
     const matches = statsUp ? [] : augMatches;
     if (statsUp) {
       missedStatScans = 0;
@@ -1699,8 +1703,9 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
     set({ scan: { status: "error", error: payload.error ?? "Scan failed" } });
     return;
   }
-  const augMatches = matchAugments(payload.scan.lines, AUGMENTS);
-  const statOffer = matchStatCards(payload.scan.lines);
+  const shop = isShopScreen(payload.scan.lines);
+  const augMatches = shop ? [] : matchAugments(payload.scan.lines, AUGMENTS);
+  const statOffer = shop ? { cards: [], anvil: false, shards: 0 } : matchStatCards(payload.scan.lines);
   if (isStatOffer(statOffer, augMatches.length)) {
     set({ scan: { status: "done", ms: payload.scan.millis, lines: payload.scan.lines, matches: [], stats: statOffer.cards.length }, statCards: statOffer.cards });
     return;
@@ -1709,7 +1714,7 @@ function onScan(payload: { ok: boolean; auto?: boolean; error?: string; scan?: {
   set({
     scan: {
       status: matches.length ? "done" : "error",
-      error: matches.length ? undefined : "No augment names recognized. Press the scan hotkey while the augment cards are on screen, or adjust the scan region in Settings.",
+      error: matches.length ? undefined : shop ? "The shop is open. Close it and scan again while the cards are on screen." : "No augment names recognized. Press the scan hotkey while the augment cards are on screen, or adjust the scan region in Settings.",
       ms: payload.scan.millis,
       lines: payload.scan.lines,
       matches,

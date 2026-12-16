@@ -387,7 +387,7 @@ function ScanBanner() {
         )}
         {scan.status === "error" && (
           <div className="scan-status scan-error">
-            <Icon name="warning" size={14} /> {scan.error}
+            <Icon name="warning" size={14} /> {tx(scan.error ?? "")}
           </div>
         )}
         {scan.status === "done" && scan.stats ? (
