@@ -649,3 +649,13 @@
     text-align: left;
   }
 }
+
+/* Form chart: the tooltip sits inside the plot, beside the hovered game (never over the header). */
+.pf-form-box .pf-chart-tip {
+  transform: none;
+  pointer-events: none;
+  z-index: 2;
+}
+.pf-form-box .pf-chart-tip.pf-tip-left {
+  transform: translateX(-100%);
+}

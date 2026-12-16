@@ -104,7 +104,10 @@ function FormChart({ games, data, metric, last }: { games: MatchRecord[]; data: 
         <div className="hi-trend-empty dim small">{tx("Play a couple more games to see your trend.")}</div>
       )}
       {h && hover !== null && (
-        <div className="hi-chart-tip" style={{ left: Math.min(Math.max(x(hover), 100), W - 100) }}>
+        <div
+          className={`hi-chart-tip pf-chart-tip ${x(hover) > W / 2 ? "pf-tip-left" : ""}`}
+          style={{ left: x(hover) + (x(hover) > W / 2 ? -12 : 12), top: pad.t }}
+        >
           <span className={h.result === "Win" ? "hi-good" : "hi-bad"}>{resultWord(h.result === "Win")}</span>
           <span>
             {champName(data, h.champion)} · {h.kills}/{h.deaths}/{h.assists}

@@ -195,7 +195,19 @@ test("Form: win rate or KDA chart with patch marks, and a by-patch table", async
   await expect(chart).toHaveAttribute("aria-label", /Rolling win rate/);
   await expect(page.locator(".pf-patch-mark")).toHaveCount(1);
   await chart.hover();
-  await expect(page.locator(".hi-chart-tip")).toBeVisible();
+  const tip = page.locator(".hi-chart-tip");
+  await expect(tip).toBeVisible();
+  // The tooltip stays inside the chart, below the card's title line, at both ends of the chart.
+  const head = await page.locator(".pf-form-card .card-title").first().boundingBox();
+  const box = (await chart.boundingBox())!;
+  for (const fx of [0.05, 0.95]) {
+    await page.mouse.move(box.x + box.width * fx, box.y + box.height / 2);
+    const t = (await tip.boundingBox())!;
+    expect(t.y).toBeGreaterThanOrEqual(head!.y + head!.height);
+    expect(t.x).toBeGreaterThanOrEqual(box.x - 1);
+    expect(t.x + t.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    if (process.env.PROFILE_SHOTS) await page.screenshot({ path: `${process.env.PROFILE_SHOTS}/form-tip-${fx}.png` });
+  }
   await page.getByRole("radio", { name: "KDA" }).click();
   await expect(chart).toHaveAttribute("aria-label", /KDA per game/);
   await expect(page.locator(".pf-patch-table tbody tr")).toHaveCount(2);
