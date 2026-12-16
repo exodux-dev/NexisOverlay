@@ -169,7 +169,7 @@ function SaveFallback({ shop, plan, arena, items }: { shop: ShopAdvice; plan?: B
           <div className="shop-save-info">
             <div className="shop-save-name">{it.name}</div>
             <div className="shop-save-need dim">
-              <Icon name="coin" size={12} /> {gold(next.missingGold)}g · {tx("buy it in your first shop phase")}
+              <Icon name="coin" size={12} /> {gold(next.costLeft)}g · {tx("buy it in your first shop phase")}
             </div>
           </div>
         </div>

@@ -35,6 +35,9 @@ export interface ItemRec {
 
 export interface NextBuy {
   rec: ItemRec;
+  /** What finishing the item still costs: its price minus the components you already hold. */
+  costLeft: number;
+  /** Gold you still need on top of what you're holding (0 when affordable). */
   missingGold: number;
   affordable: boolean;
   /** When you can't afford the full item: best component to buy now. */
@@ -589,12 +592,13 @@ function planBuild(ctx: BuildContext): BuildPlan {
   let next: NextBuy | undefined;
   const target = order.find((r) => !r.owned);
   if (target && arena && ctx.gold === undefined) {
-    next = { rec: target, missingGold: Math.max(0, target.item.cost - target.invested), affordable: false, goldUnknown: true };
+    const costLeft = Math.max(0, target.item.cost - target.invested);
+    next = { rec: target, costLeft, missingGold: costLeft, affordable: false, goldUnknown: true };
   } else if (target) {
-    const missing = Math.max(0, target.item.cost - target.invested);
+    const costLeft = Math.max(0, target.item.cost - target.invested);
     const gold = ctx.gold ?? 0;
-    const affordable = gold >= missing;
-    next = { rec: target, missingGold: missing, affordable };
+    const affordable = gold >= costLeft;
+    next = { rec: target, costLeft, missingGold: Math.max(0, Math.ceil(costLeft - gold)), affordable };
     if (!affordable) {
       const comp = componentsWithin(data, target.item, gold, inventory)[0];
       if (comp) next.component = comp;

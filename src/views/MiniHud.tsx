@@ -100,6 +100,9 @@ export interface HudModel {
   next?: {
     item: Item;
     affordable: boolean;
+    /** Price left to finish it (components you hold are already paid). */
+    costLeft: number;
+    /** Gold still needed beyond what you're holding. */
     missingGold: number;
     component?: Item;
     goldUnknown?: boolean;
@@ -224,6 +227,7 @@ export function useHudModel(): HudModel {
         ? {
             item: plan.next.rec.item,
             affordable: plan.next.affordable,
+            costLeft: plan.next.costLeft,
             missingGold: plan.next.missingGold,
             component: plan.next.component,
             ...(plan.next.goldUnknown ? { goldUnknown: true } : {}),
@@ -347,6 +351,7 @@ export function sampleHudModel(data: StaticData | null | undefined): HudModel {
     next: {
       item: path[2]!.item,
       affordable: false,
+      costLeft: 1450,
       missingGold: 650,
       component: rod,
     },
@@ -934,7 +939,7 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
         <div className="nl-next-name">{next.item.name}</div>
         <div className={`nl-gold ${next.affordable ? "nl-ok" : ""}`}>
           {next.affordable
-            ? tf("{gold}g · you can afford it", { gold: next.item.cost.toLocaleString("en-US") })
+            ? tf("{gold}g · you can afford it", { gold: next.costLeft.toLocaleString("en-US") })
             : next.goldUnknown
               ? t("Next shop round")
               : tf("{gold}g missing", { gold: next.missingGold.toLocaleString("en-US") })}
@@ -1145,7 +1150,7 @@ function StatsWidget({ m }: { m: HudModel }) {
   // you can buy it, else the gold still missing. A shop buy only when there's no item to aim for.
   const n = m.next;
   const buy = m.canShop === false ? undefined : n
-    ? { name: n.item.name, icon: n.item.icon, cost: n.affordable || n.goldUnknown ? fmtGold(n.item.cost) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
+    ? { name: n.item.name, icon: n.item.icon, cost: n.affordable || n.goldUnknown ? fmtGold(n.costLeft) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
     : m.shop?.buyNow[0];
   const lvl = m.skill?.pending && m.skill.levelUp ? m.skill.levelUp : undefined;
   return (

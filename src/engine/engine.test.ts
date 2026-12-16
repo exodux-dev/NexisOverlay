@@ -204,8 +204,11 @@ describe("recommendBuild", () => {
     // Next buy = first unowned item in order.
     const firstUnowned = plan.order.find((r) => !r.owned)!;
     expect(plan.next?.rec.item.id).toBe(firstUnowned.item.id);
-    expect(plan.next?.missingGold).toBe(firstUnowned.item.cost - firstUnowned.invested);
-    expect(plan.next?.affordable).toBe(snap.gold >= plan.next!.missingGold);
+    const costLeft = firstUnowned.item.cost - firstUnowned.invested;
+    expect(plan.next?.costLeft).toBe(costLeft);
+    // Missing gold is what's left after the gold you're holding, never the full price.
+    expect(plan.next?.missingGold).toBe(Math.max(0, Math.ceil(costLeft - snap.gold)));
+    expect(plan.next?.affordable).toBe(snap.gold >= costLeft);
     if (!plan.next!.affordable) expect(plan.next!.component!.cost).toBeLessThanOrEqual(snap.gold);
 
     // Fiendish Codex in the bag counts toward Morellonomicon.
