@@ -2,7 +2,7 @@ import { useState } from "react";
 import { t as tx } from "../i18n";
 import { useId, type MouseEvent } from "react";
 import { MODE_LABEL, actions, getState, useApp, type Derived, type GameModeKind } from "../app/store";
-import { openUrl, startDrag } from "../bridge";
+import { openUrl, setMiniMode, startDrag } from "../bridge";
 import type { Playstyle } from "../engine/types";
 import { Kbd } from "./controls";
 import { Dropdown, type DropdownOption } from "./Dropdown";
@@ -152,6 +152,18 @@ function UpdatePill() {
   );
 }
 
+/** During champ select: shrink back to the pick bar over the League client. */
+function PickBarButton() {
+  const on = useApp((s) => !!s.champSelect && s.settings.autoShowChampSelect && !s.settings.champSelectFull);
+  if (!on) return null;
+  return (
+    <button type="button" className="btn btn-sm btn-ghost tb-pickbar" onClick={() => void setMiniMode(true)} title={tx("Shrink back to the pick bar over the League client")}>
+      <Icon name="window" size={13} />
+      <span className="tb-pickbar-label">{tx("Pick bar")}</span>
+    </button>
+  );
+}
+
 export function TopBar({ derived }: { derived: Derived | null }) {
   const settings = useApp((s) => s.settings);
   const mode = derived?.mode;
@@ -196,6 +208,7 @@ export function TopBar({ derived }: { derived: Derived | null }) {
       <div className="tb-spacer" />
       {derived && <PlaystyleSelect />}
       <UpdatePill />
+      <PickBarButton />
       <WindowMenu />
       <span className="tb-hint" title={tx("Show / hide the overlay")}>
         <span className="tb-hint-label">{tx("Show / hide")}</span>

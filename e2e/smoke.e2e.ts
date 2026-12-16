@@ -252,6 +252,13 @@ test("pick bar over the client lists the best options and opens one", async ({ s
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "Your build" })).toContainText("Previewing");
   await expect(page.locator(".tb-champ-name")).toHaveText(name);
+  // The full overlay offers a way back to the pick bar while champ select runs.
+  await page.getByRole("button", { name: "Pick bar" }).click();
+  await expect(page.getByRole("region", { name: "Pick bar" })).toBeVisible();
+  // Not offered once champ select is over.
+  await emit(page, "mini-mode", false);
+  await emit(page, "champ-select", null);
+  await expect(page.getByRole("button", { name: "Pick bar" })).toHaveCount(0);
 });
 
 test("live game shows the HUD mini panel and team power", async ({ start, context }) => {

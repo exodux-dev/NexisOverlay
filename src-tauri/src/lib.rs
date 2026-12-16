@@ -45,6 +45,8 @@ pub struct AppState {
     hotkeys: Mutex<Hotkeys>,
     settings: Mutex<Value>,
     pub in_game: AtomicBool,
+    /// A champ select is running (set from the client's champ-select session, live.rs).
+    pub in_champ_select: AtomicBool,
     hud_enabled: AtomicBool,
     pub http: reqwest::Client,
     portable: bool,
@@ -150,8 +152,28 @@ fn resume_webview(w: &WebviewWindow) {
     let _ = w.as_ref().show();
 }
 
+/// During champ select with the pick bar on, closing the full overlay goes back to the pick bar
+/// (it opened from there, or would have); closing the pick bar itself hides everything.
+fn back_to_pick_bar(app: &AppHandle, w: &WebviewWindow) -> bool {
+    let state = app.state::<AppState>();
+    let pick_bar = state.in_champ_select.load(Ordering::Relaxed)
+        && state.flag("autoShowChampSelect", true)
+        && !state.flag("champSelectFull", false);
+    if !pick_bar || window::is_mini() || !w.is_visible().unwrap_or(false) {
+        return false;
+    }
+    window::save_now(app);
+    window::set_mini(app, w, true);
+    true
+}
+
 /// The user hid the overlay (hotkey / Esc / close button): hand focus back to the game.
 pub fn hide_main_to_game(app: &AppHandle) {
+    if let Some(w) = main_window(app) {
+        if back_to_pick_bar(app, &w) {
+            return;
+        }
+    }
     window::save_now(app);
     if let Some(w) = main_window(app) {
         window::hide_and_return_focus(&w);
@@ -1053,6 +1075,7 @@ pub fn run() {
                 hotkeys: Mutex::new(Hotkeys::default()),
                 settings: Mutex::new(settings),
                 in_game: AtomicBool::new(false),
+                in_champ_select: AtomicBool::new(false),
                 hud_enabled: AtomicBool::new(hud_enabled),
                 http: reqwest::Client::builder()
                     .user_agent("NexisOverlay/0.1 (+open-source)")

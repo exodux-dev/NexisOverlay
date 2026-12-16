@@ -54,6 +54,7 @@ pub fn client_info_update(app: &AppHandle, update: impl FnOnce(&mut Feed) -> Opt
 
 fn emit_champ_select(app: &AppHandle, change: ChampChange) {
     let state = app.state::<AppState>();
+    state.in_champ_select.store(!change.payload.is_null(), Ordering::Relaxed);
     // Champ select just started: bring the overlay up (pick helper, builds).
     if change.started && state.flag("autoShowChampSelect", true) {
         // Default: a small view at the side that doesn't cover champ select (Expand

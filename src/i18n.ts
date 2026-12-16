@@ -50,6 +50,10 @@ const DICT: Record<string, [string, string]> = {
   // Menu bar / tabs
   "Live game||nav": ["En vivo", "Ao vivo"],
   "All||class": ["Todas", "Todas"],
+  "Shrink back to the pick bar over the League client": [
+    "Volver a la barra de picks sobre el cliente de League",
+    "Voltar para a barra de picks sobre o cliente do League",
+  ],
   "The shop is open. Close it and scan again while the cards are on screen.": [
     "La tienda está abierta. Ciérrala y vuelve a escanear con las cartas en pantalla.",
     "A loja está aberta. Feche-a e escaneie de novo com as cartas na tela.",
