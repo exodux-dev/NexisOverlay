@@ -9,6 +9,7 @@
 //!   * opt-in "Import to League": rune page / item set via the League *client* API (league_import.rs)
 
 mod autostart;
+mod backoff;
 mod capture;
 mod diag;
 mod discord;
@@ -235,7 +236,30 @@ pub fn sync_hud_visibility(app: &AppHandle) {
         }
         // After tao has applied the style changes above (queued on the main thread before this).
         let handle = app.clone();
-        let _ = app.run_on_main_thread(move || hud::keep_tool_window(&handle));
+        let _ = app.run_on_main_thread(move || {
+            hud::keep_tool_window(&handle);
+            sync_hud_suspended(&handle);
+        });
+    }
+}
+
+/// The HUD layer's webview is suspended (see `suspend_webview`) while its window is hidden.
+static HUD_SUSPENDED: AtomicBool = AtomicBool::new(false);
+
+/// Suspend the HUD layer's webview while the layer is hidden (no rendering or full-rate timers
+/// outside games), resume it when shown. Decided on the main thread from the window's real
+/// visibility, after the show / hide queued before it, so syncs racing from several threads can't
+/// leave a visible layer suspended. On resume the layer re-reads settings, in case something it
+/// draws changed while it was throttled.
+fn sync_hud_suspended(app: &AppHandle) {
+    let Some(hud) = hud::window(app) else { return };
+    if hud.is_visible().unwrap_or(false) {
+        if HUD_SUSPENDED.swap(false, Ordering::SeqCst) {
+            resume_webview(&hud);
+            let _ = app.emit_to("hud", "settings-changed", ());
+        }
+    } else if !HUD_SUSPENDED.swap(true, Ordering::SeqCst) {
+        suspend_webview(&hud);
     }
 }
 
@@ -407,14 +431,14 @@ fn apply_hotkeys(app: &AppHandle) -> Vec<String> {
     errors
 }
 
-/// A modifier-less hotkey only counts while League's game window or a Nexis window has focus, so
-/// typing that key elsewhere does nothing.
-fn bare_key_allowed(app: &AppHandle) -> bool {
-    window::game_in_front(app) || app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false))
+/// A modifier-less hotkey only counts while League's game window, the League client or a Nexis
+/// window has focus, so typing that key elsewhere does nothing (also when no game is running).
+fn bare_key_allowed() -> bool {
+    window::league_or_nexis_in_front()
 }
 
 fn on_hotkey(app: &AppHandle, shortcut: &Shortcut) {
-    if shortcut.mods.is_empty() && !bare_key_allowed(app) {
+    if shortcut.mods.is_empty() && !bare_key_allowed() {
         return;
     }
     let state = app.state::<AppState>();
@@ -462,17 +486,18 @@ fn on_hotkey(app: &AppHandle, shortcut: &Shortcut) {
 /// Flip the in-game HUD on/off and persist it (hotkey and tray menu).
 fn toggle_hud(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let now = !state.hud_enabled.load(Ordering::Relaxed);
-    state.hud_enabled.store(now, Ordering::Relaxed);
-    let snapshot = {
+    {
+        // Flip and write while holding the settings lock (like save_settings), so a save racing
+        // with the hotkey can't put back a copy without the change.
         let mut s = state.settings.lock().unwrap();
+        let now = !state.hud_enabled.load(Ordering::Relaxed);
+        state.hud_enabled.store(now, Ordering::Relaxed);
         if !s.is_object() {
             *s = json!({});
         }
         s["hudEnabled"] = Value::Bool(now);
-        s.clone()
-    };
-    let _ = store::write_json(app, "settings.json", &snapshot);
+        let _ = store::write_json(app, "settings.json", &s);
+    }
     sync_hud_visibility(app);
     let _ = app.emit("settings-changed", ());
 }
@@ -481,6 +506,7 @@ fn toggle_hud(app: &AppHandle) {
 /// under the cards automatically. Cheap: one cropped capture + Windows OCR (~50 ms).
 async fn auto_detect_loop(app: AppHandle) {
     let mut last_error_sent = false;
+    let mut backoff = backoff::Backoff::default();
     loop {
         // ~0.6 s: badges appear within about half a second of the offer (one cropped capture +
         // OCR is ~50 ms, and this only runs in augment modes with the game in front). While cards
@@ -496,18 +522,36 @@ async fn auto_detect_loop(app: AppHandle) {
             || state.hud_edit.load(Ordering::Relaxed)
             || gamewin::minimized(&app)
             || !window::game_in_front(&app)
+            || !backoff.ready(std::time::Instant::now())
         {
             continue;
         }
         let region = state.scan_region();
         let payload = scan_payload(&app, region, true, false).await;
-        if payload["ok"].as_bool() == Some(true) {
+        let ok = payload["ok"].as_bool() == Some(true);
+        scan_outcome(&mut backoff, "augment", ok);
+        if ok {
             last_error_sent = false;
             let _ = app.emit("augment-scan", payload);
         } else if !last_error_sent {
             last_error_sent = true;
             let _ = app.emit("augment-scan", payload);
         }
+    }
+}
+
+/// Count a background scan's result: repeated failures pause the loop (backoff.rs), shown in
+/// Diagnostics.
+fn scan_outcome(backoff: &mut backoff::Backoff, name: &'static str, ok: bool) {
+    let now = std::time::Instant::now();
+    if ok {
+        if backoff.failures() > 0 {
+            backoff.success();
+            diag::scan_loop(name, 0, std::time::Duration::ZERO);
+        }
+    } else {
+        backoff.failure(now);
+        diag::scan_loop(name, backoff.failures(), backoff.paused_for(now));
     }
 }
 
@@ -521,6 +565,7 @@ async fn shop_detect_loop(app: AppHandle) {
             let _ = app.emit("shop-open", open);
         }
     };
+    let mut backoff = backoff::Backoff::default();
     loop {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         let state = app.state::<AppState>();
@@ -529,12 +574,13 @@ async fn shop_detect_loop(app: AppHandle) {
             continue;
         }
         // The shop exists in every mode, but only on screen while the game is in front.
-        if gamewin::minimized(&app) || !window::game_in_front(&app) {
+        if gamewin::minimized(&app) || !window::game_in_front(&app) || !backoff.ready(std::time::Instant::now()) {
             continue;
         }
         let game = gamewin::current_area(&app);
         let mask = capture_mask(&app, layer_area(&app));
         let found = tauri::async_runtime::spawn_blocking(move || capture::scan(capture::SHOP_BAND, &mask, false, game)).await;
+        scan_outcome(&mut backoff, "shop", matches!(found, Ok(Ok(_))));
         if let Ok(Ok(scan)) = found {
             let texts: Vec<&str> = scan.lines.iter().map(|l| l.text.as_str()).collect();
             set(&app, capture::shop_header_seen(&texts));
@@ -543,18 +589,24 @@ async fn shop_detect_loop(app: AppHandle) {
 }
 
 /// Fallback hotkey detection that also works while League is focused (see hotkey_poll.rs).
+/// Full rate (~60 polls/s: a few GetAsyncKeyState calls each, far below even a fast tap's length)
+/// only while League (game or client) or a Nexis window is in front, or the layout editor is open.
+/// Otherwise nothing is polled, only the foreground is checked 4 times a second: combos are
+/// registered shortcuts there, and bare keys don't count outside League / Nexis anyway.
 fn spawn_hotkey_poller(app: AppHandle) {
     if !cfg!(windows) {
         return;
     }
+    const FAST: std::time::Duration = std::time::Duration::from_millis(16);
+    const SLOW: std::time::Duration = std::time::Duration::from_millis(250);
     std::thread::spawn(move || {
         let mut was = [false; 4];
         let mut esc_was = false;
         let mut edit_since: Option<std::time::Instant> = None;
         let mut edit_keys = hud::EditKeys::default();
+        let mut fast = true;
         loop {
-            // ~60 polls/s: a few GetAsyncKeyState calls each, far below even a fast tap's length.
-            std::thread::sleep(std::time::Duration::from_millis(16));
+            std::thread::sleep(if fast { FAST } else { SLOW });
             let state = app.state::<AppState>();
             // HUD layout editor: Esc / focus change always restore click-through (hud.rs).
             if state.hud_edit.load(Ordering::Relaxed) {
@@ -571,6 +623,11 @@ fn spawn_hotkey_poller(app: AppHandle) {
                 esc_was = false;
                 edit_keys = hud::EditKeys::default();
             }
+            let was_fast = fast;
+            fast = state.hud_edit.load(Ordering::Relaxed) || window::league_or_nexis_in_front();
+            if !fast {
+                continue;
+            }
             if state.hotkeys_suspended.load(Ordering::Relaxed) {
                 // Treat keys as already held: after recording a new combo it must be
                 // released and pressed again before it fires.
@@ -583,7 +640,9 @@ fn spawn_hotkey_poller(app: AppHandle) {
             };
             for (i, sc) in keys.iter().enumerate() {
                 let held = sc.as_ref().map(hotkey_poll::is_held).unwrap_or(false);
-                if held && !was[i] {
+                // Back from slow mode: a key already down was pressed in another app (a combo there
+                // already fired as a registered shortcut), so it only counts once released.
+                if held && !was[i] && was_fast {
                     if let Some(sc) = sc {
                         on_hotkey(&app, sc);
                     }
@@ -637,20 +696,35 @@ fn get_settings(state: tauri::State<AppState>) -> Value {
     state.settings.lock().unwrap().clone()
 }
 
+/// Top-level keys of `patch` replace those of `base` (settings are saved as patches of changed keys).
+fn merge_settings(base: &Value, patch: Value) -> Value {
+    let mut out = if base.is_object() { base.clone() } else { json!({}) };
+    if let (Some(o), Value::Object(p)) = (out.as_object_mut(), patch) {
+        o.extend(p);
+    }
+    out
+}
+
+/// `merge`: `settings` holds only the changed keys (the UI sends patches). Merged into the current
+/// settings and written while holding the settings lock, so the main window, the HUD window (layout
+/// editor) and the hotkeys saving at the same moment can't undo each other's change with a stale copy.
 #[tauri::command]
-fn save_settings(app: AppHandle, settings: Value, background: Option<bool>) -> Result<Vec<String>, String> {
+fn save_settings(app: AppHandle, settings: Value, background: Option<bool>, merge: Option<bool>) -> Result<Vec<String>, String> {
     if !settings.is_object() {
         return Err("settings must be an object".into());
     }
-    // Background saves (remembered champion, migrations) never replace a settings file that
-    // couldn't be read at startup — only a change made by the user does (see store.rs).
-    if !(background.unwrap_or(false) && store::settings_held()) {
-        store::write_json(&app, "settings.json", &settings)?;
-    }
     let state = app.state::<AppState>();
-    let hud = settings.get("hudEnabled").and_then(Value::as_bool).unwrap_or(true);
-    *state.settings.lock().unwrap() = settings;
-    state.hud_enabled.store(hud, Ordering::Relaxed);
+    {
+        let mut cur = state.settings.lock().unwrap();
+        let next = if merge.unwrap_or(false) { merge_settings(&cur, settings) } else { settings };
+        // Background saves (remembered champion, migrations) never replace a settings file that
+        // couldn't be read at startup — only a change made by the user does (see store.rs).
+        if !(background.unwrap_or(false) && store::settings_held()) {
+            store::write_json(&app, "settings.json", &next)?;
+        }
+        state.hud_enabled.store(next.get("hudEnabled").and_then(Value::as_bool).unwrap_or(true), Ordering::Relaxed);
+        *cur = next;
+    }
     sync_hud_visibility(&app);
     let errors = apply_hotkeys(&app);
     let _ = app.emit("settings-changed", ());
@@ -802,6 +876,7 @@ fn diagnostics(app: AppHandle) -> Value {
         "clickThrough": !state.hud_edit.load(Ordering::Relaxed),
         "enabled": state.hud_enabled.load(Ordering::Relaxed),
         "preview": HUD_PREVIEW.load(Ordering::Relaxed),
+        "suspended": HUD_SUSPENDED.load(Ordering::Relaxed),
     });
     v["augment"] = json!({
         "autoDetect": state.auto_detect(),
@@ -1067,11 +1142,16 @@ pub fn run() {
                 if !handle.state::<AppState>().flag("startHidden", false) {
                     let _ = w.show();
                     let _ = w.set_focus();
+                } else {
+                    // Hidden in the tray: throttled like after a hide, until it's first shown.
+                    suspend_webview(&w);
                 }
             }
             autostart::refresh();
             store::prune_cache(&handle);
             hud::init_window(&handle);
+            // The layer starts hidden: suspended until a game (or the editor) shows it.
+            sync_hud_suspended(&handle);
             tauri::async_runtime::spawn(auto_detect_loop(handle.clone()));
             tauri::async_runtime::spawn(shop_detect_loop(handle.clone()));
             spawn_hotkey_poller(handle.clone());
@@ -1135,6 +1215,15 @@ mod tests {
         assert_eq!(super::export_name("..\\..\\evil.json").as_deref(), Some("evil.json"));
         assert_eq!(super::export_name("x.exe"), None);
         assert_eq!(super::export_name("noext"), None);
+    }
+
+    #[test]
+    fn settings_patches_merge_into_the_current_settings() {
+        use serde_json::json;
+        let cur = json!({ "hudEnabled": true, "theme": { "preset": "void" }, "lastChampion": "Ahri" });
+        let merged = super::merge_settings(&cur, json!({ "lastChampion": "Jinx", "theme": { "preset": "frost" } }));
+        assert_eq!(merged, json!({ "hudEnabled": true, "theme": { "preset": "frost" }, "lastChampion": "Jinx" }));
+        assert_eq!(super::merge_settings(&json!(null), json!({ "a": 1 })), json!({ "a": 1 }));
     }
 
     #[test]

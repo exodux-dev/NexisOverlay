@@ -486,6 +486,9 @@ test("settings sections render, including mocked diagnostics", async ({ start })
   await expect(page.locator(".diag-log")).toContainText("Nexis started (e2e)");
   await expect(page.locator(".diag-row[data-diag=\"lcu\"]")).toContainText("Connected");
   await expect(page.locator(".diag-row", { hasText: "Hotkeys" })).toContainText("1/2 registered");
+  await expect(page.locator('.diag-row[data-diag="hud"]')).toContainText("Hidden (suspended)");
+  await expect(page.locator('.diag-row[data-diag="ocr"]')).toContainText("shop scans paused after 6 failures");
+  await expect(page.locator('.diag-row[data-diag="ocr"]')).toContainText("they pause and retry");
 });
 
 test("tier list renders for each mode", async ({ start }) => {

@@ -570,6 +570,10 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   ],
   "Shown automatically in game (or while editing / previewing).": ["Se muestra solo en partida (o al editar / previsualizar).", "Aparece sozinho na partida (ou ao editar / pré-visualizar)."],
   "Screen OCR uses Windows' built-in engine (Windows only).": ["El OCR de pantalla usa el motor integrado de Windows (solo Windows).", "O OCR de tela usa o mecanismo nativo do Windows (só Windows)."],
+  "Scans kept failing, so they pause and retry (5 s at first, up to every 2 min). One scan that works ends the pause.": [
+    "Los escaneos fallaron varias veces seguidas, así que se pausan y reintentan (5 s al principio, hasta cada 2 min). Un escaneo que funcione termina la pausa.",
+    "Os escaneamentos falharam várias vezes seguidas, então pausam e tentam de novo (5 s no início, até a cada 2 min). Um escaneamento que funcione encerra a pausa.",
+  ],
   "Use Test augment detection below to see what the scan reads.": ["Usa Probar detección de aumentos abajo para ver qué lee el escaneo.", "Use Testar detecção de aumentos abaixo para ver o que o escaneamento lê."],
   "Nexis can't save settings. Move the Nexis folder somewhere you can write to.": [
     "Nexis no puede guardar los ajustes. Mueve la carpeta de Nexis a un sitio con permisos de escritura.",

@@ -270,6 +270,14 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /** Merge stored settings with defaults and migrate old values. */
+/** The top-level keys whose value differs between two settings objects (what a save sends). */
+export function settingsPatch(prev: Partial<Settings> | Record<string, unknown>, next: Partial<Settings> | Record<string, unknown>): Record<string, unknown> {
+  const a = prev as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(next)) if (v !== undefined && JSON.stringify(v) !== JSON.stringify(a[k])) out[k] = v;
+  return out;
+}
+
 export function normalizeSettings(raw: Partial<Settings> | Record<string, unknown>, migrate = false): Settings {
   const r = raw as Partial<Settings>;
   const s: Settings = { ...DEFAULT_SETTINGS, ...r, theme: { ...DEFAULT_THEME, ...(r.theme ?? {}) }, buildStyles: { ...(r.buildStyles ?? {}) }, hud: normalizeHud(r.hud) };
@@ -999,10 +1007,12 @@ export const actions = {
     set({ tab });
   },
   async updateSettings(patch: Partial<Settings>) {
-    const settings = normalizeSettings({ ...state.settings, ...patch });
+    const prev = state.settings;
+    const settings = normalizeSettings({ ...prev, ...patch });
     applyTheme(settings);
     set({ settings });
-    const errors = await bridge.saveSettingsRaw(settings);
+    // Only the changed keys: the other window (HUD layout editor / main) may have saved meanwhile.
+    const errors = await bridge.saveSettingsRaw(settingsPatch(prev, settings), false, true);
     set({ hotkeyErrors: errors });
     if (patch.statsUrl !== undefined) void loadStats();
     if (patch.webStats) {
@@ -1445,7 +1455,7 @@ function rememberChampion(id: string) {
   if (state.settings.lastChampion !== id && currentView === "main") {
     const settings = { ...state.settings, lastChampion: id };
     set({ settings });
-    void bridge.saveSettingsRaw(settings, true);
+    void bridge.saveSettingsRaw({ lastChampion: id }, true, true);
   }
 }
 
@@ -1453,7 +1463,7 @@ function rememberMode(mode: GameModeKind | undefined) {
   if (!mode || mode === state.settings.lastMode || currentView !== "main") return;
   const settings = { ...state.settings, lastMode: mode };
   set({ settings });
-  void bridge.saveSettingsRaw(settings, true);
+  void bridge.saveSettingsRaw({ lastMode: mode }, true, true);
 }
 
 /** Identifies one game: everyone in it (Riot ID, else champion), sorted — so it doesn't change if
@@ -2061,7 +2071,7 @@ export async function init(view: "main" | "hud" = "main") {
       set({ settings });
     });
     // Persist migrations (e.g. moved hotkeys) so the backend re-registers them.
-    if (JSON.stringify(raw) !== JSON.stringify(settings) && view === "main") set({ hotkeyErrors: await bridge.saveSettingsRaw(settings, true) });
+    if (JSON.stringify(raw) !== JSON.stringify(settings) && view === "main") set({ hotkeyErrors: await bridge.saveSettingsRaw(settingsPatch(raw, settings), true, true) });
     set({ history: await bridge.loadHistory() });
     const data = await loadStaticData((m) => set({ loadingMsg: m }));
     set({ data, status: "ready" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, buildReport, clientEventsStatus, layerText, providerStatus, redact, windowModeLevel } from "./diagnostics";
+import { ago, buildReport, clientEventsStatus, layerText, providerStatus, redact, scanLoopText, windowModeLevel } from "./diagnostics";
 
 describe("diagnostics redaction", () => {
   it("strips Riot IDs, player names, user paths, ids and URL paths", () => {
@@ -95,6 +95,18 @@ describe("diagnostics status", () => {
     expect(report).toContain("build abcdef012345");
     expect(report).not.toContain("Jane");
     expect(report).not.toContain("Faker");
+  });
+});
+
+describe("scanLoopText (scan back-off)", () => {
+  it("says nothing while scans work, counts failures, then shows the pause", () => {
+    const now = 1_000_000;
+    expect(scanLoopText(undefined, now)).toBe("");
+    expect(scanLoopText({ failures: 0, pausedUntil: null }, now)).toBe("");
+    expect(scanLoopText({ failures: 3, pausedUntil: null }, now)).toBe("3 failed in a row");
+    expect(scanLoopText({ failures: 6, pausedUntil: now + 9_500 }, now)).toBe("paused after 6 failures (retry in 10s)");
+    // The pause is over: retrying.
+    expect(scanLoopText({ failures: 6, pausedUntil: now - 1 }, now)).toBe("6 failed in a row");
   });
 });
 

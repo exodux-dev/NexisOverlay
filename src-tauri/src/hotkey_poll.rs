@@ -3,8 +3,9 @@
 //! League registers its keyboard as a Raw Input device with `RIDEV_NOHOTKEYS`, which makes
 //! Windows drop application hotkeys (`RegisterHotKey`) while the game window is focused.
 //! So, in addition to normal global shortcuts, we poll the physical key state with
-//! `GetAsyncKeyState` every 25 ms. This reads nothing from the game, installs no hooks and
-//! sends no input — it only asks Windows whether the configured keys are currently held.
+//! `GetAsyncKeyState` every 16 ms while League (game or client) or Nexis is in front (lib.rs
+//! `spawn_hotkey_poller`; nothing is polled otherwise). This reads nothing from the game, installs
+//! no hooks and sends no input — it only asks Windows whether the configured keys are currently held.
 
 #[allow(unused_imports)] // Modifiers is only used by the Windows key check and tests.
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};

@@ -95,6 +95,16 @@ pub struct FetchStatus {
     pub count: u64,
 }
 
+/// A background scan loop's back-off state (backoff.rs).
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanLoopStatus {
+    /// Failed scans in a row.
+    pub failures: u32,
+    /// Paused (no scans) until this time, epoch ms.
+    pub paused_until: Option<u64>,
+}
+
 #[derive(Default)]
 struct Diag {
     log: VecDeque<Entry>,
@@ -104,6 +114,7 @@ struct Diag {
     hotkeys: Vec<HotkeyStatus>,
     scan: ScanStatus,
     fetch: BTreeMap<String, FetchStatus>,
+    scan_loops: BTreeMap<&'static str, ScanLoopStatus>,
 }
 
 static DIAG: Mutex<Option<Diag>> = Mutex::new(None);
@@ -341,6 +352,20 @@ pub fn scan_err(auto: bool, err: &str) {
     }
 }
 
+/// A scan loop ("augment" / "shop") after a scan: failures in a row and the pause left (if any).
+/// Called after each scan (never during a pause), so a pause here is a new one: logged, as is the
+/// loop working again afterwards.
+pub fn scan_loop(name: &'static str, failures: u32, paused_for: std::time::Duration) {
+    let now = now_ms();
+    let paused_until = (!paused_for.is_zero()).then(|| now + paused_for.as_millis() as u64);
+    let prev = with(|d| d.scan_loops.insert(name, ScanLoopStatus { failures, paused_until }).unwrap_or_default());
+    if let Some(until) = paused_until {
+        warn("ocr", format!("{name} scans paused for {} s after {failures} failures in a row", (until - now).div_ceil(1000)));
+    } else if failures == 0 && prev.failures >= crate::backoff::FAILS_BEFORE_PAUSE {
+        info("ocr", format!("{name} scans working again"));
+    }
+}
+
 /// Result of a cached fetch (`host` = the remote host, or "local" for a local file).
 pub fn fetch_result(host: &str, result: Result<(), &str>, from_cache: bool, cache_age_secs: Option<u64>) {
     let now = now_ms();
@@ -394,6 +419,7 @@ pub fn snapshot() -> Value {
             "pollerFallback": cfg!(windows),
             "scan": d.scan,
             "fetch": d.fetch,
+            "scanLoops": d.scan_loops,
             "logFile": d.file.as_ref().map(|p| redact(&p.to_string_lossy())),
         })
     })

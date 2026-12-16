@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, normalizeSettings } from "./store";
+import { DEFAULT_SETTINGS, normalizeSettings, settingsPatch } from "./store";
 
 // "Never wipe or mess with the user's settings": normalizing only fills in missing keys.
 describe("settings normalization is additive", () => {
@@ -50,6 +50,25 @@ describe("settings normalization is additive", () => {
     const raw = JSON.parse(JSON.stringify(user));
     normalizeSettings(raw, true);
     expect(raw).toEqual(user);
+  });
+});
+
+describe("settings saves send only what changed (settingsPatch)", () => {
+  it("keeps changed and new keys, drops equal ones (deep compare)", () => {
+    const prev = { playstyle: "safe", theme: { preset: "void", scale: 1 }, favorites: ["Ahri"], lastChampion: "Ahri" };
+    const next = { playstyle: "safe", theme: { preset: "void", scale: 1.1 }, favorites: ["Ahri"], lastChampion: "Jinx", lastMode: "aram" };
+    expect(settingsPatch(prev, next)).toEqual({ theme: { preset: "void", scale: 1.1 }, lastChampion: "Jinx", lastMode: "aram" });
+    expect(settingsPatch(next, next)).toEqual({});
+  });
+
+  it("a patch made from stale settings never carries another window's change back", () => {
+    // The HUD window still has the old champion; it only changes one setting.
+    const hudView = normalizeSettings({ lastChampion: "Ahri" });
+    const patch = settingsPatch(hudView, normalizeSettings({ ...hudView, streamerMode: !hudView.streamerMode }));
+    expect(Object.keys(patch)).toEqual(["streamerMode"]);
+    // Merged into what the main window saved meanwhile, its change survives.
+    const stored = { ...hudView, lastChampion: "Jinx" };
+    expect({ ...stored, ...patch }.lastChampion).toBe("Jinx");
   });
 });
 
