@@ -4,7 +4,7 @@
 // open its build in the full overlay. Read-only: it never touches the client.
 
 import { useMemo } from "react";
-import { actions, useApp, type Derived } from "../app/store";
+import { actions, useApp, type ChampSelectState, type Derived } from "../app/store";
 import * as bridge from "../bridge";
 import { pickOptions, pickVerdict, signedPct, type PickOption } from "../engine/pickOptions";
 import { GameIcon } from "../ui/GameIcon";
@@ -25,8 +25,9 @@ function open(id: string) {
   void bridge.setMiniMode(false);
 }
 
-export function ChampSelectMini({ d }: { d: Derived | null }) {
-  const cs = useApp((s) => s.champSelect);
+export function ChampSelectMini({ d, sample, maxChips = MAX_CHIPS }: { d: Derived | null; /** Preview (Overlays page): a sample champ select instead of the real one. */ sample?: ChampSelectState; maxChips?: number }) {
+  const real = useApp((s) => s.champSelect);
+  const cs = sample ?? real;
   const data = useApp((s) => s.data);
   const mode = d?.gameMode ?? "mayhem";
   const rows = useApp((s) => s.tierLists[mode]?.rows);
@@ -35,8 +36,8 @@ export function ChampSelectMini({ d }: { d: Derived | null }) {
     () => pickOptions({ mode, me, team: cs?.team ?? [], bench: cs?.bench ?? [], rows, myPosition: cs?.position, championsById: data?.championsById }),
     [mode, me, cs, rows, data],
   );
-  const chips = r.options.filter((o) => o.source !== "you").slice(0, MAX_CHIPS);
-  const loading = !!cs && rows === undefined;
+  const chips = r.options.filter((o) => o.source !== "you").slice(0, maxChips);
+  const loading = !sample && !!cs && rows === undefined;
   const isSr = mode === "sr";
   return (
     <div

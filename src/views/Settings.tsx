@@ -16,8 +16,8 @@ import {
   type ThemeSettings,
 } from "../app/store";
 import type { Playstyle } from "../engine/types";
-import { getAppInfo, getAutostart, isTauri, type AppInfo, openUrl, setAutostart, setHudEdit, setHudPreview } from "../bridge";
-import { Card, Kbd, Pill, Segmented, Toggle } from "../ui/controls";
+import { getAppInfo, getAutostart, isTauri, type AppInfo, openUrl, setAutostart, setHudEdit } from "../bridge";
+import { Card, Kbd, Pill, Segmented } from "../ui/controls";
 import { showOnboarding } from "../ui/Onboarding";
 import { toast } from "../ui/Toasts";
 import { WindowSettings } from "../ui/WindowControls";
@@ -42,29 +42,35 @@ import {
   ToggleRow,
   onSettingsSection,
   takePendingSection,
+  useDebounced,
   type SettingsSection,
 } from "./settingsUi";
 import { KofiMark } from "../ui/KofiMark";
-import { BAR, HUD_DEFAULTS, HUD_HOVER_OPACITY, HUD_IDLE_OPACITY, HUD_OPACITY, HUD_POSITIONS, HUD_SCALE, WIDGET_FLAG, activeHudPreset, hudFrac, hudOf, hudPreset, moveWidget, presetFrac, type HudPosition, type HudPreset, type HudSettings, type HudWidget } from "./hudSettings";
+import { HUD_DEFAULTS, HUD_POSITIONS, WIDGET_FLAG, hudFrac, hudOf, presetFrac, type HudPosition, type HudSettings } from "./hudSettings";
+import {
+  AbilityBarRows,
+  AugmentDetectRow,
+  BadgeRows,
+  ChampSelectRow,
+  DeathShopRow,
+  DetectPicksRow,
+  DiscordGroup,
+  HudFadeRows,
+  HudLookRows,
+  HudToggleRow,
+  HudWidgetsGroup,
+  LevelArrowRow,
+  PickReminderRow,
+  PostGameRow,
+  ShopDetectRow,
+  pct0,
+  update,
+  updateBadges,
+  updateHud,
+  useHudLook,
+} from "./overlaySettings";
 
-const update = (patch: Partial<Settings>) => void actions.updateSettings(patch);
 const updateTheme = (patch: Partial<ThemeSettings>) => void actions.updateTheme(patch);
-
-/** Local value that commits shortly after the user stops changing it (every save re-registers hotkeys). */
-function useDebounced<T>(value: T, commit: (v: T) => void, ms = 200): [T, (v: T) => void] {
-  const [local, setLocal] = useState(value);
-  const timer = useRef<number | undefined>(undefined);
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
-  useEffect(() => setLocal(value), [value]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const change = (v: T) => {
-    setLocal(v);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => commitRef.current(v), ms);
-  };
-  return [local, change];
-}
 
 const setVar = (k: string, v: string) => document.documentElement.style.setProperty(k, v);
 
@@ -314,8 +320,6 @@ function TextSetting({ value, placeholder, onCommit, mono, label }: { value: str
   );
 }
 
-const pct0 = (v: number) => `${Math.round(v * 100)}%`;
-const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`;
 const signedPct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 
 // ------------------------------------------------------------------ appearance
@@ -497,28 +501,24 @@ function AppearanceSection() {
 
 // ------------------------------------------------------------------ in-game HUD
 
-/** Saves `settings.hud` (merged onto the latest stored value). */
-const updateHud = (patch: Partial<HudSettings>) => void actions.updateSettings({ hud: { ...hudOf(getState().settings), ...patch } });
-/** Tier badge position / size (part of the HUD layout, like in the on-screen editor). */
-const updateBadges = (patch: Partial<HudSettings["layout"]["badges"]>) => {
-  const h = hudOf(getState().settings);
-  updateHud({ layout: { ...h.layout, badges: { ...h.layout.badges, ...patch } } });
-};
+/** These settings can also be changed from the Overlays page (one card per overlay). */
+function AlsoOnOverlays() {
+  return (
+    <p className="sg-also">
+      <Icon name="layers" size={14} />
+      <span>{tr("Also on the Overlays page")}</span>
+      <button type="button" className="sg-also-link" onClick={() => actions.setTab("overlays")}>
+        {tr("Open Overlays")}
+        <Icon name="chevron" size={12} />
+      </button>
+    </p>
+  );
+}
+
 /** The HUD with the badges back at their default spot (size kept). */
 const badgeOffsetReset = (): HudSettings => {
   const h = hudOf(getState().settings);
   return { ...h, layout: { ...h.layout, badges: { ...h.layout.badges, dx: 0, dy: 0 } } };
-};
-
-const HUD_WIDGET_INFO: Record<HudWidget, { label: string; hint: string; tip: string }> = {
-  shop: { label: "Shop", hint: "Your next buy and what you're saving for", tip: "What to buy on your next back and what you're saving for (falls back to the next build item)" },
-  path: { label: "Core build", hint: "Your six core items, the next one highlighted", tip: "Your six core items, owned ones checked off, the next one highlighted" },
-  skill: { label: "Skill order", hint: "Max order and the next ability to level", tip: "Max order — and the next ability to level when a skill point is free" },
-  threats: { label: "Enemy damage & threats", hint: "AD / AP split and flags like healing or tanks", tip: "AD / AP / true damage split, plus flags like healing, tanks or heavy CC" },
-  augments: { label: "Augments", hint: "The augments you've taken this game", tip: "The augments you've taken this game (ARAM: Mayhem / Arena)" },
-  stats: { label: "Stats (you vs average)", hint: "CS, gold, kill share and KDA vs the game", tip: "A small table: CS/min, gold/min, kill participation, KDA and level against the game average, plus next buy and skill to level" },
-  farm: { label: "Farming (CS/min)", hint: "Your CS per minute, green when on pace", tip: "Your CS per minute — green at 7+ for lanes, 6+ for jungle on Summoner's Rift" },
-  power: { label: "Team power", hint: "Team and lane item-gold difference", tip: "Team item-gold difference and your lane's (Summoner's Rift), from the scoreboard" },
 };
 
 /** Approximate on-screen width of the HUD (% of a 16:9 screen) for the position sketch. */
@@ -530,11 +530,8 @@ function HudSection() {
   const go = useContext(GoToSectionCtx);
   const hud = hudOf(s);
   const live = useHudModel();
-  const [scale, setScale] = useDebounced(hud.scale, (v) => updateHud({ scale: v }), 150);
-  const [opacity, setOpacity] = useDebounced(hud.opacity, (v) => updateHud({ opacity: v }), 150);
-  const [hoverOpacity, setHoverOpacity] = useDebounced(hud.hoverOpacity, (v) => updateHud({ hoverOpacity: v }), 150);
-  const [idleOpacity, setIdleOpacity] = useDebounced(hud.idleOpacity, (v) => updateHud({ idleOpacity: v }), 150);
-  const view: HudSettings = { ...hud, scale, opacity };
+  const look = useHudLook();
+  const view: HudSettings = { ...hud, scale: look.scale, opacity: look.opacity };
   const usingLive = hudHasContent({ ...hud, collapsed: false }, live) && (live.path.length > 0 || !!live.next || !!live.shop);
   const model = usingLive ? live : sampleHudModel(data);
   const anyWidget = hud.order.some((w) => hud[WIDGET_FLAG[w]]);
@@ -555,50 +552,13 @@ function HudSection() {
     <div className="hudset-layout">
       <div className="hudset-main">
       <SectionHead title="In-game HUD" sub="The small panel Nexis draws over your game." />
+      <AlsoOnOverlays />
       <Group title="HUD">
-        <ToggleRow
-          checked={s.hudEnabled}
-          onChange={(v) => update({ hudEnabled: v })}
-          title="In-game HUD"
-          hint={
-            <>
-              {tr("Build, shop and skill tips over the game")} · <Kbd>{s.hotkeyHud}</Kbd>
-            </>
-          }
-          tip="Shop advice, core build, skill order and enemy threats, drawn passively over the game"
-        />
+        <HudToggleRow />
         <Block search="HUD preview" className={`hudset-inline ${s.hudEnabled ? "" : "is-off"}`}>
           {stage}
         </Block>
-        <Row
-          title="Look"
-          hint="How much the HUD shows"
-          tip="Minimal (default): a tiny stats table (you vs the game average, next buy, skill to level). Standard: a slim panel with your next buy, what you are saving for and the skill to level. Full: every widget, titles and tips."
-        >
-          <Segmented<HudPreset | "custom">
-            size="sm"
-            label={tr("HUD preset")}
-            value={activeHudPreset(hud) ?? "custom"}
-            onChange={(p) => p !== "custom" && updateHud(hudPreset(p))}
-            options={[
-              { value: "minimal", label: "Minimal" },
-              { value: "standard", label: "Standard" },
-              { value: "full", label: "Full" },
-              ...(activeHudPreset(hud) ? [] : [{ value: "custom" as const, label: "Custom" }]),
-            ]}
-          />
-        </Row>
-        <RangeRow title="HUD size" value={scale} min={HUD_SCALE.min} max={HUD_SCALE.max} step={0.05} format={pct0} onChange={setScale} />
-        <RangeRow
-          title="Panel opacity"
-          hint="Only the panel fades — text and icons stay fully readable."
-          value={opacity}
-          min={HUD_OPACITY.min}
-          max={HUD_OPACITY.max}
-          step={0.01}
-          format={pct0}
-          onChange={setOpacity}
-        />
+        <HudLookRows look={look} />
         <Row title="Position" hint="Drag the HUD anywhere in game, or pick a corner">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => go("detection")}>
             {tr("Detection & layout")}
@@ -606,105 +566,12 @@ function HudSection() {
           </button>
         </Row>
       </Group>
-      <Group title="What it shows" note="Top to bottom; use the arrows to reorder.">
-        <div role="list" aria-label={tr("HUD widgets (top to bottom)")} className="sg-list">
-          {hud.order.map((w, i) => (
-            <div key={w} role="listitem" className="sg-row sg-toggle" data-search={tr(HUD_WIDGET_INFO[w].tip)}>
-              <span className="sg-text">
-                <span className="sg-title">
-                  {tr(HUD_WIDGET_INFO[w].label)}
-                  <span className="sg-tip" title={tr(HUD_WIDGET_INFO[w].tip)} role="img" aria-label={tr(HUD_WIDGET_INFO[w].tip)}>
-                    <Icon name="info" size={12} />
-                  </span>
-                </span>
-                <span className="sg-hint">{tr(HUD_WIDGET_INFO[w].hint)}</span>
-              </span>
-              <span className="sg-control">
-                <span className="hudset-order">
-                  <button type="button" className="btn btn-ghost btn-xs" disabled={i === 0} aria-label={tf("Move {name} up", { name: tr(HUD_WIDGET_INFO[w].label) })} onClick={() => updateHud({ order: moveWidget(hud.order, w, -1) })}>
-                    ▲
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs"
-                    disabled={i === hud.order.length - 1}
-                    aria-label={tf("Move {name} down", { name: tr(HUD_WIDGET_INFO[w].label) })}
-                    onClick={() => updateHud({ order: moveWidget(hud.order, w, 1) })}
-                  >
-                    ▼
-                  </button>
-                </span>
-                <Toggle checked={hud[WIDGET_FLAG[w]]} onChange={(v) => updateHud({ [WIDGET_FLAG[w]]: v })} />
-              </span>
-            </div>
-          ))}
-        </div>
-      </Group>
+      <HudWidgetsGroup />
       <Group title="Behavior">
-        <ToggleRow
-          checked={hud.idleDim}
-          onChange={(v) => updateHud({ idleDim: v })}
-          title="Fade during play"
-          hint="See-through while you play, full when it matters"
-          tip="Mostly see-through while you play; fully visible when you're dead, have gold for your next item, see augments, or in the first 90 s"
-        />
-        {hud.idleDim && <RangeRow sub title="Opacity while faded" value={idleOpacity} min={HUD_IDLE_OPACITY.min} max={HUD_IDLE_OPACITY.max} step={0.05} format={pct0} onChange={setIdleOpacity} />}
-        {hud.idleDim && (
-          <ToggleRow
-            sub
-            checked={hud.hoverWake}
-            onChange={(v) => updateHud({ hoverWake: v })}
-            title="Show on hover"
-            hint="Pointing at the faded HUD shows it in full"
-            tip="Pointing at the faded HUD shows it in full. Off: it stays see-through until there's a reason to look"
-          />
-        )}
-        <Row
-          title="When your mouse is over it"
-          hint={
-            hud.hoverMode === "off"
-              ? "The panel stays as it is."
-              : hud.hoverMode === "fade"
-                ? "The panel turns see-through."
-                : "The panel hides until you move away."
-          }
-        >
-          <Segmented<HudSettings["hoverMode"]>
-            size="sm"
-            label={tr("When your mouse is over it")}
-            value={hud.hoverMode}
-            onChange={(hoverMode) => updateHud({ hoverMode })}
-            options={[
-              { value: "off", label: "Keep" },
-              { value: "fade", label: "Fade" },
-              { value: "hide", label: "Hide" },
-            ]}
-          />
-        </Row>
-        {hud.hoverMode === "fade" && (
-          <RangeRow sub title="Opacity on hover" value={hoverOpacity} min={HUD_HOVER_OPACITY.min} max={HUD_HOVER_OPACITY.max} step={0.05} format={pct0} onChange={setHoverOpacity} />
-        )}
-        <ToggleRow
-          checked={hud.deathShop}
-          onChange={(v) => updateHud({ deathShop: v })}
-          title="Shop view while dead"
-          hint="Opens the shop and your respawn time while you're dead"
-          tip="While you're dead the HUD opens up with the shop first (and your respawn time), then goes back to your layout"
-        />
-        <ToggleRow
-          checked={hud.pickReminder}
-          onChange={(v) => updateHud({ pickReminder: v })}
-          title="Augment pick reminder"
-          hint="A short reminder to mark your augment pick"
-          tip="When augment cards are detected, a reminder to mark your pick in Nexis shows for ~8 seconds"
-        />
-        <ToggleRow
-          checked={hud.levelArrows}
-          onChange={(v) => updateHud({ levelArrows: v })}
-          title="Level-up arrow on League's ability bar"
-          hint="Points at the ability to level next"
-          tip="When you have a skill point, a glowing arrow appears over the ability your build levels next, on the game's own bottom bar"
-        />
+        <HudFadeRows />
+        <DeathShopRow />
+        <PickReminderRow />
+        <LevelArrowRow />
       </Group>
       <Advanced>
         <ToggleRow
@@ -802,10 +669,6 @@ function DetectionSection() {
   const hud = hudOf(s);
   const [region, setRegion] = useDebounced(s.scanRegion, (scanRegion) => update({ scanRegion }));
   const [offset, setOffset] = useDebounced(hud.layout.badges.dy, (dy) => updateBadges({ dy }));
-  const [badge, setBadge] = useDebounced(hud.layout.badges.scale, (scale) => updateBadges({ scale }));
-  const [barX, setBarX] = useDebounced(hud.barX, (v) => updateHud({ barX: v }), 120);
-  const [barY, setBarY] = useDebounced(hud.barY, (v) => updateHud({ barY: v }), 120);
-  const [barGap, setBarGap] = useDebounced(hud.barGap, (v) => updateHud({ barGap: v }), 120);
   const setR = (k: keyof Settings["scanRegion"], v: number) => {
     const next = { ...region, [k]: v };
     next.w = Math.min(next.w, 1 - next.x);
@@ -820,22 +683,11 @@ function DetectionSection() {
   return (
     <>
       <SectionHead title="Detection & layout" sub="What Nexis reads from your screen, and where things go." />
+      <AlsoOnOverlays />
       <Group title="Screen reading" note="Nexis only looks at your screen: no game memory, no mouse or keyboard input.">
-        <ToggleRow checked={s.autoDetectAugments} onChange={(v) => update({ autoDetectAugments: v })} title="Auto-detect augments" hint="Shows tier badges on the augment cards automatically" />
-        <ToggleRow
-          checked={s.detectPicks}
-          onChange={(v) => update({ detectPicks: v })}
-          title="Detect your pick"
-          hint="Marks the augment you choose"
-          tip="Marks the augment you choose when only that card is left on screen (reads the screen only, never your mouse)"
-        />
-        <ToggleRow
-          checked={s.shopDetect}
-          onChange={(v) => update({ shopDetect: v })}
-          title="Detect the shop"
-          hint="Buy advice on the HUD while League's shop is open"
-          tip="Shows what to buy on the HUD while League's shop is open (reads a small part of the screen twice a second)"
-        />
+        <AugmentDetectRow />
+        <DetectPicksRow />
+        <ShopDetectRow />
       </Group>
       <Group title="HUD position">
         <Block search="HUD position on screen Move the HUD" className={s.hudEnabled ? "" : "is-off"}>
@@ -857,19 +709,7 @@ function DetectionSection() {
         </Row>
       </Group>
       <Group title="Augment tier badges">
-        <Row title="Badge position" hint="Above keeps the reroll buttons under the cards clear">
-          <Segmented<"above" | "below">
-            size="sm"
-            label={tr("Badge position")}
-            value={s.badgePlacement}
-            onChange={(badgePlacement) => update({ badgePlacement })}
-            options={[
-              { value: "above", label: "Above cards" },
-              { value: "below", label: "Below cards" },
-            ]}
-          />
-        </Row>
-        <RangeRow title="Badge size" value={badge} min={0.75} max={1.5} step={0.05} format={pct0} onChange={setBadge} />
+        <BadgeRows />
       </Group>
       <Group title="Test detection">
         <Block search="Test augment detection calibration">
@@ -896,16 +736,7 @@ function DetectionSection() {
           </div>
         </Block>
         <RangeRow title="Badge vertical offset" hint="Nudge the badges if they overlap the cards at your resolution." value={offset} min={-0.1} max={0.1} step={0.0025} format={signedPct} onChange={setOffset} />
-        <RangeRow title="Ability bar: left / right" hint="Where the level-up arrow sits" value={barX} min={BAR.x.min} max={BAR.x.max} step={0.001} format={pct1} onChange={setBarX} />
-        <RangeRow title="Ability bar: up / down" value={barY} min={BAR.y.min} max={BAR.y.max} step={0.001} format={pct1} onChange={setBarY} />
-        <RangeRow title="Ability bar: spacing" hint="Match League's HUD scale (Settings → Interface)." value={barGap} min={BAR.gap.min} max={BAR.gap.max} step={0.001} format={pct1} onChange={setBarGap} />
-        {isTauri && (
-          <Row title="Line up on the game screen" hint="Shows the arrows in game while you adjust them">
-            <button type="button" className="btn btn-sm" onClick={() => void setHudPreview(true)}>
-              {tr("Line up on the game screen")}
-            </button>
-          </Row>
-        )}
+        <AbilityBarRows />
       </Advanced>
       <ResetZone>
         <Row title="Reset scan region" hint="Back to the default capture area">
@@ -949,23 +780,7 @@ function GeneralSection() {
     <>
       <SectionHead title="General" sub="When Nexis opens, language and the League client." />
       <Group title="Overlay behavior">
-        <Row
-          title="In champ select"
-          hint={!s.autoShowChampSelect ? "Nothing opens; use the hotkey when you want it." : s.champSelectFull ? "Opens the full overlay with the pick helper." : "A slim bar over the client with your best picks."}
-          tip="Pick bar: a slim bar over the League client with your pick and the best ones you can still get. Click a champion (or Expand, or the hotkey) to open the full overlay."
-        >
-          <Segmented<"off" | "compact" | "full">
-            size="sm"
-            label={tr("In champ select")}
-            value={!s.autoShowChampSelect ? "off" : s.champSelectFull ? "full" : "compact"}
-            onChange={(v) => update({ autoShowChampSelect: v !== "off", champSelectFull: v === "full" })}
-            options={[
-              { value: "compact", label: "Pick bar" },
-              { value: "full", label: "Full overlay" },
-              { value: "off", label: "Don't open" },
-            ]}
-          />
-        </Row>
+        <ChampSelectRow />
         <ToggleRow
           checked={s.autoHideInGame}
           onChange={(v) => update({ autoHideInGame: v })}
@@ -976,7 +791,7 @@ function GeneralSection() {
             </>
           }
         />
-        <ToggleRow checked={s.showPostGame} onChange={(v) => update({ showPostGame: v })} title="Post-game summary" hint="Opens a short recap of your game when it ends" />
+        <PostGameRow />
         <ToggleRow
           checked={s.alwaysOnTop}
           onChange={(v) => update({ alwaysOnTop: v })}
@@ -1039,40 +854,6 @@ function GeneralSection() {
         />
       </Advanced>
     </>
-  );
-}
-
-/** Optional Discord status. Needs the user's own (free) Discord application ID. */
-function DiscordGroup() {
-  const d = useApp((st) => st.settings.discord);
-  const [id, setId] = useState(d.appId);
-  const valid = /^\d{15,22}$/.test(id.trim());
-  return (
-    <Group title="Discord status">
-      <ToggleRow
-        checked={d.enabled}
-        onChange={(v) => update({ discord: { ...d, enabled: v } })}
-        title="Show on Discord"
-        hint="“Playing Ahri · ARAM: Mayhem” on your profile"
-        tip="Your Discord profile shows “Playing Ahri · ARAM: Mayhem” during games and champ select. Off by default; only talks to the Discord app on this PC."
-      />
-      <Row
-        title="Discord application ID"
-        hint={id && !valid ? <span className="err">{tr("That doesn't look like an application ID (15–22 digits).")}</span> : "One-time setup, see the tip"}
-        tip="One-time setup: open discord.com/developers/applications, click New Application, name it “Nexis Overlay”, then copy its Application ID here."
-      >
-        <input
-          className="input sg-input"
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-          onBlur={() => update({ discord: { ...d, appId: id.trim() } })}
-          placeholder={`${tr("e.g.")} 1234567890123456789`}
-          aria-label="Discord application ID"
-          inputMode="numeric"
-          spellCheck={false}
-        />
-      </Row>
-    </Group>
   );
 }
 

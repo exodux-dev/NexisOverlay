@@ -38,9 +38,17 @@ export type IconName =
   | "home"
   | "star"
   | "grid"
+  | "layers"
   | "refresh";
 
 const PATHS: Record<IconName, ReactNode> = {
+  layers: (
+    <>
+      <path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8 12 3.5z" />
+      <path d="M3.5 12l8.5 4.5 8.5-4.5" />
+      <path d="M3.5 16l8.5 4.5 8.5-4.5" />
+    </>
+  ),
   home: (
     <>
       <path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5z" />

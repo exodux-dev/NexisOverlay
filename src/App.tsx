@@ -33,10 +33,12 @@ const Guide = guideLoader ? lazy(guideLoader) : null;
 // Views not needed at startup load on demand (and are preloaded once the app is idle, below).
 const loadHistory = () => import("./views/History");
 const loadSettings = () => import("./views/Settings");
+const loadOverlays = () => import("./views/Overlays");
 const loadPostGame = () => import("./views/PostGame");
 // memo: they take no props, so a live-game snapshot re-rendering App doesn't re-render them.
 const HistoryView = memo(lazy(() => loadHistory().then((m) => ({ default: m.HistoryView }))));
 const SettingsView = memo(lazy(() => loadSettings().then((m) => ({ default: m.SettingsView }))));
+const OverlaysView = lazy(() => loadOverlays().then((m) => ({ default: m.OverlaysView })));
 const PostGameSummary = lazy(() => loadPostGame().then((m) => ({ default: m.PostGameSummary })));
 
 /** Warm the lazy chunks after startup so opening a tab never waits on a fetch. */
@@ -46,6 +48,7 @@ function usePreloadViews(ready: boolean) {
     const run = () => {
       void loadHistory().catch(() => {});
       void loadSettings().catch(() => {});
+      void loadOverlays().catch(() => {});
       void loadPostGame().catch(() => {});
     };
     const ric = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -93,6 +96,8 @@ function View({ tab, d }: { tab: Tab; d: Derived }) {
       return <EnemiesView d={d} />;
     case "history":
       return <HistoryView />;
+    case "overlays":
+      return <OverlaysView d={d} />;
     case "settings":
       return <SettingsView />;
   }

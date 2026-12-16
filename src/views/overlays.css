@@ -1,0 +1,641 @@
+/* Overlays page: a card per overlay (live preview, description, on/off, Customize) and the
+   Customize drawer on the right. */
+
+.view-overlays {
+  gap: calc(18px * var(--d));
+}
+
+/* ------------------------------------------------------------------ header */
+
+.ov-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.ov-head-text {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.ov-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.ov-sub {
+  margin: 4px 0 0;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ov-count {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--border-2);
+  background: var(--panel-2);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ groups + grid */
+
+.ov-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ov-group-title {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr));
+  gap: calc(14px * var(--d));
+}
+.ov-note {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ card */
+
+.ov-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--fr-r, 12px);
+  box-shadow: var(--fr-shadow);
+  transition: border-color 0.15s;
+}
+.ov-card.is-on {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+.ov-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 14px 2px;
+}
+.ov-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
+}
+.ov-card-title svg {
+  flex: none;
+  color: var(--accent);
+}
+.ov-card.is-off .ov-card-title svg {
+  color: var(--muted);
+}
+.ov-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ov-warn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 2px 6px;
+  margin: 3px 0 0;
+  padding: 5px 8px;
+  border-radius: var(--r-sm, 6px);
+  background: color-mix(in srgb, var(--orange) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--orange) 30%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+.ov-warn svg {
+  margin-top: 1px;
+  color: var(--orange);
+}
+.ov-warn-fix {
+  grid-column: 2;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ov-warn-fix:hover {
+  color: var(--teal-2);
+}
+
+.ov-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+.ov-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-md, 8px);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.ov-toggle:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-2));
+  color: var(--text);
+}
+.ov-toggle.is-on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ov-toggle.is-on:hover {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  color: var(--on-accent);
+}
+.ov-toggle:focus-visible,
+.ov-warn-fix:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ov-toggle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.ov-toggle.is-on .ov-toggle-dot {
+  background: var(--on-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--on-accent) 22%, transparent);
+}
+.ov-customize {
+  flex: none;
+}
+
+/* ------------------------------------------------------------------ previews */
+
+/* A sketch of the game screen (dark in every theme: it stands for League). */
+.ov-stage {
+  --u-base: 10px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 150px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.5)),
+    radial-gradient(80% 70% at 30% 30%, rgba(70, 110, 90, 0.6), transparent 70%),
+    radial-gradient(70% 60% at 80% 80%, rgba(120, 80, 40, 0.5), transparent 70%),
+    linear-gradient(160deg, #1d3a2f, #0d1a15 60%, #081013);
+  font-family: var(--nx-sans);
+  color: var(--nl-cream);
+  user-select: none;
+  container-type: inline-size;
+}
+.ov-card[data-overlay="champselect"] .ov-stage,
+.ov-card[data-overlay="postgame"] .ov-stage,
+.ov-card[data-overlay="discord"] .ov-stage {
+  /* The League client, not the game. */
+  background:
+    radial-gradient(90% 80% at 50% 0%, rgba(200, 170, 110, 0.14), transparent 70%),
+    linear-gradient(180deg, #0f1923, #091018);
+}
+.ov-stage > * {
+  transition: filter 0.2s;
+}
+.ov-card.is-off .ov-stage > * {
+  filter: grayscale(0.85) brightness(0.68);
+}
+.ov-prev-tag {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 10.5px;
+  font-weight: 650;
+  color: #e5e7eb;
+}
+
+/* Badge unit for the in-game pieces (over the layer's screen-size based one). */
+.ov-stage .ov-prev-badges {
+  --u: 8.5px;
+}
+.ov-stage .ov-prev-picks {
+  --u: 9px;
+}
+.ov-stage .ov-prev-abilities {
+  --u: 10px;
+}
+
+/* HUD */
+.ov-prev-hud,
+.ov-prev-shop {
+  zoom: 0.86;
+}
+.ov-prev-hud .nl-hud,
+.ov-prev-shop .nl-hud {
+  max-width: 100%;
+}
+
+/* Tier badges (the in-game badge, in normal flow and smaller) */
+.ov-prev-badges {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 10px;
+}
+/* Narrow cards: just the best badge, at full width. */
+@container (max-width: 340px) {
+  .ov-prev-badges .nl-badge-pos {
+    flex: 0 1 26em;
+  }
+  .ov-prev-badges .nl-badge-pos + .nl-badge-pos {
+    display: none;
+  }
+}
+.ov-prev-badges .nl-badge-pos {
+  position: relative;
+  flex: 0 1 15.5em;
+  min-width: 0;
+  width: auto;
+  transform: none;
+  animation: none;
+}
+
+/* Pick detection: three augment cards, the picked one lit */
+.ov-prev-picks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ov-aug-cards {
+  display: flex;
+  gap: 8px;
+}
+.ov-aug-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 58px;
+  height: 70px;
+  padding: 6px 4px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 1px solid rgba(200, 170, 110, 0.35);
+  background: linear-gradient(180deg, #1c2a3a, #0c141d);
+  opacity: 0.4;
+  filter: brightness(0.6);
+}
+.ov-aug-card.is-picked {
+  opacity: 1;
+  filter: none;
+  border-color: #f0e6d2;
+  box-shadow: 0 0 14px rgba(240, 230, 210, 0.5);
+}
+.ov-aug-gem {
+  width: 22px;
+  height: 22px;
+  margin-bottom: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fde68a, #b45309);
+}
+.ov-aug-name {
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  color: #f0e6d2;
+}
+
+/* Level-up arrow: League's ability bar */
+.ov-prev-abilities {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 28px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(120, 90, 40, 0.7);
+  background: rgba(1, 10, 19, 0.85);
+}
+.ov-ab-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  border: 1px solid rgba(200, 170, 110, 0.45);
+  background: linear-gradient(160deg, #24364a, #0c1622);
+  font-size: 11px;
+  font-weight: 700;
+  color: #a09b8c;
+}
+.ov-ab-slot.is-small {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.ov-ab-gap {
+  width: 4px;
+}
+.ov-ab-slot .nl-lvl-arrow {
+  position: absolute;
+}
+
+/* Champ select pick bar (the real bar, smaller) */
+.ov-prev-csm {
+  zoom: 0.64;
+  height: 120px;
+  max-width: calc(100% / 0.64);
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: linear-gradient(180deg, rgba(var(--bg-rgb), 0.97), rgba(var(--bg-rgb), 0.92));
+  color: var(--text);
+  overflow: hidden;
+}
+.ov-prev-csm .csm {
+  cursor: default;
+}
+
+/* Post-game recap */
+.ov-prev-pg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(230px, calc(100% - 24px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: rgba(var(--bg-rgb), 0.95);
+  color: var(--text);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+.ov-pg-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ov-pg-result {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--green);
+}
+.ov-pg-meta {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ov-pg-body {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.ov-pg-kda {
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ov-pg-kda small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ov-pg-items {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+/* Discord profile status */
+.ov-prev-dc {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: min(240px, calc(100% - 24px));
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #1e1f24;
+  color: #e3e5e8;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+.ov-dc-label {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b5bac1;
+}
+.ov-dc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ov-dc-art {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: #111214;
+}
+.ov-dc-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.ov-dc-text > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-dc-text b {
+  font-size: 12px;
+  color: #f2f3f5;
+}
+.ov-dc-text small {
+  font-size: 10.5px;
+  color: #b5bac1;
+}
+
+/* ------------------------------------------------------------------ customize drawer */
+
+.ov-drawer-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+}
+.ov-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--shade-rgb), calc(0.5 * var(--shade-k)));
+  animation: fade 0.15s ease-out;
+}
+.ov-drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--border-2);
+  box-shadow: -16px 0 40px rgba(var(--shade-rgb), calc(0.35 * var(--shade-k)));
+  animation: ov-drawer-in 0.2s var(--ease, ease-out);
+  outline: none;
+}
+@keyframes ov-drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-drawer,
+  .ov-drawer-scrim {
+    animation: none;
+  }
+}
+.ov-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.ov-drawer-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--teal-bg);
+  color: var(--accent);
+}
+.ov-drawer-titles {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.ov-drawer-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ov-drawer-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ov-drawer-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ov-drawer-close:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.ov-drawer-close:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.ov-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 16px 20px;
+}
+/* Rows are narrower in the drawer: controls drop under the text sooner. */
+.ov-drawer-body .sg-text {
+  flex-basis: 180px;
+}
+.ov-drawer-body .slider.sg-range {
+  width: 200px;
+}
+.ov-drawer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.ov-drawer-foot .btn-ghost {
+  margin-left: auto;
+}

@@ -63,8 +63,8 @@ test("top menu bar: sections in one row, keyboard reachable, current one marked"
   const page = await start();
   const bar = page.getByRole("navigation", { name: "Sections" });
   await expect(bar).toBeVisible();
-  // Home · Champions · Augments · Guide · Tiers · Profile, then Settings on the right.
-  await expect(bar.locator(".mb-main > .mb-item")).toHaveText(["Home", "Champions", "Augments", "Guide", "Tiers", "Profile"]);
+  // Home · Champions · Augments · Guide · Tiers · Profile · Overlays, then Settings on the right.
+  await expect(bar.locator(".mb-main > .mb-item")).toHaveText(["Home", "Champions", "Augments", "Guide", "Tiers", "Profile", "Overlays"]);
   await expect(tab(page, "settings")).toBeVisible();
   // One row: every section sits on the same line, under the title bar.
   const tops = await bar.locator(".mb-main > .mb-item, .mb-right .mb-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -114,7 +114,7 @@ test("top menu bar: a narrow window moves what doesn't fit into More", async ({ 
     expect(await storeValue<string>(page, "(s) => s.tab")).toBe(target);
     await expect(more).toHaveClass(/active/);
   }
-  // Every section (Live game + six) is reachable: shown in the bar or listed under More.
+  // Every section (Live game + seven) is reachable: shown in the bar or listed under More.
   const shown = await bar.locator(".mb-main > .mb-item[data-tab]").count();
   let listed = 0;
   if (await more.count()) {
@@ -122,7 +122,7 @@ test("top menu bar: a narrow window moves what doesn't fit into More", async ({ 
     listed = await page.getByRole("menu").getByRole("menuitem").count();
     await page.keyboard.press("Escape");
   }
-  expect(shown + listed).toBe(7);
+  expect(shown + listed).toBe(8);
 });
 
 test("champ select opens the Live game page: your team, your build, pick options", async ({ start }) => {
