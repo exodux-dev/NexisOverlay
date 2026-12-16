@@ -10,6 +10,11 @@ const tab = (page: Page, t: string) => page.locator(`[data-tab="${t}"]`);
 const modeTabs = (page: Page) => page.getByRole("tablist", { name: "Tier list mode" });
 const pct = (s: string) => Number(s.replace(/[^\d.]/g, ""));
 
+async function pickClass(page: Page, name: string) {
+  await page.locator(".tl-class-filter .dd-trigger").click();
+  await page.getByRole("option", { name, exact: true }).click();
+}
+
 async function openTiers(page: Page) {
   await tab(page, "tiers").click();
   await expect(page.locator(".tl-row .tl-champ").first()).toBeVisible();
@@ -39,11 +44,10 @@ test("Tiers tab: mode tabs, class filter, sortable table and opening a champion"
   expect(await storeValue<string>(page, "(s) => s.tierPosition")).toBe("jungle");
   await tabs.getByRole("tab", { name: "ARAM", exact: true }).click();
 
-  // Class chips narrow the list to Riot's class tag.
+  // The class dropdown narrows the list to Riot's class tag.
   const all = await page.locator(".tl-row .tl-champ").count();
-  const classes = page.getByRole("group", { name: "Class" });
-  await classes.getByRole("button", { name: "Marksman" }).click();
-  await expect(classes.getByRole("button", { name: "Marksman" })).toHaveAttribute("aria-pressed", "true");
+  await pickClass(page, "Marksman");
+  await expect(page.locator(".tl-class-filter .dd-trigger")).toContainText("Marksman");
   await expect.poll(() => page.locator(".tl-row .tl-champ").count()).toBeLessThan(all);
   const shown = await page.locator(".tl-row .tl-champ").evaluateAll((els) => els.map((e) => e.getAttribute("data-champion")));
   const marksmen = await storeValue<string[]>(page, "(s) => s.data.champions.filter((c) => c.tags.includes('Marksman')).map((c) => c.id)");
@@ -175,7 +179,7 @@ test("Tiers tab screenshots", async ({ start }) => {
     await openTiers(page);
     await modeTabs(page).getByRole("tab", { name: "Mayhem" }).click();
     await page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tiers", exact: true }).click();
-    await page.getByRole("group", { name: "Class" }).getByRole("button", { name: "All classes" }).click();
+    await pickClass(page, "All classes");
     await expect(page.locator(".tl-row .tl-champ").first()).toBeVisible();
     const tag = `${theme}-${size.width}`;
     await page.screenshot({ path: `${SHOTS}/tiers-${tag}.png` });
@@ -186,7 +190,7 @@ test("Tiers tab screenshots", async ({ start }) => {
     await page.getByRole("button", { name: "Table", exact: true }).click();
     await page.getByRole("table", { name: "Champion tiers" }).getByRole("columnheader", { name: "Win" }).getByRole("button").click();
     await page.screenshot({ path: `${SHOTS}/sr-table-${tag}.png` });
-    await page.getByRole("group", { name: "Class" }).getByRole("button", { name: "Mage" }).click();
+    await pickClass(page, "Mage");
     await page.screenshot({ path: `${SHOTS}/sr-table-mage-${tag}.png` });
   }
 });

@@ -12,6 +12,7 @@ import type { Champion } from "../engine/types";
 import { ChampionPicker } from "../ui/ChampionPicker";
 import { ChampionSearch } from "../ui/ChampionSearch";
 import { Segmented } from "../ui/controls";
+import { Dropdown } from "../ui/Dropdown";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon, type IconName } from "../ui/icons";
 import { rateLabel } from "../ui/arenaText";
@@ -183,13 +184,18 @@ export function GuideStart({ d }: { d: Derived }) {
           )}
         </header>
         <div className="gd-filters">
-          <div className="gd-chips" role="group" aria-label={tx("Class")}>
-            {(["all", ...CLASS_TAGS] as const).map((t) => (
-              <button key={t} type="button" className={`gd-chip ${tag === t ? "on" : ""}`} aria-pressed={tag === t} onClick={() => setTag(t)}>
-                {t === "all" ? tx("All classes") : tx(CLASS_LABEL[t])}
-              </button>
-            ))}
-          </div>
+          <Dropdown<ClassTag | "all">
+            label={tx("Class")}
+            className="tl-class-filter gd-class-filter"
+            value={tag}
+            options={[{ value: "all", label: tx("All classes") }, ...CLASS_TAGS.map((c) => ({ value: c, label: tx(CLASS_LABEL[c]) }))]}
+            onChange={setTag}
+            trigger={
+              <span className="tl-class-trigger">
+                <span className="tl-class-k">{tx("Class")}:</span> {tag === "all" ? tx("All||class") : tx(CLASS_LABEL[tag])}
+              </span>
+            }
+          />
           {roles && (
             <div className="gd-chips" role="group" aria-label={tx("Role")}>
               {(["all", ...TIER_POSITIONS] as const).map((p) => (

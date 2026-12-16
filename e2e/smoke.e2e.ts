@@ -888,14 +888,16 @@ test("Guide start page: full champion grid with class filter, typed filter and t
   await expect(tiles).toHaveCount(total);
   // The mode's tier list puts tier badges on the tiles (HexMayhem fixture for ARAM: Mayhem).
   await expect(grid.locator(".tl-badge").first()).toBeVisible();
-  // Class chips narrow the grid to Riot's class tag.
-  await page.getByRole("group", { name: "Class" }).getByRole("button", { name: "Marksman" }).click();
+  // The class dropdown narrows the grid to Riot's class tag.
+  await page.locator(".tl-class-filter .dd-trigger").click();
+  await page.getByRole("option", { name: "Marksman", exact: true }).click();
   const marksmen = await storeValue<number>(page, "(s) => s.data.champions.filter((c) => c.tags.includes('Marksman')).length");
   await expect(tiles).toHaveCount(marksmen);
   await expect(grid.getByRole("listitem", { name: "Jinx guide" })).toBeVisible();
   await expect(grid.getByRole("listitem", { name: "Malphite guide" })).toHaveCount(0);
   // Typing in the search filters the grid too.
-  await page.getByRole("group", { name: "Class" }).getByRole("button", { name: "All classes" }).click();
+  await page.locator(".tl-class-filter .dd-trigger").click();
+  await page.getByRole("option", { name: "All classes", exact: true }).click();
   await page.getByRole("combobox", { name: "Search champions for a guide" }).fill("jinx");
   await expect(tiles.first()).toHaveAccessibleName("Jinx guide");
   await expect.poll(() => tiles.count()).toBeLessThan(total);

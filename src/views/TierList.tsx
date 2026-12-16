@@ -34,6 +34,7 @@ import {
 } from "../engine/tierView";
 import type { Champion, StaticData } from "../engine/types";
 import { Card, Empty, Spinner, friendlyError } from "../ui/controls";
+import { Dropdown, type DropdownOption } from "../ui/Dropdown";
 import { FavStar } from "../ui/FavStar";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon } from "../ui/icons";
@@ -266,6 +267,11 @@ function BarNum({ children, frac, tone = "" }: { children: ReactNode; frac: numb
     </span>
   );
 }
+
+const CLASS_OPTIONS: DropdownOption<TierClass | "all">[] = [
+  { value: "all", label: "All classes" },
+  ...TIER_CLASSES.map((c) => ({ value: c, label: c })),
+];
 
 export function TierListView({
   mode,
@@ -539,6 +545,18 @@ export function TierListView({
                 </button>
               )}
             </label>
+            <Dropdown<TierClass | "all">
+              label={tx("Class")}
+              className="tl-class-filter"
+              value={tag}
+              options={CLASS_OPTIONS.map((o) => ({ ...o, label: tx(o.label) }))}
+              onChange={setTag}
+              trigger={
+                <span className="tl-class-trigger">
+                  <span className="tl-class-k">{tx("Class")}:</span> {tag === "all" ? tx("All||class") : tx(tag)}
+                </span>
+              }
+            />
             <div className="tl-bar-end">
               <div className="seg seg-sm tl-layout" role="group" aria-label={tx("Layout")}>
                 {(
@@ -574,8 +592,8 @@ export function TierListView({
               )}
             </div>
           </div>
-          <div className="tl-bar-row tl-filters">
-            {isSr && (
+          {isSr && (
+            <div className="tl-bar-row tl-filters">
               <div className="tl-chipset" role="group" aria-label={tx("Role")}>
                 {TIER_POSITIONS.map((p) => (
                   <button key={p} type="button" aria-pressed={p === pos} className={`tl-fchip tl-role ${p === pos ? "on" : ""}`} onClick={() => onPosition?.(p)}>
@@ -585,16 +603,8 @@ export function TierListView({
                   </button>
                 ))}
               </div>
-            )}
-            {isSr && <span className="tl-sep" aria-hidden />}
-            <div className="tl-chipset" role="group" aria-label={tx("Class")}>
-              {(["all", ...TIER_CLASSES] as const).map((c) => (
-                <button key={c} type="button" aria-pressed={tag === c} className={`tl-fchip ${tag === c ? "on" : ""}`} onClick={() => setTag(c)}>
-                  {c === "all" ? tx("All classes") : tx(c)}
-                </button>
-              ))}
             </div>
-          </div>
+          )}
           <div className="tl-sub">
             <span className="tl-src">
               {src.name} · {tx(src.note)}

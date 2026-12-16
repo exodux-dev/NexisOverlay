@@ -642,3 +642,12 @@
     padding: 0 7px;
   }
 }
+
+/* ---------- class dropdown (next to the search box) */
+.tl-class-filter .dd-trigger {
+  height: 30px;
+}
+.tl-class-k {
+  color: var(--muted);
+  font-weight: 500;
+}

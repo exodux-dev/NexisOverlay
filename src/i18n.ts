@@ -47,6 +47,7 @@ const DICT: Record<string, [string, string]> = {
   ...DICT_BUILD,
   // Menu bar / tabs
   "Live game||nav": ["En vivo", "Ao vivo"],
+  "All||class": ["Todas", "Todas"],
   "The shop is open. Close it and scan again while the cards are on screen.": [
     "La tienda está abierta. Ciérrala y vuelve a escanear con las cartas en pantalla.",
     "A loja está aberta. Feche-a e escaneie de novo com as cartas na tela.",
