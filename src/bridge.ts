@@ -56,10 +56,12 @@ export async function getSettingsRaw(): Promise<Record<string, unknown>> {
  * Persists settings; returns hotkey registration errors (if any).
  * `background` = not a user change (remembered champion, migrations): the backend then never
  * replaces a settings file it couldn't read at startup.
+ * `merge` = `settings` holds only the changed keys; they're merged into the stored settings (by the
+ * backend, under its lock), so two windows saving at once can't undo each other's change.
  */
-export async function saveSettingsRaw(settings: unknown, background = false): Promise<string[]> {
-  if (isTauri) return tauriInvoke<string[]>("save_settings", { settings, background });
-  await saveStore("settings.json", settings);
+export async function saveSettingsRaw(settings: Record<string, unknown>, background = false, merge = false): Promise<string[]> {
+  if (isTauri) return tauriInvoke<string[]>("save_settings", { settings, background, merge });
+  await saveStore("settings.json", merge ? { ...(await getSettingsRaw()), ...settings } : settings);
   return [];
 }
 
@@ -324,6 +326,13 @@ export function diagNote(area: "picks" | "ui", msg: string): void {
 
 export type PixelRect = { x: number; y: number; w: number; h: number };
 
+/** A background scan loop's back-off (src-tauri/src/backoff.rs): paused after 5 failures in a row. */
+export interface ScanLoopStatus {
+  failures: number;
+  /** No scans until then (epoch ms). */
+  pausedUntil?: number | null;
+}
+
 /** Backend status snapshot (see src-tauri/src/diag.rs + the `diagnostics` command). */
 export interface Diagnostics {
   log: DiagLogEntry[];
@@ -343,7 +352,10 @@ export interface Diagnostics {
   scan: { lastAt?: number | null; lastAuto: boolean; lines: number; millis: number; count: number; lastError?: string | null; lastErrorAt?: number | null };
   fetch: Record<string, DiagFetch>;
   logFile?: string | null;
-  hud: { visible: boolean; editing: boolean; clickThrough: boolean; enabled: boolean; preview: boolean };
+  /** `suspended`: the hidden layer's webview is throttled (no rendering while out of game). */
+  hud: { visible: boolean; editing: boolean; clickThrough: boolean; enabled: boolean; preview: boolean; suspended?: boolean };
+  /** Background scan loops ("augment", "shop"): failed scans in a row and the pause they caused. */
+  scanLoops?: Record<string, ScanLoopStatus>;
   augment: { autoDetect: boolean; modeHasAugments: boolean; gameMode?: string; inGame: boolean; gameInFront: boolean; ocrAvailable: boolean };
   /** The League game window (physical px, screen coordinates); null when no game window. */
   gameWindow?: { client: PixelRect; monitor: PixelRect; dpi: number; minimized: boolean; foreground: boolean } | null;

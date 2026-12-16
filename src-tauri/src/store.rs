@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Manager};
@@ -159,20 +159,55 @@ pub fn load_in(dir: &Path, name: &str) -> Loaded {
 
 /// Atomic write; for important files the previous good version is kept as `<name>.bak.json`.
 pub fn write_in(dir: &Path, name: &str, value: &Value) -> Result<(), String> {
-    // Writers run on several threads (commands, hotkey poller, window-geometry debounce) and share
-    // `<name>.tmp`: unserialized, one could rename the other's half-written temp file into place.
-    static WRITE: Mutex<()> = Mutex::new(());
-    let _guard = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let name = sanitize(name);
     let path = dir.join(&name);
-    let tmp = dir.join(format!("{name}.tmp"));
     let text = serde_json::to_string(value).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    if BACKED_UP.contains(&name.as_str()) && parse_file(&path, name == SETTINGS).is_some() {
-        // Only a file that parses becomes the backup, so a good backup is never replaced by junk.
-        let _ = std::fs::copy(&path, dir.join(bak_name(&name)));
+    write_atomic(&path, text.as_bytes(), || {
+        if BACKED_UP.contains(&name.as_str()) && parse_file(&path, name == SETTINGS).is_some() {
+            // Only a file that parses becomes the backup, so a good backup is never replaced by junk.
+            let _ = std::fs::copy(&path, dir.join(bak_name(&name)));
+        }
+    })
+}
+
+/// A temp file next to `path` that no other write uses (`<name>.<pid>-<n>.tmp`).
+fn temp_path(path: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    path.with_file_name(format!("{name}.{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)))
+}
+
+/// Retries of a failed rename (antivirus / search indexer briefly locking a fresh file on Windows):
+/// 25, 50, 100 and 200 ms apart.
+const RENAME_RETRIES: u32 = 4;
+
+/// Write `bytes` to `path` atomically. Writers run on several threads (commands, hotkey poller,
+/// window-geometry debounce, cache fetches), so each writes its own temp file; `before_rename`
+/// (the backup copy) and the rename itself are serialized. A temp file that can't be renamed into
+/// place is removed (any left by a crash are swept after an hour, see `prune_cache_dir`).
+fn write_atomic(path: &Path, bytes: &[u8], before_rename: impl FnOnce()) -> Result<(), String> {
+    static WRITE: Mutex<()> = Mutex::new(());
+    let tmp = temp_path(path);
+    if let Err(e) = std::fs::write(&tmp, bytes) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
     }
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    let _guard = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    before_rename();
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(_) if tries < RENAME_RETRIES => {
+                std::thread::sleep(Duration::from_millis(25 << tries));
+                tries += 1;
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e.to_string());
+            }
+        }
+    }
 }
 
 /// Load settings at startup. Never writes settings.json; see the safety notes above.
@@ -375,10 +410,7 @@ pub async fn fetch_text_cached(
     });
     match fetched {
         Ok(text) => {
-            let tmp = path.with_extension("tmp");
-            if std::fs::write(&tmp, &text).is_ok() {
-                let _ = std::fs::rename(&tmp, &path);
-            }
+            let _ = write_atomic(&path, text.as_bytes(), || {});
             prune_cache(app);
             crate::diag::fetch_result(host, Ok(()), false, Some(0));
             Ok(text)
@@ -454,11 +486,42 @@ mod tests {
         write_in(&d, "settings.json", &json!({ "opacity": 0.9 })).unwrap();
         assert_eq!(parse_file(&d.join("settings.bak.json"), true), Some(json!({ "opacity": 0.8 })));
         assert_eq!(parse_file(&d.join("settings.json"), true), Some(json!({ "opacity": 0.9 })));
-        assert!(!d.join("settings.json.tmp").exists());
+        assert!(!files(&d).iter().any(|n| n.ends_with(".tmp")), "{:?}", files(&d));
         // Unimportant files don't get backups.
         write_in(&d, "onboarding.json", &json!({ "done": true })).unwrap();
         write_in(&d, "onboarding.json", &json!({ "done": false })).unwrap();
         assert!(!d.join("onboarding.bak.json").exists());
+    }
+
+    #[test]
+    fn concurrent_writers_never_share_a_temp_file() {
+        let d = temp_dir("concurrent");
+        let threads: Vec<_> = (0..4)
+            .map(|t| {
+                let d = d.clone();
+                std::thread::spawn(move || {
+                    for i in 0..25 {
+                        write_in(&d, "cache_x.json", &json!({ "t": t, "i": i, "pad": "x".repeat(2000) })).unwrap();
+                        write_atomic(&d.join("cache_page.html"), format!("<html>{t}-{i}</html>").as_bytes(), || {}).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert!(matches!(load_in(&d, "cache_x.json"), Loaded::Ok(_)));
+        assert!(std::fs::read_to_string(d.join("cache_page.html")).unwrap().starts_with("<html>"));
+        assert_eq!(files(&d), vec!["cache_page.html".to_string(), "cache_x.json".to_string()]);
+    }
+
+    #[test]
+    fn temp_names_are_unique() {
+        let p = Path::new("dir").join("cache_a.html");
+        let (a, b) = (temp_path(&p), temp_path(&p));
+        assert_ne!(a, b);
+        assert!(a.file_name().unwrap().to_string_lossy().starts_with("cache_a.html."));
+        assert!(a.to_string_lossy().ends_with(".tmp"));
     }
 
     #[test]
@@ -535,10 +598,12 @@ mod tests {
 /// Cache housekeeping: web pages are cached as-is (an OP.GG page is ~0.8 MB), so without limits
 /// the data folder would keep growing with every champion and patch. Drops cache entries not
 /// refreshed for `MAX_CACHE_AGE`, then the oldest ones until the cache is under `CACHE_BUDGET`.
-/// Settings, history, backups and logs are never touched (only `cache_*` files).
+/// Settings, history, backups and logs are never touched (only `cache_*` files, plus leftover
+/// `*.tmp` files older than an hour).
 const MAX_CACHE_AGE: Duration = Duration::from_secs(14 * 24 * 3600);
 const CACHE_BUDGET: u64 = 80 * 1024 * 1024;
 const CACHE_HIGH_WATER: u64 = 120 * 1024 * 1024;
+const TMP_MAX_AGE: Duration = Duration::from_secs(3600);
 
 pub fn prune_cache_dir(dir: &Path) -> (usize, u64) {
     let Ok(rd) = std::fs::read_dir(dir) else { return (0, 0) };
@@ -547,7 +612,10 @@ pub fn prune_cache_dir(dir: &Path) -> (usize, u64) {
     let (mut removed, mut freed) = (0usize, 0u64);
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        if !is_cache(&name) {
+        // Temp files of any write (see `write_atomic`): left behind only by a crash or a failed
+        // cleanup; anything younger than an hour may still be in flight.
+        let tmp = name.ends_with(".tmp");
+        if !is_cache(&name) && !tmp {
             continue;
         }
         let Ok(meta) = e.metadata() else { continue };
@@ -556,11 +624,14 @@ pub fn prune_cache_dir(dir: &Path) -> (usize, u64) {
         }
         let modified = meta.modified().unwrap_or(now);
         let age = now.duration_since(modified).unwrap_or_default();
-        if age > MAX_CACHE_AGE || name.ends_with(".tmp") && age > Duration::from_secs(3600) {
+        if age > MAX_CACHE_AGE || tmp && age > TMP_MAX_AGE {
             if std::fs::remove_file(e.path()).is_ok() {
                 removed += 1;
                 freed += meta.len();
             }
+            continue;
+        }
+        if tmp {
             continue;
         }
         files.push((e.path(), modified, meta.len()));
@@ -614,6 +685,26 @@ mod prune_tests {
         let (n, _) = prune_cache_dir(&d);
         assert_eq!(n, 0);
         assert!(d.join("settings.json").exists() && d.join("cache_small.html").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn sweeps_temp_files_older_than_an_hour() {
+        let d = std::env::temp_dir().join(format!("nexis-prune-tmp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        for name in ["settings.json.1-2.tmp", "cache_x.html.tmp", "history.json.3-4.tmp"] {
+            std::fs::write(d.join(name), "x").unwrap();
+        }
+        let old = SystemTime::now() - Duration::from_secs(2 * 3600);
+        for name in ["settings.json.1-2.tmp", "cache_x.html.tmp"] {
+            std::fs::File::options().write(true).open(d.join(name)).unwrap().set_modified(old).unwrap();
+        }
+        let (n, _) = prune_cache_dir(&d);
+        assert_eq!(n, 2);
+        // A fresh one may still be in flight.
+        assert!(d.join("history.json.3-4.tmp").exists());
+        assert!(!d.join("settings.json.1-2.tmp").exists() && !d.join("cache_x.html.tmp").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -22,7 +22,7 @@ import {
   type LeagueWindowMode,
   type ScanDebugPayload,
 } from "../bridge";
-import { ago, buildReport, clientEventsStatus, layerText, providerStatus, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
+import { ago, buildReport, clientEventsStatus, layerText, providerStatus, scanLoopText, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
 import { AUGMENTS } from "../engine/augments";
 import { matchAugments, type OcrMatch } from "../engine/ocrMatch";
 import { Card, Empty } from "../ui/controls";
@@ -174,7 +174,7 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
       id: "hud",
       label: "In-game HUD layer",
       level: stuck ? "bad" : h.editing || h.preview ? "warn" : "ok",
-      value: [h.visible ? "Visible" : "Hidden", h.editing ? "edit mode (takes the mouse)" : "click-through", h.enabled ? "HUD on" : "HUD off", h.preview ? "calibration preview on" : "", layerText(diag)].filter(Boolean).join(" · "),
+      value: [h.visible ? "Visible" : h.suspended ? "Hidden (suspended)" : "Hidden", h.editing ? "edit mode (takes the mouse)" : "click-through", h.enabled ? "HUD on" : "HUD off", h.preview ? "calibration preview on" : "", layerText(diag)].filter(Boolean).join(" · "),
       hint: h.visible ? undefined : "Shown automatically in game (or while editing / previewing).",
     });
   }
@@ -188,12 +188,21 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
     const waiting = !a.autoDetect ? "off in settings" : !a.inGame ? "waiting for a game" : !a.modeHasAugments ? "paused: this mode has no augments" : !a.gameInFront ? "paused: League isn't in front" : "scanning every ~1.2 s";
     const last = sc.lastAt ? `last scan ${ago(sc.lastAt, now)} · ${sc.lines} lines · ${sc.millis} ms` : "no scan yet";
     const errNewer = sc.lastError && (sc.lastErrorAt ?? 0) >= (sc.lastAt ?? 0);
+    const augmentLoop = scanLoopText(diag.scanLoops?.augment, now);
+    const shopLoop = scanLoopText(diag.scanLoops?.shop, now);
+    const paused = [diag.scanLoops?.augment, diag.scanLoops?.shop].some((l) => (l?.pausedUntil ?? 0) > now);
     rows.push({
       id: "ocr",
       label: "Augment auto-detect",
-      level: !a.ocrAvailable ? "bad" : errNewer ? "bad" : !autoDetect ? "off" : "ok",
-      value: `${waiting} · ${last}${matched.length ? ` · matched: ${matched.join(", ")}` : ""}${errNewer ? ` · error: ${sc.lastError}` : ""}`,
-      hint: !a.ocrAvailable ? "Screen OCR uses Windows' built-in engine (Windows only)." : errNewer ? "Use Test augment detection below to see what the scan reads." : undefined,
+      level: !a.ocrAvailable ? "bad" : errNewer ? "bad" : paused ? "warn" : !autoDetect ? "off" : "ok",
+      value: `${waiting} · ${last}${matched.length ? ` · matched: ${matched.join(", ")}` : ""}${errNewer ? ` · error: ${sc.lastError}` : ""}${augmentLoop ? ` · augment scans ${augmentLoop}` : ""}${shopLoop ? ` · shop scans ${shopLoop}` : ""}`,
+      hint: !a.ocrAvailable
+        ? "Screen OCR uses Windows' built-in engine (Windows only)."
+        : paused
+          ? "Scans kept failing, so they pause and retry (5 s at first, up to every 2 min). One scan that works ends the pause."
+          : errNewer
+            ? "Use Test augment detection below to see what the scan reads."
+            : undefined,
     });
   }
 
@@ -234,6 +243,7 @@ export function DiagnosticsSection() {
       `Web stats: ${s.settings.webStats ? webStatus : "off"}${webError ? ` (${webError})` : ""} · game data ${s.data?.version ?? "–"}`,
       `Window: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio} · screen ${screen.width}x${screen.height}`,
       `Game window: ${diag ? layerText(diag) : "–"}`,
+      `Scan loops: ${Object.entries(diag?.scanLoops ?? {}).map(([k, l]) => `${k} ${scanLoopText(l) || "ok"}`).join(" | ") || "ok"}`,
       `Log file: ${diag?.logFile ?? "–"}`,
     ];
     const text = buildReport({

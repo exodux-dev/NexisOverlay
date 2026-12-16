@@ -1,7 +1,7 @@
 // Pure helpers for Settings → Diagnostics: status levels, privacy redaction and the plain-text
 // report copied for bug reports. No React / no backend here (unit-tested in diagnostics.test.ts).
 
-import type { Diagnostics } from "../bridge";
+import type { Diagnostics, ScanLoopStatus } from "../bridge";
 
 export type Level = "ok" | "warn" | "bad" | "off";
 
@@ -48,6 +48,14 @@ export function age(secs: number | null | undefined): string {
   if (secs < 3600) return `${Math.round(secs / 60)} min`;
   if (secs < 86400) return `${(secs / 3600).toFixed(1)} h`;
   return `${(secs / 86400).toFixed(1)} d`;
+}
+
+/** A scan loop's back-off for the status row ("" while it's fine): "paused after 7 failures (retry in 20s)". */
+export function scanLoopText(l: ScanLoopStatus | undefined, now = Date.now()): string {
+  if (!l || l.failures <= 0) return "";
+  const left = l.pausedUntil ? Math.ceil((l.pausedUntil - now) / 1000) : 0;
+  if (left > 0) return `paused after ${l.failures} failures (retry in ${left}s)`;
+  return `${l.failures} failed in a row`;
 }
 
 /** League's display mode: Borderless / Windowed are fine, Fullscreen hides overlays. */

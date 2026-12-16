@@ -37,3 +37,24 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  rust:
+    # The backend's unit tests need Windows (OCR, Win32 window APIs); Linux can't link the app.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.0
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Unit tests
+        run: cargo test --lib
+      - name: Clippy
+        run: cargo clippy --lib --tests -- -D warnings

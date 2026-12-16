@@ -426,7 +426,8 @@ fn league_hwnd() -> Option<windows::Win32::Foundation::HWND> {
 /// Could an augment offer be on screen for the player right now? True when the League game window
 /// (or our own overlay, which is kept out of screenshots) is in front. False while the player has
 /// Alt+Tabbed to something else (or the game is minimized): no point screenshotting + OCRing then.
-/// Unknown (game window not found) counts as yes.
+/// Unknown (game window not found) counts as yes: only for gating scans, never for hotkeys (see
+/// `league_or_nexis_in_front`).
 #[cfg(windows)]
 pub fn game_in_front(app: &AppHandle) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic};
@@ -446,6 +447,38 @@ pub fn game_in_front(app: &AppHandle) -> bool {
 }
 #[cfg(not(windows))]
 pub fn game_in_front(_app: &AppHandle) -> bool {
+    true
+}
+
+/// League window classes: the game window and the client (the client's main window has also been
+/// reported as RiotWindowClass, titled "League of Legends").
+pub fn is_league_class(class: &str) -> bool {
+    matches!(class, "RiotWindowClass" | "RCLIENT")
+}
+
+/// Is League (its game window or the client) or one of Nexis' own windows in front? Bare-key
+/// hotkeys only count then, and the hotkey poller only runs at full rate then. Unlike
+/// `game_in_front`, nothing found means no.
+#[cfg(windows)]
+pub fn league_or_nexis_in_front() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId};
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_invalid() {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut pid));
+        if pid == std::process::id() {
+            return true;
+        }
+        let mut buf = [0u16; 64];
+        let n = GetClassNameW(fg, &mut buf).max(0) as usize;
+        is_league_class(&String::from_utf16_lossy(&buf[..n.min(buf.len())]))
+    }
+}
+#[cfg(not(windows))]
+pub fn league_or_nexis_in_front() -> bool {
     true
 }
 
@@ -691,6 +724,15 @@ mod tests {
         assert_eq!(p.y, 1040 - 120);
         // No client: right edge, a third of the way down.
         assert_eq!(right_edge(&PRIMARY), Placement { x: 1920 - 680 - 16, y: (1040 - 120) / 3, w: 680, h: 120 });
+    }
+
+    #[test]
+    fn league_window_classes() {
+        assert!(is_league_class("RiotWindowClass"));
+        assert!(is_league_class("RCLIENT"));
+        for other in ["", "Chrome_WidgetWin_1", "Notepad", "riotwindowclass", "CabinetWClass"] {
+            assert!(!is_league_class(other), "{other}");
+        }
     }
 
     #[test]
