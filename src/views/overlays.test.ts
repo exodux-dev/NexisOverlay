@@ -11,7 +11,7 @@ describe("overlays model", () => {
   afterEach(() => setLanguage("en"));
 
   it("lists nine overlays, each in a known group, in a stable order", () => {
-    expect(OVERLAYS.map((o) => o.id)).toEqual(["hud", "augments", "stats", "picks", "shop", "levelup", "champselect", "postgame", "discord"]);
+    expect(OVERLAYS.map((o) => o.id)).toEqual(["hud", "augments", "stats", "picks", "shop", "levelup", "loadingtags", "champselect", "postgame", "discord"]);
     const groups = new Set(OVERLAY_GROUPS.map((g) => g.id));
     for (const o of OVERLAYS) expect(groups.has(o.group)).toBe(true);
     expect(new Set(OVERLAYS.map((o) => o.id)).size).toBe(OVERLAYS.length);
@@ -40,6 +40,7 @@ describe("overlays model", () => {
     expect(keys("picks")).toEqual(["detectPicks"]);
     expect(keys("shop")).toEqual(["shopDetect"]);
     expect(keys("levelup")).toEqual(["hud"]);
+    expect(keys("loadingtags")).toEqual(["loadingTags"]);
     expect(keys("champselect")).toEqual(["autoShowChampSelect"]);
     expect(keys("postgame")).toEqual(["showPostGame"]);
     expect(keys("discord")).toEqual(["discord"]);
@@ -86,6 +87,9 @@ describe("overlays model", () => {
     // The arrow's layer also shows while augment detection is on.
     expect(overlayWarning("levelup", base({ hudEnabled: false }))).toBeNull();
     expect(overlayWarning("levelup", base({ hudEnabled: false, autoDetectAugments: false }))?.text).toBe("Needs In-game HUD on");
+    expect(overlayWarning("loadingtags", base())).toBeNull();
+    expect(overlayWarning("loadingtags", base({ webStats: false }))?.text).toMatch(/web stats/);
+    expect(overlayWarning("loadingtags", base({ hudEnabled: false, autoDetectAugments: false }))?.needs).toBe("hud");
   });
 
   it("no warning for an overlay that's off", () => {

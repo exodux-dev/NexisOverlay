@@ -13,7 +13,7 @@ test("Overlays page: in the menu, nine cards with previews, toggles bound to the
   await tab(page, "overlays").click();
   await expect(tab(page, "overlays")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Overlays", level: 1 })).toBeVisible();
-  await expect(page.locator(".ov-card")).toHaveCount(9);
+  await expect(page.locator(".ov-card")).toHaveCount(10);
   // Every card has a preview drawn with the real pieces (inert: nothing in it is focusable).
   await expect(card(page, "hud").locator(".ov-stage .nl-hud")).toHaveCount(1);
   await expect(card(page, "augments").locator(".ov-stage .nl-badge").first()).toBeVisible();
@@ -63,7 +63,7 @@ test("Overlays page: in the menu, nine cards with previews, toggles bound to the
   await sw("discord").click();
   expect(await setting<boolean>(page, "s.settings.discord.enabled")).toBe(true);
   await expect(card(page, "discord").locator(".ov-warn")).toContainText("application ID");
-  await expect(page.locator(".ov-count")).toContainText("of 9 on");
+  await expect(page.locator(".ov-count")).toContainText("of 10 on");
 });
 
 test("Customize drawer: the overlay's options, focus kept inside, Esc closes only the drawer", async ({ start }) => {

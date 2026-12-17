@@ -5,6 +5,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t, tf } from "../i18n";
+import { te } from "../i18nText";
 import { MODE_LABEL, actions, getState, useApp, type ChampSelectState, type Derived } from "../app/store";
 import { isTauri, setHudEdit } from "../bridge";
 import { findItem } from "../engine/staticData";
@@ -31,6 +32,7 @@ import {
   HudToggleRow,
   HudWidgetsGroup,
   LevelArrowRow,
+  LoadingTagsRow,
   PickReminderRow,
   ShopDetectRow,
   useHudLook,
@@ -38,6 +40,7 @@ import {
 import { OVERLAYS, OVERLAY_GROUPS, overlayDef, overlayOn, overlayPatch, overlayWarning, overlaysOnCount, type OverlayDef, type OverlayId } from "./overlaysModel";
 import { Group, openSettingsSection } from "./settingsUi";
 import "./overlays.css";
+import "./loadingTags.css";
 
 // ------------------------------------------------------------------ previews
 
@@ -145,6 +148,34 @@ function LevelUpPreview() {
   );
 }
 
+/** Two rows of loading screen cards with sample tags in the gap between them. */
+function LoadingTagsPreview() {
+  const top: Array<Array<[string, string]>> = [[["Loss streak", "bad"]], [], [["One-trick", "info"]], [], [["Win streak", "good"]]];
+  const bottom: Array<Array<[string, string]>> = [[], [["Smurf?", "warn"]], [], [["Loss streak", "bad"]], []];
+  const row = (tags: Array<Array<[string, string]>>, cls: string) => (
+    <div className={`ov-lt-row ${cls}`}>
+      {tags.map((list, i) => (
+        <div key={i} className="ov-lt-col">
+          <span className="ov-lt-card" />
+          <span className="ov-lt-tags">
+            {list.map(([label, tone]) => (
+              <span key={label} className={`nl-lt-tag nl-lt-${tone}`}>
+                {te(label)}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="ov-prev-lt">
+      {row(top, "is-top")}
+      {row(bottom, "is-bottom")}
+    </div>
+  );
+}
+
 /** The real pick bar with a sample champ select (you on Ahri, a bench to swap with). */
 function ChampSelectPreview({ d }: { d: Derived }) {
   const data = useApp((st) => st.data);
@@ -225,6 +256,8 @@ function Preview({ id, d }: { id: OverlayId; d: Derived }) {
       return <ShopPreview />;
     case "levelup":
       return <LevelUpPreview />;
+    case "loadingtags":
+      return <LoadingTagsPreview />;
     case "champselect":
       return <ChampSelectPreview d={d} />;
     case "postgame":
@@ -349,6 +382,12 @@ function DrawerOptions({ id }: { id: OverlayId }) {
             <AbilityBarRows />
           </Group>
         </>
+      );
+    case "loadingtags":
+      return (
+        <Group>
+          <LoadingTagsRow />
+        </Group>
       );
     case "champselect":
       return (

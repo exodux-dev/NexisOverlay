@@ -6,7 +6,7 @@ import type { IconName } from "../ui/icons";
 import { hudOf } from "./hudSettings";
 import type { SettingsSection } from "./settingsUi";
 
-export type OverlayId = "hud" | "augments" | "stats" | "picks" | "shop" | "levelup" | "champselect" | "postgame" | "discord";
+export type OverlayId = "hud" | "augments" | "stats" | "picks" | "shop" | "levelup" | "loadingtags" | "champselect" | "postgame" | "discord";
 
 export type OverlayGroup = "game" | "client";
 
@@ -36,6 +36,7 @@ export const OVERLAYS: OverlayDef[] = [
   { id: "picks", group: "game", title: "Pick detection", desc: "Notices which augment you took, so your build follows it.", icon: "check", customize: true, positions: true, section: "detection" },
   { id: "shop", group: "game", title: "Shop detection", desc: "Buy advice on the HUD while League's shop is open.", icon: "coin", customize: true, positions: true, section: "detection" },
   { id: "levelup", group: "game", title: "Level-up arrow", desc: "A glowing arrow on League's ability bar over the skill to level next.", icon: "chevronUp", customize: true, positions: true, section: "detection" },
+  { id: "loadingtags", group: "game", title: "Loading screen tags", desc: "Each player's top scouting tags, like a loss streak or a first game on a champion, in the gap between the loading screen's two rows.", icon: "user", customize: true, positions: false, section: "overlay" },
   { id: "champselect", group: "client", title: "Champ select pick bar", desc: "A slim bar over the League client with your pick and better ones you can still get.", icon: "user", customize: true, positions: false, section: "general" },
   { id: "postgame", group: "client", title: "Post-game summary", desc: "A short recap of your game when it ends: KDA, build and awards.", icon: "history", customize: false, positions: false, section: "general" },
   { id: "discord", group: "client", title: "Discord status", desc: "Shows the champion and mode you're playing on your Discord profile.", icon: "play", customize: true, positions: false, section: "general" },
@@ -61,6 +62,8 @@ export function overlayOn(id: OverlayId, s: Settings): boolean {
       return s.shopDetect;
     case "levelup":
       return hudOf(s).levelArrows;
+    case "loadingtags":
+      return s.loadingTags;
     case "champselect":
       return s.autoShowChampSelect;
     case "postgame":
@@ -84,6 +87,8 @@ export function overlayPatch(id: OverlayId, on: boolean, s: Settings): Partial<S
       return { shopDetect: on };
     case "levelup":
       return { hud: { ...hudOf(s), levelArrows: on } };
+    case "loadingtags":
+      return { loadingTags: on };
     case "champselect":
       // Keeps the pick bar / full overlay choice for when it's turned back on.
       return { autoShowChampSelect: on };
@@ -110,6 +115,10 @@ export function overlayWarning(id: OverlayId, s: Settings): OverlayWarning | nul
     case "levelup":
       // The arrow lives on the in-game layer, which shows while the HUD or augment detection is on.
       return s.hudEnabled || s.autoDetectAugments ? null : { text: "Needs In-game HUD on", needs: "hud" };
+    case "loadingtags":
+      // Drawn on the in-game layer, from scouted public profiles (web stats).
+      if (!s.hudEnabled && !s.autoDetectAugments) return { text: "Needs In-game HUD on", needs: "hud" };
+      return s.webStats ? null : { text: "Needs web stats on (Settings → Data & sources)" };
     case "picks":
       // Picks are read from the same scans that grade the augment cards.
       return s.autoDetectAugments ? null : { text: "Needs Augment grades on", needs: "augments" };

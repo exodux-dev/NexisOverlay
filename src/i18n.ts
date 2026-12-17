@@ -123,6 +123,12 @@ const DICT: Record<string, [string, string]> = {
   ],
   "A short recap of your game when it ends: KDA, build and awards.": ["Un breve resumen de tu partida al terminar: KDA, build y logros.", "Um resumo rápido da partida quando ela acaba: KDA, build e conquistas."],
   "Shows the champion and mode you're playing on your Discord profile.": ["Muestra en tu perfil de Discord el campeón y el modo que juegas.", "Mostra no seu perfil do Discord o campeão e o modo que você está jogando."],
+  "Loading screen tags": ["Etiquetas en la pantalla de carga", "Etiquetas na tela de carregamento"],
+  "Each player's top scouting tags, like a loss streak or a first game on a champion, in the gap between the loading screen's two rows.": [
+    "Las mejores etiquetas de cada jugador, como una racha de derrotas o su primera partida con un campeón, en el hueco entre las dos filas de la pantalla de carga.",
+    "As principais etiquetas de cada jogador, como uma sequência de derrotas ou a primeira partida com um campeão, no espaço entre as duas fileiras da tela de carregamento.",
+  ],
+  "Needs web stats on (Settings → Data & sources)": ["Necesita las estadísticas web activadas (Ajustes → Datos y fuentes)", "Precisa das estatísticas web ativadas (Ajustes → Dados e fontes)"],
   "Needs In-game HUD on": ["Necesita el HUD en partida activado", "Precisa do HUD na partida ativado"],
   "Needs Augment grades on": ["Necesita las notas de aumentos activadas", "Precisa das notas de aumentos ativadas"],
   "Add your Discord application ID in Customize": ["Añade tu ID de aplicación de Discord en Personalizar", "Adicione seu ID de aplicativo do Discord em Personalizar"],

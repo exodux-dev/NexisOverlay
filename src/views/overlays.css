@@ -639,3 +639,42 @@
 .ov-drawer-foot .btn-ghost {
   margin-left: auto;
 }
+
+/* Loading screen tags: two rows of cards, tags in the gap. */
+.ov-prev-lt {
+  display: grid;
+  gap: 4px;
+  width: 86%;
+  font-size: 9px;
+}
+.ov-lt-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ov-lt-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.ov-lt-row.is-bottom .ov-lt-col {
+  flex-direction: column-reverse;
+}
+.ov-lt-card {
+  width: 100%;
+  height: 46px;
+  border-radius: 3px;
+  border: 1px solid rgba(200, 170, 110, 0.45);
+  background: linear-gradient(180deg, rgba(60, 70, 90, 0.7), rgba(10, 14, 22, 0.9));
+}
+.ov-lt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  width: max-content;
+  max-width: 180%;
+  min-height: 1.45em;
+}
