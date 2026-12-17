@@ -302,7 +302,7 @@ export function DiagnosticsSection() {
                 {tx("Open data folder")}
               </button>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={refresh} aria-label={tx("Refresh")}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={refresh} aria-label={tx("Refresh")} title={tx("Refresh")}>
               <Icon name="refresh" size={13} />
             </button>
           </div>

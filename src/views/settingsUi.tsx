@@ -1,8 +1,9 @@
 // Settings building blocks: a section header, boxed groups of rows (title + one-line hint on the
 // left, the control on the right), an "Advanced" expander and a reset area at the bottom.
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t as tr, tn } from "../i18n";
 import { Icon } from "../ui/icons";
+import { ControlLabelCtx } from "../ui/controls";
 
 /** Local value that commits shortly after the user stops changing it (every save re-registers hotkeys). */
 export function useDebounced<T>(value: T, commit: (v: T) => void, ms = 200): [T, (v: T) => void] {
@@ -101,10 +102,11 @@ export function Row({
   stack?: boolean;
   className?: string;
 }) {
+  const titleId = useId();
   return (
     <div className={`sg-row ${sub ? "is-sub" : ""} ${stack ? "is-stack" : ""} ${className}`} data-search={tip ? tr(tip) : undefined}>
       <div className="sg-text">
-        <span className="sg-title">
+        <span className="sg-title" id={titleId}>
           {tn(title)}
           {tip && (
             <span className="sg-tip" title={tr(tip)} tabIndex={0} role="img" aria-label={tr(tip)}>
@@ -114,7 +116,11 @@ export function Row({
         </span>
         {hint && <span className="sg-hint">{tn(hint)}</span>}
       </div>
-      {children !== undefined && <div className="sg-control">{children}</div>}
+      {children !== undefined && (
+        <div className="sg-control">
+          <ControlLabelCtx.Provider value={titleId}>{children}</ControlLabelCtx.Provider>
+        </div>
+      )}
     </div>
   );
 }

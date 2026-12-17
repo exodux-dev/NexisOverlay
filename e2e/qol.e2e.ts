@@ -141,3 +141,9 @@ test("Tiers with live stats off: says so, and turns them on in one click", async
   await expect(page.locator(".tl-champ").first()).toBeVisible();
   await expect(page.locator(".page-head .page-updated")).toContainText("Updated");
 });
+
+test("settings switches are named by their row", async ({ start }) => {
+  const page = await start();
+  await tab(page, "settings").click();
+  await expect(page.getByRole("switch", { name: "Keep Nexis on top" })).toBeVisible();
+});
