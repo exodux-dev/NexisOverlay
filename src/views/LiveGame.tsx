@@ -23,6 +23,7 @@ import { ChampionSearch } from "../ui/ChampionSearch";
 import { MoreTags, TagChip } from "./Scout";
 import { scoutTags, type ScoutTag } from "../engine/sources/opggProfile";
 import { Icon, type IconName } from "../ui/icons";
+import { SectionTabs } from "../ui/SectionTabs";
 import { ItemIcon } from "../ui/ItemIcon";
 import { LiveOffers } from "./Augments";
 import { BuildView, ChampSelectHelperBox } from "./Build";
@@ -258,7 +259,8 @@ function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
       {demoControls && <DemoChampSelectControls cs={cs} />}
       <ChampSelectTeam cs={cs} mode={d.gameMode} />
       {hasBuild && (
-        <LiveTabs<"build" | "picks">
+        <SectionTabs<"build" | "picks">
+          idPrefix="lt"
           label="Champ select"
           value={panel}
           onChange={setPanel}
@@ -358,46 +360,6 @@ type LiveSection = "live-players" | "live-build" | "live-details";
 /** The section you last opened, kept while you look at other pages during the game. */
 let lastSection: LiveSection | undefined;
 
-/** Tabs over the in-game page: one section at a time instead of one long scroll. */
-function LiveTabs<T extends string>({ sections, value, onChange, label }: { sections: Array<{ id: T; label: string; icon: IconName }>; value: T; onChange: (s: T) => void; label: string }) {
-  const move = (dir: number) => {
-    const i = sections.findIndex((s) => s.id === value);
-    const next = sections[(i + dir + sections.length) % sections.length];
-    onChange(next.id);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.live-tab[data-sec="${next.id}"]`)?.focus());
-  };
-  return (
-    <div
-      className="live-tabs"
-      role="tablist"
-      aria-label={tx(label)}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-          e.preventDefault();
-          move(e.key === "ArrowRight" ? 1 : -1);
-        }
-      }}
-    >
-      {sections.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          role="tab"
-          id={`lt-${s.id}-tab`}
-          aria-controls={s.id}
-          aria-selected={value === s.id}
-          tabIndex={value === s.id ? 0 : -1}
-          data-sec={s.id}
-          className={`live-tab ${value === s.id ? "active" : ""}`}
-          onClick={() => onChange(s.id)}
-        >
-          <Icon name={s.icon} size={14} />
-          {tx(s.label)}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function InGameLive({ d }: { d: Derived }) {
   const order = useApp((s) => s.settings.liveOrder);
@@ -410,7 +372,7 @@ function InGameLive({ d }: { d: Derived }) {
     setSectionState(s);
     // Start the new section at its top, not halfway down where the last one was scrolled.
     const scroller = document.querySelector<HTMLElement>(".view-live")?.closest<HTMLElement>("main.content");
-    const tabs = document.querySelector<HTMLElement>(".live-tabs");
+    const tabs = document.querySelector<HTMLElement>(".live-game .sec-tabs");
     if (scroller && tabs && scroller.scrollTop > tabs.offsetTop) scroller.scrollTop = tabs.offsetTop;
   };
   const panel = (id: LiveSection, label: string, body: ReactNode) => (
@@ -424,7 +386,7 @@ function InGameLive({ d }: { d: Derived }) {
     <div className="view view-live live-game" data-order={order}>
       <LiveHeader kicker={kicker} title={title} sub={game.loading ? MODE_LABEL[d.gameMode] : `${clock(game.gameTime)} · ${MODE_LABEL[d.gameMode]}`} />
       <LiveOffers d={d} />
-      <LiveTabs label="Live game sections" sections={sections} value={section} onChange={setSection} />
+      <SectionTabs label="Live game sections" idPrefix="lt" panels sections={sections} value={section} onChange={setSection} />
       {section === "live-players" &&
         panel(
           "live-players",

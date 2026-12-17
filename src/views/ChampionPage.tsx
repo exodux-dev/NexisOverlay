@@ -31,6 +31,7 @@ import { ARCHETYPE_LABEL, RARITY_LABEL, displayPatch, relativeDate } from "../ui
 import { GameIcon } from "../ui/GameIcon";
 import { Icon, type IconName } from "../ui/icons";
 import { RunesSpells } from "../ui/RunesSpells";
+import { SectionTabs } from "../ui/SectionTabs";
 import { Tip } from "../ui/Tip";
 import { rateLabel, rateName } from "../ui/arenaText";
 import { BuildOrder, Boots, ChampSelectPanel, ChampSwitcher, EnemyTeamPicker, MatchupBar, Prismatic, Situational, Starter, Swaps, chooser } from "./Build";
@@ -84,24 +85,6 @@ function ChampionPageBody({ appMode }: { appMode: GameModeKind }) {
       {(d.mode === "live" || d.mode === "demo") && d.game && <MatchupBar d={d} />}
       <ChampHeader d={d} />
       <div className="cp-tabs">
-        {base && (
-          <div className="cp-sections" role="tablist" aria-label={tx("Champion sections")}>
-            {sections.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                role="tab"
-                aria-selected={x.id === section}
-                className={`cp-section ${x.id === section ? "active" : ""}`}
-                data-section={x.id}
-                onClick={() => actions.setChampSection(x.id)}
-              >
-                <Icon name={x.icon} size={14} />
-                {tx(x.label)}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="tl-modes cp-modes" role="tablist" aria-label={tx("Champion page mode")}>
           {TIER_MODE_TABS.map((m) => (
             <button
@@ -119,6 +102,7 @@ function ChampionPageBody({ appMode }: { appMode: GameModeKind }) {
             </button>
           ))}
         </div>
+        {base && <SectionTabs className="cp-sections" idPrefix="cp" label="Champion sections" sections={sections} value={section} onChange={(id) => actions.setChampSection(id)} />}
       </div>
       {!base ? (
         <Card>
