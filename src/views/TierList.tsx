@@ -248,7 +248,7 @@ function RoleIcon({ p }: { p: TierPosition }) {
 }
 
 /** Re-render every minute (for "updated X ago"). */
-function useMinuteTick() {
+export function useMinuteTick() {
   const [, setN] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setN((n) => n + 1), 60_000);
@@ -666,7 +666,7 @@ export function TiersTab({ d }: { d: Derived }) {
       prevPatch={prev?.patch}
       position={pos}
       onPosition={actions.setTierPosition}
-      onPick={openBuild}
+      onPick={(id) => openBuild(id, mode)}
       onRefresh={() => void actions.loadTierList(mode, true)}
       highlight={d.baseChampion ? [d.baseChampion.id] : []}
     />

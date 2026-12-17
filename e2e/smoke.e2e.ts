@@ -983,7 +983,12 @@ test("hover text uses the styled tip, not the plain browser tooltip", async ({ s
   const page = await start();
   await act(page, "setExploreChampion", "Ahri");
   await act(page, "setTab", "build");
+  // Stats loaded: the page doesn't reflow under the mouse any more.
+  await expect(page.locator(".view-build .data-source-bar")).toContainText("Using HexMayhem");
   const share = page.getByRole("button", { name: "Share" });
+  // Scrolled into view first: scrolling closes open tips.
+  await share.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await share.hover();
   const tip = page.locator(".nx-tip");
   await expect(tip).toHaveText("Copy a code with this build's picks to share");

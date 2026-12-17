@@ -9,14 +9,15 @@ import { GameIcon } from "../ui/GameIcon";
 import { Tip } from "../ui/Tip";
 import "./matchups.css";
 
-interface Row {
+export interface MatchupRow {
   champion: Champion;
   winRate: number;
   games: number;
 }
 
-function resolveRows(counters: NonNullable<Derived["championStats"]>["counters"], data: StaticData): Row[] {
-  const out: Row[] = [];
+/** Matchup rows (OP.GG counters) resolved to champions, first entry per champion. */
+export function resolveRows(counters: NonNullable<Derived["championStats"]>["counters"], data: StaticData): MatchupRow[] {
+  const out: MatchupRow[] = [];
   for (const c of counters ?? []) {
     const id = resolveChampionId(c.championKey, data);
     const champion = id ? data.championsById.get(id) : undefined;
@@ -27,7 +28,7 @@ function resolveRows(counters: NonNullable<Derived["championStats"]>["counters"]
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
-function MatchupChip({ row, me }: { row: Row; me: Champion }) {
+function MatchupChip({ row, me }: { row: MatchupRow; me: Champion }) {
   const good = row.winRate >= 0.5;
   return (
     <Tip
@@ -52,7 +53,7 @@ function MatchupChip({ row, me }: { row: Row; me: Champion }) {
 }
 
 /** Lane opponent = the enemy in your position (live Summoner's Rift games). */
-function laneOpponent(d: Derived): Champion | undefined {
+export function laneOpponent(d: Derived): Champion | undefined {
   const me = d.game?.me;
   if (!me?.position) return undefined;
   return d.game?.enemies.find((e) => e.position === me.position)?.champion;

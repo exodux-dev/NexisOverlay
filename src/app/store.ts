@@ -47,6 +47,8 @@ import { useEffect, useState } from "react";
 import type { Champion, ChampionStats, GameSnapshot, MatchRecord, PlayerState, Playstyle, StaticData, StatsDataset } from "../engine/types";
 
 export type Tab = "live" | "champselect" | "home" | "build" | "augments" | "guide" | "tiers" | "enemies" | "history" | "overlays" | "settings";
+/** Sections of the Champions page. */
+export type ChampSection = "build" | "augments" | "counters" | "guide";
 
 /** Pages where you change settings: champ select or a game starting never pulls you away from them. */
 const keepsTab = (tab: Tab) => tab === "settings" || tab === "overlays";
@@ -512,6 +514,10 @@ export interface State {
   tierPosition?: TierPosition;
   /** Mode picked on the Tiers tab's own mode tabs; only while the app's mode is still `base`. */
   tierView?: { mode: GameModeKind; base: GameModeKind };
+  /** Mode picked on the Champions page's own mode tabs; only while the app's mode is still `base`. */
+  champView?: { mode: GameModeKind; base: GameModeKind };
+  /** Last section opened on the Champions page (this session only). */
+  champSection?: ChampSection;
   /** Last role from champ select (used to pick the right OP.GG build on Summoner's Rift). */
   lastPosition?: string;
   statsError?: string;
@@ -675,7 +681,7 @@ export function rolePosition(s: State): string | undefined {
   return opggPosition(s.settings.srRole || s.lastPosition) ?? (s.settings.srRole || s.lastPosition);
 }
 
-export function currentGame(s: State): GameSnapshot | null {
+export function currentGame(s: State, mode?: GameModeKind): GameSnapshot | null {
   if (s.live) return s.live;
   if (!s.data) return null;
   if (s.demo && demoKit) return demoKit.game(s.data, s.demoStage ?? "game");
@@ -704,7 +710,7 @@ export function currentGame(s: State): GameSnapshot | null {
     source: "demo",
     gameMode: "EXPLORE",
     gameTime: 0,
-    gold: effectiveMode(s) === "sr" ? 500 : s.settings.startGold,
+    gold: (mode ?? effectiveMode(s)) === "sr" ? 500 : s.settings.startGold,
     me: mk(champ, "ORDER", true),
     allies: (s.champSelect?.team ?? []).filter((c) => c.id !== champ.id).map((c) => mk(c, "ORDER")),
     enemies: enemies.map((c) => mk(c, "CHAOS")),
@@ -809,6 +815,16 @@ export function DerivedProvider({ children }: { children: ReactNode }) {
   return createElement(DerivedContext.Provider, { value }, children);
 }
 
+/**
+ * The engine run for another mode than the app's (the Champions page's own mode tabs): everything
+ * inside reads that mode's results through useDerived(). Mount it only when `mode` differs from the
+ * app's mode; it has no side effects on the app (no item-map switch, no build-change intel).
+ */
+export function DerivedModeProvider({ mode, children }: { mode: GameModeKind; children: ReactNode }) {
+  const value = useDerivedCompute(mode);
+  return createElement(DerivedContext.Provider, { value }, children);
+}
+
 export function useDerived(): Derived {
   const shared = useContext(DerivedContext);
   // The provider (or its absence) never changes for a mounted component, so hook order is stable.
@@ -816,7 +832,7 @@ export function useDerived(): Derived {
   return shared ?? useDerivedCompute();
 }
 
-function useDerivedCompute(): Derived {
+function useDerivedCompute(modeOverride?: GameModeKind): Derived {
   const data = useApp((s) => s.data);
   const live = useApp((s) => s.live);
   const demo = useApp((s) => s.demo);
@@ -832,9 +848,9 @@ function useDerivedCompute(): Derived {
   const statCards = useApp((s) => s.statCards);
 
   // The mode picks the explore starting gold, so a mode switch must rebuild the stand-in game.
-  const modeForGame = effectiveMode(state);
+  const modeForGame = modeOverride ?? effectiveMode(state);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rawGame = useMemo(() => currentGame(state), [data, live, demo, demoStage, explore, champSelect, settings.startGold, modeForGame]);
+  const rawGame = useMemo(() => currentGame(state, modeOverride), [data, live, demo, demoStage, explore, champSelect, settings.startGold, modeForGame]);
   // Summoner's Rift role overrides (Players tab / Build row) apply on top of the API's roles.
   const roleKey = modeForGame === "sr" && rawGame && (live || demo) ? roleGameKey(rawGame) : undefined;
   const roles = useMemo(() => activeRoles(settings.roleOverrides, roleKey), [settings.roleOverrides, roleKey]);
@@ -854,8 +870,9 @@ function useDerivedCompute(): Derived {
   // Your role: a manual override wins over champ select's assignment (SR stats are per role).
   const myOverride = game && roles !== NO_OVERRIDES ? roles[playerKey(game.me)] : undefined;
   const lastPosition = myOverride ? opggPosition(myOverride) : champSelectPosition;
-  const gameMode = useMemo(() => effectiveMode(state), [live, clientInfo, settings.mode, settings.lastMode]);
-  const gameModeDetected = settings.mode === "auto" && !!detectedMode(state);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const gameMode = useMemo(() => modeOverride ?? effectiveMode(state), [live, clientInfo, settings.mode, settings.lastMode, modeOverride]);
+  const gameModeDetected = !modeOverride && settings.mode === "auto" && !!detectedMode(state);
   const choiceKey = baseChampion ? webKey(gameMode, baseChampion.id, lastPosition) : undefined;
   const choice = choiceKey ? settings.buildChoices?.[choiceKey] : undefined;
 
@@ -890,7 +907,8 @@ function useDerivedCompute(): Derived {
 
   const plan = useMemo(() => {
     if (!data || !champion || !game) return undefined;
-    setItemMap(itemMapFor(gameMode));
+    // The app-wide item map follows the app's mode only (recommendBuild uses `mode` itself).
+    if (!modeOverride) setItemMap(itemMapFor(gameMode));
     return recommendBuild({
       data,
       champion,
@@ -914,7 +932,7 @@ function useDerivedCompute(): Derived {
 
   // Build-change intel: announce when the enemy team's items change your situational recommendations.
   useEffect(() => {
-    if (!plan || !live || live.loading || !champion) return;
+    if (modeOverride || !plan || !live || live.loading || !champion) return;
     const key = `${champion.id}|${variant?.id ?? ""}|${settings.playstyle}`;
     const sig = plan.situational.map((x) => `${x.item.id}:${x.owned ? 1 : 0}:${(x.urgency ?? 0).toFixed(2)}`).join(",");
     const prev = intelPlan;
@@ -943,7 +961,8 @@ function useDerivedCompute(): Derived {
       global: useHexGlobal ? (web.global ?? undefined) : undefined,
       globalAvgWr: web.globalAvgWr,
       combos: useHexGlobal ? web.combos : undefined,
-      mode: gameMode === "arena" ? ("arena" as const) : undefined,
+      // Another mode than the app's: name it, so the augment pool isn't the app's.
+      mode: gameMode === "arena" ? "arena" : modeOverride,
     }),
     [champion, threat, myAugments, championStats, statsSource, sourceHistory, web.global, web.globalAvgWr, web.combos, useHexGlobal, gameMode],
   );
@@ -1069,6 +1088,13 @@ export const actions = {
   /** Show another mode's tier list on the Tiers tab (the app's own mode setting stays as it is). */
   setTierViewMode(mode: GameModeKind) {
     set({ tierView: { mode, base: effectiveMode(state) } });
+  },
+  /** Show another mode on the Champions page (the app's own mode setting stays as it is). */
+  setChampViewMode(mode: GameModeKind) {
+    set({ champView: { mode, base: effectiveMode(state) } });
+  },
+  setChampSection(section: ChampSection) {
+    set({ champSection: section });
   },
   setMode(mode: "auto" | GameModeKind) {
     return actions.updateSettings({ mode });
@@ -1296,7 +1322,7 @@ export function autoImportDue(lastImported: string | undefined, meId: string | u
   return !!meId && lastImported !== meId;
 }
 
-function importInputFrom(d: Derived): LeagueImportInput | undefined {
+export function importInputFrom(d: Derived): LeagueImportInput | undefined {
   if (!d.champion) return undefined;
   return { champion: d.champion, stats: d.championStats, plan: d.plan, enemiesKnown: (d.game?.enemies.length ?? 0) > 0, modeLabel: MODE_LABEL[d.gameMode], mode: d.gameMode, runeChoice: d.choice?.rune };
 }

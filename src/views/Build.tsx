@@ -42,12 +42,13 @@ const SOURCE_TITLE: Record<BuildPlan["source"], string> = {
 // ------------------------------------------------------------------ build order
 
 /** Stores a pick among the plan's options for the current champion + mode. */
-function chooser(d: Derived): ((patch: Partial<BuildChoice>) => void) | undefined {
+export function chooser(d: Derived): ((patch: Partial<BuildChoice>) => void) | undefined {
   const key = d.choiceKey;
   return key ? (patch) => void actions.setBuildChoice(key, patch) : undefined;
 }
 
-export function BuildOrder({ plan }: { plan: BuildPlan }) {
+/** `showCore`: the core build options under the order (the Champions page lists them under Build types instead). */
+export function BuildOrder({ plan, showCore = true }: { plan: BuildPlan; showCore?: boolean }) {
   const nextId = plan.next?.rec.item.id;
   const d = useDerived();
   const provider = d.statsProvider;
@@ -105,7 +106,7 @@ export function BuildOrder({ plan }: { plan: BuildPlan }) {
           );
         })}
       </ol>
-      <CoreOptions plan={plan} onChoose={chooser(d)} top4={arena} />
+      {showCore && <CoreOptions plan={plan} onChoose={chooser(d)} top4={arena} />}
       <div className="order-foot">
         <span className="ps-chip">{tx(playstyleLabel(plan.playstyle))}</span>
         <span className="dim">{te(plan.playstyleReason)}</span>
@@ -116,7 +117,7 @@ export function BuildOrder({ plan }: { plan: BuildPlan }) {
 
 // ------------------------------------------------------------------ situational
 
-function Situational({ plan }: { plan: BuildPlan }) {
+export function Situational({ plan }: { plan: BuildPlan }) {
   return (
     <Card collapseId="build.counters" title="Situational counters" icon="shield" extra={<span className="dim small">{tx("Based on the enemy team")}</span>}>
       {plan.situational.length === 0 ? (
@@ -169,7 +170,7 @@ function Situational({ plan }: { plan: BuildPlan }) {
   );
 }
 
-function Boots({ plan, d }: { plan: BuildPlan; d: Derived }) {
+export function Boots({ plan, d }: { plan: BuildPlan; d: Derived }) {
   if (!plan.boots) return null;
   const b = plan.boots;
   // Boots already listed under "Most played" (with their numbers) aren't repeated as alternatives.
@@ -209,7 +210,7 @@ function Boots({ plan, d }: { plan: BuildPlan; d: Derived }) {
   );
 }
 
-function Starter({ plan, startGold, d }: { plan: BuildPlan; startGold: number; d: Derived }) {
+export function Starter({ plan, startGold, d }: { plan: BuildPlan; startGold: number; d: Derived }) {
   if (!plan.starter.length) return null;
   const total = plan.starter.reduce((s, i) => s + i.cost, 0);
   const fromStats = plan.starterSource === "stats";
@@ -251,7 +252,7 @@ function Starter({ plan, startGold, d }: { plan: BuildPlan; startGold: number; d
 }
 
 /** Arena: Prismatic items (Prismatic anvils / augments only) ranked by top-4 rate. */
-function Prismatic({ plan }: { plan: BuildPlan }) {
+export function Prismatic({ plan }: { plan: BuildPlan }) {
   if (!plan.prismatic.length) return null;
   return (
     <Card collapseId="build.prismatic" title="Prismatic items" icon="spark" className="prism-card" extra={<span className="dim small">{tx("From Prismatic anvils & augments")}</span>}>
@@ -279,7 +280,7 @@ function Prismatic({ plan }: { plan: BuildPlan }) {
   );
 }
 
-function Swaps({ plan }: { plan: BuildPlan }) {
+export function Swaps({ plan }: { plan: BuildPlan }) {
   if (!plan.swaps.length) return null;
   return (
     <Card collapseId="build.swaps" title="Late-game swaps" icon="swap">
@@ -321,7 +322,7 @@ function TeamIcons({ players, me }: { players: PlayerState[]; me?: PlayerState }
   );
 }
 
-function MatchupBar({ d }: { d: Derived }) {
+export function MatchupBar({ d }: { d: Derived }) {
   const game = d.game!;
   return (
     <div className="context-bar matchup-bar">
@@ -335,98 +336,107 @@ function MatchupBar({ d }: { d: Derived }) {
   );
 }
 
-type PickTarget = { kind: "me" } | { kind: "enemy"; index: number };
-
-function ExplorePanel({ d }: { d: Derived }) {
+/** Champion switcher: search, "All champions" (full picker) and the favourite star. */
+export function ChampSwitcher({ d }: { d: Derived }) {
   const data = useApp((s) => s.data)!;
-  const explore = useApp((s) => s.explore);
-  const [pick, setPick] = useState<PickTarget | null>(null);
+  const [picking, setPicking] = useState(false);
   const me = d.baseChampion;
-  const enemies = explore.enemies.map((id) => findChampion(data, id)).filter((c): c is Champion => !!c);
-
-  const onPick = (c: Champion) => {
-    if (!pick) return;
-    if (pick.kind === "me") actions.setExploreChampion(c.id);
-    else {
-      const ids = [...explore.enemies];
-      ids[pick.index] = c.id;
-      actions.setExploreEnemies(ids.filter(Boolean));
-    }
-    setPick(null);
-  };
-
   return (
-    <div className="explore explore-v2">
-      <div className="explore-pick">
-        <ChampionSearch champions={data.champions} current={me} onPick={(c) => actions.setExploreChampion(c.id)} label={tx("Search champions for a build")} slashFocus />
-        <button type="button" className="btn explore-all" onClick={() => setPick({ kind: "me" })} title={tx("Browse every champion")}>
-          <Icon name="grid" size={15} />
-          {tx("All champions")}
-        </button>
-        {me && <FavStar id={me.id} name={me.name} size={18} className="explore-fav" />}
-      </div>
-      <div className="explore-block explore-enemies">
-        <div className="eyebrow">
-          {tx("Enemy team")} <span className="dim">({enemies.length}/5)</span>
-        </div>
-        <div className="enemy-slots">
-          {Array.from({ length: 5 }, (_, i) => {
-            const c = enemies[i];
-            if (!c)
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className="enemy-slot empty-slot"
-                  onClick={() => setPick({ kind: "enemy", index: enemies.length })}
-                  aria-label={tx("Add enemy")}
-                  title={tx("Add enemy")}
-                >
-                  <Icon name="plus" size={16} />
-                </button>
-              );
-            return (
-              <div key={c.id} className="enemy-slot">
-                <button type="button" className="enemy-slot-btn" onClick={() => setPick({ kind: "enemy", index: i })} title={tf("Change {name}", { name: c.name })}>
-                  <GameIcon src={c.icon} name={c.name} size={44} />
-                </button>
-                <button
-                  type="button"
-                  className="enemy-remove"
-                  aria-label={tf("Remove {name}", { name: c.name })}
-                  onClick={() => actions.setExploreEnemies(explore.enemies.filter((_, j) => j !== i))}
-                >
-                  <Icon name="close" size={10} strokeWidth={3} />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        {enemies.length < 5 && (
-          <ChampionSearch
-            className="enemy-search"
-            champions={data.champions}
-            exclude={[...explore.enemies, ...(me ? [me.id] : [])]}
-            onPick={(c) => actions.setExploreEnemies([...explore.enemies, c.id].slice(0, 5))}
-            placeholder="Add an enemy…"
-            label={tx("Add an enemy champion")}
-          />
-        )}
-      </div>
-      {pick && (
+    <div className="explore-pick">
+      <ChampionSearch champions={data.champions} current={me} onPick={(c) => actions.setExploreChampion(c.id)} label={tx("Search champions for a build")} slashFocus />
+      <button type="button" className="btn explore-all" onClick={() => setPicking(true)} title={tx("Browse every champion")}>
+        <Icon name="grid" size={15} />
+        {tx("All champions")}
+      </button>
+      {me && <FavStar id={me.id} name={me.name} size={18} className="explore-fav" />}
+      {picking && (
         <ChampionPicker
-          title={tx(pick.kind === "me" ? "Choose your champion" : "Choose an enemy")}
+          title={tx("Choose your champion")}
           champions={data.champions}
-          exclude={pick.kind === "enemy" ? explore.enemies : []}
-          onPick={onPick}
-          onClose={() => setPick(null)}
+          onPick={(c) => {
+            actions.setExploreChampion(c.id);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
         />
       )}
     </div>
   );
 }
 
-function ChampSelectPanel() {
+/** The enemy team you plan against (explore): situational items and counters follow it. */
+export function EnemyTeamPicker({ d }: { d: Derived }) {
+  const data = useApp((s) => s.data)!;
+  const explore = useApp((s) => s.explore);
+  // Slot being changed (index into the list); null = picker closed.
+  const [pick, setPick] = useState<number | null>(null);
+  const me = d.baseChampion;
+  const enemies = explore.enemies.map((id) => findChampion(data, id)).filter((c): c is Champion => !!c);
+
+  const onPick = (c: Champion) => {
+    if (pick === null) return;
+    const ids = [...explore.enemies];
+    ids[pick] = c.id;
+    actions.setExploreEnemies(ids.filter(Boolean));
+    setPick(null);
+  };
+
+  return (
+    <div className="explore-block explore-enemies">
+      <div className="eyebrow">
+        {tx("Enemy team")} <span className="dim">({enemies.length}/5)</span>
+      </div>
+      <div className="enemy-slots">
+        {Array.from({ length: 5 }, (_, i) => {
+          const c = enemies[i];
+          if (!c)
+            return (
+              <button
+                key={i}
+                type="button"
+                className="enemy-slot empty-slot"
+                onClick={() => setPick(enemies.length)}
+                aria-label={tx("Add enemy")}
+                title={tx("Add enemy")}
+              >
+                <Icon name="plus" size={16} />
+              </button>
+            );
+          return (
+            <div key={c.id} className="enemy-slot">
+              <button type="button" className="enemy-slot-btn" onClick={() => setPick(i)} title={tf("Change {name}", { name: c.name })}>
+                <GameIcon src={c.icon} name={c.name} size={44} />
+              </button>
+              <button
+                type="button"
+                className="enemy-remove"
+                aria-label={tf("Remove {name}", { name: c.name })}
+                onClick={() => actions.setExploreEnemies(explore.enemies.filter((_, j) => j !== i))}
+              >
+                <Icon name="close" size={10} strokeWidth={3} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {enemies.length < 5 && (
+        <ChampionSearch
+          className="enemy-search"
+          champions={data.champions}
+          exclude={[...explore.enemies, ...(me ? [me.id] : [])]}
+          onPick={(c) => actions.setExploreEnemies([...explore.enemies, c.id].slice(0, 5))}
+          placeholder="Add an enemy…"
+          label={tx("Add an enemy champion")}
+        />
+      )}
+      {pick !== null && (
+        <ChampionPicker title={tx("Choose an enemy")} champions={data.champions} exclude={explore.enemies} onPick={onPick} onClose={() => setPick(null)} />
+      )}
+    </div>
+  );
+}
+
+export function ChampSelectPanel() {
   const cs = useApp((s) => s.champSelect)!;
   const mine = cs.me?.id;
   return (
@@ -562,7 +572,7 @@ export function SkillStrip({ d }: { d: Derived }) {
  * so neither column ends far above the other. Placement is written straight onto a 1px-row grid
  * (no re-render, cards never remount) and redone whenever a card or the container resizes.
  */
-function BalancedColumns({ children, minCol = 320 }: { children: ReactNode; minCol?: number }) {
+export function BalancedColumns({ children, minCol = 320 }: { children: ReactNode; minCol?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -690,7 +700,10 @@ function YourBestPicks({ d, onPick }: { d: Derived; onPick: (id: string) => void
   );
 }
 
-/** The build page. `embedded`: inside the Live game page, which shows the teams itself. */
+/**
+ * The build as one column of cards, inside the Live game page (which shows the teams itself).
+ * The Champions tab is ChampionPage (header, mode tabs and sections).
+ */
 export function BuildView({ d, embedded = false }: { d: Derived; embedded?: boolean }) {
   const startGold = useApp((s) => s.settings.startGold);
   const data = useApp((s) => s.data);
@@ -701,9 +714,6 @@ export function BuildView({ d, embedded = false }: { d: Derived; embedded?: bool
   const showSkeleton = statsLoading && (d.statsProvider === "none" || d.statsProvider === "personal");
   return (
     <div className={`view view-build ${embedded ? "view-build-embedded" : ""}`}>
-      {!embedded && d.mode === "explore" && <ExplorePanel d={d} />}
-      {!embedded && d.mode === "champselect" && <ChampSelectPanel />}
-      {!embedded && (d.mode === "live" || d.mode === "demo") && d.game && <MatchupBar d={d} />}
       {d.baseChampion && (
         <div className="meta-row">
           <StyleBar d={d} />

@@ -33,9 +33,12 @@ import "./home.css";
 const SPLASH = "https://ddragon.leagueoflegends.com/cdn/img/champion/centered";
 
 /** Open a champion's build (explore mode). */
-export function openBuild(id: string) {
+/** Open a champion on the Champions page's Build section; `mode` (e.g. the Tiers tab's mode) picks the page's mode tab. */
+export function openBuild(id: string, mode?: GameModeKind) {
   actions.setDemo(false);
   actions.setExploreChampion(id);
+  actions.setChampSection("build");
+  if (mode) actions.setChampViewMode(mode);
   actions.setTab("build");
 }
 
