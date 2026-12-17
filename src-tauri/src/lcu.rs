@@ -285,7 +285,7 @@ fn client_process() -> ClientProcess {
             let mut len = buf.len() as u32;
             let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
             let _ = CloseHandle(h);
-            ok.then(|| std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
+            ok.then(|| std::path::PathBuf::from(String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())])))
                 .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
         });
         ClientProcess::Running(dir)
