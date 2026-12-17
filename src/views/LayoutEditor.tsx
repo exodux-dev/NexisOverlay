@@ -14,6 +14,7 @@
 // (src-tauri/src/hud.rs). Arrow keys / Alt reach this window (which never takes focus) as events
 // from the backend's key-state poll, the same read-only poll that already ends edit mode on Esc.
 
+import { keyLabel } from "../ui/keyLabel";
 import { t, tf } from "../i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { getLayerState, layerActions as actions, useLayer } from "../app/layerStore";
@@ -308,7 +309,7 @@ export function LayoutEditor() {
         <div className="nl-top-notices" style={noticesStyle(cur.layout.notices)} ref={(el) => void (nodes.current.notices = el)}>
           <div className="nl-top-notice">
             <div className="nl-pick-reminder nl-in">
-              {t("Mark your augment pick in Nexis")} · <b>{settings.hotkeyToggle}</b>
+              {t("Mark your augment pick in Nexis")} · <b>{keyLabel(settings.hotkeyToggle)}</b>
             </div>
           </div>
         </div>
@@ -368,9 +369,9 @@ export function LayoutEditor() {
           </div>
           <div className="nl-ed-hint">{t("Drag any piece to move it · drag a corner to resize · hold Alt or Shift to move freely · arrow keys nudge (Shift: 10 px)")}</div>
           <div className="nl-ed-hint">
-            {tf("Esc or {key} saves and locks the overlay", { key: settings.hotkeyHudEdit || "Esc" })}
+            {tf("Esc or {key} saves and locks the overlay", { key: keyLabel(settings.hotkeyHudEdit) || "Esc" })}
           </div>
-          {off.hud && <div className="nl-ed-warn">{tf("The HUD is switched off — {key} shows it in game", { key: settings.hotkeyHud || "—" })}</div>}
+          {off.hud && <div className="nl-ed-warn">{tf("The HUD is switched off — {key} shows it in game", { key: keyLabel(settings.hotkeyHud) || "—" })}</div>}
           {sample && <div className="nl-ed-note">{t("Sample content — your build shows here in game")}</div>}
         </div>
       </div>

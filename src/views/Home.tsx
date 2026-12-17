@@ -2,6 +2,7 @@
 // a champion search that opens the build, favorites, recent champions, your recent form,
 // this patch's top picks and quick actions.
 
+import { keyLabel } from "../ui/keyLabel";
 import { tf, t as tx } from "../i18n";
 import { PatchDigest } from "./PatchDigest";
 import { poolSuggestions } from "../engine/poolCoach";
@@ -776,7 +777,7 @@ function QuickActions({ mode }: { mode: GameModeKind }) {
         <QuickAction
           icon="window"
           title="Edit HUD layout"
-          sub={hudKey ? tf("Or {key} in game", { key: hudKey }) : "Drag & resize the mini HUD"}
+          sub={hudKey ? tf("Or {key} in game", { key: keyLabel(hudKey) }) : "Drag & resize the mini HUD"}
           onClick={() => {
             void setHudEdit(true, true);
             if (!isTauri) toast(tx("Layout editing runs in the desktop app"), "info", { detail: tx("Open the HUD view (?view=hud) to try it in a browser.") });

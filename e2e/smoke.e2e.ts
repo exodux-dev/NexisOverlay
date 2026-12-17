@@ -1860,3 +1860,11 @@ test("augments survive a poll that gets your team wrong (same players)", async (
   await emit(page, "live-game", game);
   await expect.poll(() => storeValue<string[]>(page, "(s) => s.myAugments")).toEqual(["Eureka"]);
 });
+
+test("shortcuts show the Windows key as Win, not Super", async ({ start }) => {
+  const page = await start({ settings: { hotkeyHud: "Super+Shift+H" } });
+  await act(page, "setTab", "settings");
+  await page.locator('[data-section="hotkeys"]').click();
+  await expect(page.locator("kbd.kbd", { hasText: /^Win$/ }).first()).toBeVisible();
+  expect(await page.locator("kbd.kbd").allTextContents()).not.toContain("Super");
+});

@@ -7,6 +7,7 @@
 // Riot policy: the HUD only shows static reference info (what to build next, the usual
 // skill order). It never issues real-time combat prompts.
 
+import { keyLabel } from "../ui/keyLabel";
 import { t as tx } from "../i18n";
 import { setLanguage, t } from "../i18n";
 import { te } from "../i18nText";
@@ -240,7 +241,7 @@ function PickReminder() {
   return (
     <TopNotice>
       <div className={`nl-pick-reminder ${visible ? "nl-in" : "nl-out"}`} role="status">
-        {t("Mark your augment pick in Nexis")} · <b>{hotkey}</b>
+        {t("Mark your augment pick in Nexis")} · <b>{keyLabel(hotkey)}</b>
       </div>
     </TopNotice>
   );

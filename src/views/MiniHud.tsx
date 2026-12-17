@@ -17,6 +17,7 @@
 // Done, the hotkey, Esc, a timeout, or a focus change all end edit mode (src-tauri/src/hud.rs), and
 // this window has its own timeout too (useHudEditing).
 
+import { keyLabel } from "../ui/keyLabel";
 import { t as tx } from "../i18n";
 import { t, tf } from "../i18n";
 import { te } from "../i18nText";
@@ -554,7 +555,7 @@ export function HudCard({
         ))}
         {hud.showHint && hotkey && !c && !slim && (
           <div className="nl-hint">
-            <span className="nl-kbd">{hotkey}</span>
+            <span className="nl-kbd">{keyLabel(hotkey)}</span>
             <span>{t("full view")}</span>
           </div>
         )}

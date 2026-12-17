@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { keyLabel } from "../ui/keyLabel";
 import { t as tx } from "../i18n";
 import { LANGUAGES, tf, t as tr, type Lang } from "../i18n";
 import {
@@ -217,12 +218,12 @@ function announceHotkey(label: string, combo: string, others: string[]) {
   const id = "hotkey";
   if (!combo) return void toast(`${tr(label)}: ${tr("shortcut disabled")}`, "info", { id });
   const errors = getState().hotkeyErrors;
-  if (errors.length) return void toast(tf("Couldn't register {combo}", { combo }), "bad", { id, detail: errors[0] });
+  if (errors.length) return void toast(tf("Couldn't register {combo}", { combo: keyLabel(combo) }), "bad", { id, detail: errors[0] });
   if (others.includes(combo))
-    return void toast(tf("{combo} is already used by another action", { combo }), "warn", { id, detail: tr("Pick a different combination so both keep working.") });
+    return void toast(tf("{combo} is already used by another action", { combo: keyLabel(combo) }), "warn", { id, detail: tr("Pick a different combination so both keep working.") });
   const clash = KNOWN_HOTKEY_CONFLICTS[combo];
-  if (clash) return void toast(tf("Saved, but {combo} may clash with {what}", { combo, what: clash }), "warn", { id });
-  toast(`${tr(label)}: ${combo}`, "good", { id, detail: tr("Shortcut saved") });
+  if (clash) return void toast(tf("Saved, but {combo} may clash with {what}", { combo: keyLabel(combo), what: clash }), "warn", { id });
+  toast(`${tr(label)}: ${keyLabel(combo)}`, "good", { id, detail: tr("Shortcut saved") });
 }
 
 function HotkeysSection() {
