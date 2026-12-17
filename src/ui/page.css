@@ -1,0 +1,179 @@
+/* Shared page template: the header every page opens with, the offline note, the shortcut list. */
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.page-head-text {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.page-kicker {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* One title size for every page (Settings' section titles and the Live game header match it). */
+:root .page-title,
+:root .sg-head-title,
+:root .live-head-title {
+  font-family: var(--font-display, inherit);
+  font-size: 20px;
+}
+.page-title {
+  margin: 0;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.page-sub {
+  margin: 4px 0 0;
+  max-width: 680px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.page-updated {
+  white-space: nowrap;
+}
+.page-sub-text + .page-updated::before {
+  content: "·";
+  margin: 0 7px;
+  opacity: 0.7;
+}
+.page-head-extra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* ---------- offline note (above the page) */
+.content-col:has(> .offline-note) {
+  flex-direction: column;
+}
+.content-col:has(> .offline-note) > .content {
+  min-height: 0;
+}
+.offline-note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px calc(20px * var(--d)) 0;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--orange, #fb923c) 45%, var(--border));
+  border-radius: var(--r-md, 10px);
+  background: color-mix(in srgb, var(--panel) 90%, var(--orange, #fb923c) 10%);
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.offline-note > svg {
+  flex: none;
+  color: var(--orange, #fb923c);
+}
+.offline-note-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.offline-note-text strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.offline-note-retry {
+  flex: none;
+}
+
+/* ---------- startup failure details */
+.error-details {
+  max-width: 100%;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.error-details summary {
+  cursor: pointer;
+}
+.error-details code {
+  display: block;
+  margin-top: 6px;
+  word-break: break-word;
+  text-align: left;
+}
+
+/* ---------- keyboard shortcuts dialog */
+.sk-dialog {
+  padding: 22px 24px 18px;
+  max-width: 500px;
+  gap: 14px;
+  overflow: auto;
+}
+.sk-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sk-group h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sk-list {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.sk-row {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.sk-row:last-child {
+  border-bottom: 0;
+}
+.sk-row dt {
+  display: flex;
+  gap: 4px;
+}
+.sk-row dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.sk-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

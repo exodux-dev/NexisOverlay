@@ -133,7 +133,7 @@ export function HudWidgetsGroup() {
                   ▼
                 </button>
               </span>
-              <Toggle checked={hud[WIDGET_FLAG[w]]} onChange={(v) => updateHud({ [WIDGET_FLAG[w]]: v })} />
+              <Toggle checked={hud[WIDGET_FLAG[w]]} onChange={(v) => updateHud({ [WIDGET_FLAG[w]]: v })} ariaLabel={tr(HUD_WIDGET_INFO[w].label)} />
             </span>
           </div>
         ))}

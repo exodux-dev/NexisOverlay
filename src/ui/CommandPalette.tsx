@@ -2,7 +2,9 @@
 
 import { championMatchScore } from "../engine/championSearch";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MODE_LABEL, THEME_PRESETS, actions, useApp, type GameModeKind, type Tab, type ThemePreset } from "../app/store";
+import { MODE_LABEL, THEME_PRESETS, actions, useApp, type ChampSection, type GameModeKind, type Tab, type ThemePreset } from "../app/store";
+import { openSettingsSection, type SettingsSection } from "../views/settingsUi";
+import { openShortcuts } from "./Shortcuts";
 import { norm } from "../engine/text";
 import { GameIcon } from "./GameIcon";
 import { Icon, type IconName } from "./icons";
@@ -31,6 +33,29 @@ const TABS: Array<{ tab: Tab; label: string; icon: IconName; keywords?: string }
   { tab: "history", label: "Profile", icon: "history", keywords: "Profile History" },
   { tab: "overlays", label: "Overlays", icon: "layers", keywords: "Overlays HUD in-game badges pick bar Discord" },
   { tab: "settings", label: "Settings", icon: "settings" },
+];
+
+/** Sections inside pages: Champions, Profile and Settings. */
+const CHAMP_SECTIONS: Array<{ id: ChampSection; label: string; icon: IconName }> = [
+  { id: "build", label: "Build", icon: "build" },
+  { id: "augments", label: "Augments", icon: "augments" },
+  { id: "counters", label: "Counters", icon: "enemies" },
+  { id: "guide", label: "Guide", icon: "book" },
+];
+const PROFILE_TABS: Array<{ id: string; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "pool", label: "Champion pool" },
+  { id: "form", label: "Form" },
+];
+const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; icon: IconName; keywords?: string }> = [
+  { id: "general", label: "General", icon: "build", keywords: "language startup tray streamer" },
+  { id: "hotkeys", label: "Hotkeys", icon: "keyboard", keywords: "keybind shortcut" },
+  { id: "appearance", label: "Appearance", icon: "spark", keywords: "theme color scale" },
+  { id: "overlay", label: "In-game HUD", icon: "grid", keywords: "hud" },
+  { id: "detection", label: "Detection & layout", icon: "scan", keywords: "ocr scan augments" },
+  { id: "data", label: "Data & sources", icon: "history", keywords: "web stats live stats sources backup" },
+  { id: "diagnostics", label: "Diagnostics", icon: "shield", keywords: "log problem" },
+  { id: "about", label: "About", icon: "info", keywords: "version update" },
 ];
 
 function score(cmd: Command, q: string): number {
@@ -92,6 +117,42 @@ export function CommandPalette() {
     };
     const out: Command[] = [];
     for (const t of TABS) out.push({ id: `tab:${t.tab}`, group: "Go to", label: tx(t.label), keywords: t.keywords ?? t.label, icon: t.icon, run: close(() => actions.setTab(t.tab)) });
+    for (const c of CHAMP_SECTIONS)
+      out.push({
+        id: `champ-section:${c.id}`,
+        group: "Go to",
+        label: `${tx("Champions")}: ${tx(c.label)}`,
+        keywords: `Champions ${c.label}`,
+        icon: c.icon,
+        run: close(() => {
+          actions.setChampSection(c.id);
+          actions.setTab("build");
+        }),
+      });
+    for (const p of PROFILE_TABS)
+      out.push({
+        id: `profile:${p.id}`,
+        group: "Go to",
+        label: `${tx("Profile")}: ${tx(p.label)}`,
+        keywords: `Profile History ${p.label}`,
+        icon: "history",
+        run: close(() => {
+          actions.setProfileTab(p.id);
+          actions.setTab("history");
+        }),
+      });
+    for (const st of SETTINGS_SECTIONS)
+      out.push({
+        id: `settings:${st.id}`,
+        group: "Go to",
+        label: `${tx("Settings")}: ${tx(st.label)}`,
+        keywords: `Settings ${st.label} ${st.keywords ?? ""}`,
+        icon: st.icon,
+        run: close(() => {
+          openSettingsSection(st.id);
+          actions.setTab("settings");
+        }),
+      });
     const modes: Array<["auto" | GameModeKind, string]> = [
       ["auto", "Auto-detect mode"],
       ...(Object.keys(MODE_LABEL) as GameModeKind[]).map((m) => [m, MODE_LABEL[m]] as ["auto" | GameModeKind, string]),
@@ -111,6 +172,7 @@ export function CommandPalette() {
     act("act:demo", demo ? "Turn off demo game" : "Try the demo game", "play", "sample example", () => actions.setDemo(!demo));
     act("act:scan", "Scan screen for augments", "augments", "ocr detect", () => void actions.scan());
     act("act:hide", "Hide overlay", "close", "", () => actions.hide());
+    act("act:shortcuts", "Keyboard shortcuts", "keyboard", "keys hotkeys help ?", openShortcuts);
     for (const [key, p] of Object.entries(THEME_PRESETS))
       out.push({
         id: `theme:${key}`,

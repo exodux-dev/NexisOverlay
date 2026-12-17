@@ -40,6 +40,7 @@ import {
 import { OVERLAYS, OVERLAY_GROUPS, overlayDef, overlayOn, overlayPatch, overlayWarning, overlaysOnCount, type OverlayDef, type OverlayId } from "./overlaysModel";
 import { Group, openSettingsSection } from "./settingsUi";
 import "./overlays.css";
+import { PageHeader } from "../ui/PageHeader";
 import "./loadingTags.css";
 
 // ------------------------------------------------------------------ previews
@@ -495,15 +496,11 @@ export function OverlaysView({ d }: { d: Derived }) {
   }));
   return (
     <div className="view view-overlays">
-      <header className="ov-head">
-        <div className="ov-head-text">
-          <h1 className="ov-title">{t("Overlays")}</h1>
-          <p className="ov-sub">{t("Everything Nexis draws over League and the client. Turn each one on or off, or customize it.")}</p>
-        </div>
+      <PageHeader title="Overlays" sub="Everything Nexis draws over League and the client. Turn each one on or off, or customize it." className="ov-head">
         <span className="ov-count" aria-live="polite">
           {tf("{n} of {total} on", { n: count, total: OVERLAYS.length })}
         </span>
-      </header>
+      </PageHeader>
       {groups.map((g) => (
         <section key={g.id} className="ov-group" aria-label={t(g.label)}>
           <h2 className="ov-group-title">{t(g.label)}</h2>

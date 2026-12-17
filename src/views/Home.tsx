@@ -545,8 +545,8 @@ function TopPicks({ data, mode, rows, status, position }: { data: StaticData; mo
           icon="power"
           title="Live stats are off"
           action={
-            <button type="button" className="btn btn-sm" onClick={() => actions.setTab("settings")}>
-              {tx("Settings")}
+            <button type="button" className="btn btn-sm" onClick={() => void actions.updateSettings({ webStats: true })}>
+              {tx("Turn on")}
             </button>
           }
         >

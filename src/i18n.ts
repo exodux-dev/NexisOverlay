@@ -1456,4 +1456,68 @@ const DICT: Record<string, [string, string]> = {
   "Adaptive Force": ["Fuerza adaptable", "Força adaptativa"],
   Mana: ["Maná", "Mana"],
   "Health Regen": ["Regeneración de vida", "Regeneração de vida"],
+  // Page template, offline and error states
+  "You're offline": ["Sin conexión", "Sem conexão"],
+  "Showing saved data where there is some. Live stats come back once you're online.": [
+    "Se muestran los datos guardados cuando los hay. Las estadísticas en vivo vuelven cuando tengas conexión.",
+    "Mostrando os dados salvos quando existem. As estatísticas ao vivo voltam quando você estiver online.",
+  ],
+  "Builds, guides and your games still work from saved data.": [
+    "Las builds, guías y tus partidas siguen funcionando con los datos guardados.",
+    "Builds, guias e suas partidas continuam funcionando com os dados salvos.",
+  ],
+  "Couldn't load the game data": ["No se pudieron cargar los datos del juego", "Não foi possível carregar os dados do jogo"],
+  "Nexis needs the internet once to download the champion, item and rune data. After that it starts offline from its saved copy. Check your connection and try again.": [
+    "Nexis necesita internet una vez para descargar los datos de campeones, objetos y runas. Después arranca sin conexión con su copia guardada. Revisa tu conexión y vuelve a intentarlo.",
+    "O Nexis precisa da internet uma vez para baixar os dados de campeões, itens e runas. Depois disso ele abre offline com a cópia salva. Verifique sua conexão e tente de novo.",
+  ],
+  "The game data (champions, items, runes) didn't download. Riot's data site may be busy; try again in a moment.": [
+    "Los datos del juego (campeones, objetos, runas) no se descargaron. El sitio de datos de Riot puede estar ocupado; vuelve a intentarlo en un momento.",
+    "Os dados do jogo (campeões, itens, runas) não foram baixados. O site de dados da Riot pode estar ocupado; tente de novo em instantes.",
+  ],
+  Details: ["Detalles", "Detalhes"],
+  "This page hit a problem": ["Esta página tuvo un problema", "Esta página teve um problema"],
+  "Something on this page didn't work as expected. Try again, or go back to Home.": [
+    "Algo en esta página no funcionó como se esperaba. Vuelve a intentarlo o regresa al Inicio.",
+    "Algo nesta página não funcionou como esperado. Tente de novo ou volte ao Início.",
+  ],
+  "Go to Home": ["Ir al Inicio", "Ir para o Início"],
+  "Turn on": ["Activar", "Ativar"],
+  "Turn on live stats": ["Activar estadísticas en vivo", "Ativar estatísticas ao vivo"],
+  "Open Settings → Data": ["Abrir Ajustes → Datos", "Abrir Configurações → Dados"],
+  "Tier lists come from HexMayhem and OP.GG. Turn live stats on to see this patch's tiers.": [
+    "Las tier lists vienen de HexMayhem y OP.GG. Activa las estadísticas en vivo para ver los tiers de este parche.",
+    "As tier lists vêm do HexMayhem e do OP.GG. Ative as estatísticas ao vivo para ver os tiers deste patch.",
+  ],
+  "The strongest champions in {mode} this patch, from {site}.": [
+    "Los campeones más fuertes en {mode} este parche, según {site}.",
+    "Os campeões mais fortes em {mode} neste patch, segundo o {site}.",
+  ],
+  "Every augment rated for {name} in {mode}, and what's on offer right now.": [
+    "Todos los aumentos valorados para {name} en {mode}, y lo que se ofrece ahora mismo.",
+    "Todos os aumentos avaliados para {name} em {mode}, e o que está sendo oferecido agora.",
+  ],
+  "Pick a champion to see every augment rated for it.": [
+    "Elige un campeón para ver todos los aumentos valorados para él.",
+    "Escolha um campeão para ver todos os aumentos avaliados para ele.",
+  ],
+  "Your recorded games, champion pool and form, kept on this PC.": [
+    "Tus partidas registradas, tu pool de campeones y tu forma, guardados en este PC.",
+    "Suas partidas registradas, seu pool de campeões e sua forma, salvos neste PC.",
+  ],
+  // Keyboard shortcuts dialog
+  "In this window": ["En esta ventana", "Nesta janela"],
+  "Anywhere, even in game": ["En cualquier lugar, incluso en partida", "Em qualquer lugar, até em partida"],
+  "Command palette: jump to any champion, page, section or setting": [
+    "Paleta de comandos: salta a cualquier campeón, página, sección o ajuste",
+    "Paleta de comandos: vá para qualquer campeão, página, seção ou configuração",
+  ],
+  "Search champions (Home and Champions)": ["Buscar campeones (Inicio y Campeones)", "Buscar campeões (Início e Campeões)"],
+  "Move between section tabs": ["Moverse entre las pestañas de sección", "Navegar entre as abas de seção"],
+  "Close a dialog or menu; otherwise hide the overlay": [
+    "Cierra un diálogo o menú; si no, oculta el overlay",
+    "Fecha um diálogo ou menu; senão, oculta o overlay",
+  ],
+  "Show this list": ["Mostrar esta lista", "Mostrar esta lista"],
+  "Change hotkeys": ["Cambiar atajos", "Alterar atalhos"],
 };
