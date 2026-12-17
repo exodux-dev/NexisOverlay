@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test";
 import { encodeBuild } from "../src/engine/shareCode";
-import { act, champSelect, emit, expect, liveGame, storeValue, test } from "./support";
+import { MIGRATED, act, champSelect, emit, expect, liveGame, storeValue, test } from "./support";
 
 const tab = (page: Page, t: string) => page.locator(`[data-tab="${t}"]`);
 const MODE_NAMES: Record<string, string> = { auto: "Auto-detect", mayhem: "ARAM: Mayhem", aram: "ARAM", arena: "Arena", sr: "Summoner's Rift" };
@@ -282,7 +282,7 @@ test("live game shows the HUD mini panel and team power", async ({ start, contex
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-hud")).toBeVisible();
   await expect(hud.locator(".nl-power")).toBeVisible();
   // Farming: 44 CS at 12:22 (Mayhem: no role target, so no color / goal).
@@ -295,9 +295,9 @@ test("live game shows the HUD mini panel and team power", async ({ start, contex
   await expect(hud.locator(".nl-stats")).not.toContainText("LVL");
   await expect(hud.locator(".nl-stats")).not.toContainText("BUY");
   // League's shop opens (read from the screen): what to buy shows, then hides again.
-  await emit(hud, "shop-open", true);
+  await emit(page, "shop-open", true);
   await expect(hud.locator(".nl-stats")).toContainText("BUY");
-  await emit(hud, "shop-open", false);
+  await emit(page, "shop-open", false);
   await expect(hud.locator(".nl-stats")).not.toContainText("BUY");
 });
 
@@ -410,14 +410,14 @@ test("stat offer (Stat Anvil) shows the stat pick for your champion", async ({ s
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
-  await emit(hud, "live-game", liveGame());
-  await emit(hud, "augment-scan", statAnvilScan(true));
+  await emit(page, "live-game", liveGame());
+  await emit(page, "augment-scan", statAnvilScan(true));
   const badges = hud.locator(".nl-stat-badges .nl-badge");
   await expect(badges).toHaveCount(3);
   await expect(hud.locator(".nl-stat-badges .nl-best .nl-name")).toHaveText("Ability Power Shard");
   // The cards close: the badges go away.
-  await emit(hud, "augment-scan", { ok: true, auto: true, scan: { millis: 40, lines: [] } });
-  await emit(hud, "augment-scan", { ok: true, auto: true, scan: { millis: 40, lines: [] } });
+  await emit(page, "augment-scan", { ok: true, auto: true, scan: { millis: 40, lines: [] } });
+  await emit(page, "augment-scan", { ok: true, auto: true, scan: { millis: 40, lines: [] } });
   await expect(hud.locator(".nl-stat-badges")).toHaveCount(0);
 });
 
@@ -629,17 +629,17 @@ test("keys typed right after Ctrl+K land in the palette, even on a slow machine"
 });
 
 test("HUD shows a pick reminder for ~8 s when augment cards are detected", async ({ start, context }) => {
-  await start();
+  const page = await start();
   const hud = await context.newPage();
   await hud.clock.install();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
-  await emit(hud, "live-game", liveGame());
+  await emit(page, "live-game", liveGame());
   const offer = ["Back To Basics", "Clown College", "Draw Your Sword"];
   const scan = { ok: true, auto: true, scan: { millis: 40, lines: offer.map((text, i) => ({ text, x: 200 + i * 300, y: 300, w: 180, h: 24 })) } };
   // Background detection needs the same cards twice in a row.
-  await emit(hud, "augment-scan", scan);
-  await emit(hud, "augment-scan", scan);
+  await emit(page, "augment-scan", scan);
+  await emit(page, "augment-scan", scan);
   const reminder = hud.locator(".nl-pick-reminder");
   await expect(reminder).toContainText("Mark your augment pick");
   await expect(reminder).toContainText("`");
@@ -670,9 +670,14 @@ test("HUD Minimal / Standard / Full preset", async ({ start }) => {
 test("detects the augment pick from the screen and shows it on the HUD", async ({ start, context }) => {
   const scanOf = (names: string[]) => ({ ok: true, auto: true, scan: { millis: 40, lines: names.map((text, i) => ({ text, x: 200 + i * 300, y: 300, w: 180, h: 24 })) } });
   const offer = ["Back To Basics", "Clown College", "Draw Your Sword"];
-  // Main window: records the pick.
+  // Main window: records the pick. The HUD window is open (the first seconds after it opens are
+  // its initial sync, not a pick).
   const page = await start();
+  const hud = await context.newPage();
+  await hud.goto("/?view=hud");
+  await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
   await emit(page, "live-game", liveGame());
+  await hud.waitForTimeout(3200);
   await emit(page, "augment-scan", scanOf(offer));
   // Mayhem: the picked card is read alone, then the screen closes and stays closed (~1 s).
   await emit(page, "augment-scan", scanOf(["Clown College"]));
@@ -680,15 +685,7 @@ test("detects the augment pick from the screen and shows it on the HUD", async (
   await page.waitForTimeout(1100);
   await emit(page, "augment-scan", scanOf([]));
   await expect.poll(() => storeValue<string[]>(page, "(s) => s.myAugments")).toContain("Clown College");
-  // HUD window: receives the synced list (sync-augments) and shows "✓ Picked".
-  const hud = await context.newPage();
-  await hud.goto("/?view=hud");
-  await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
-  await emit(hud, "live-game", liveGame());
-  await emit(hud, "sync-augments", []);
-  // A pick mid-game (the first seconds after the HUD opens are its initial sync, not a pick).
-  await hud.waitForTimeout(3200);
-  await emit(hud, "sync-augments", ["Clown College"]);
+  // HUD window: the main window's view carries the list, and it shows "✓ Picked".
   await expect(hud.locator(".nl-picked")).toContainText("Picked Clown College");
 });
 
@@ -958,23 +955,23 @@ test("Augments: Look for next lists the best picks left per rarity", async ({ st
 });
 
 test("HUD opens a shop view while you're dead", async ({ start, context }) => {
-  await start({ settings: { hud: { collapsed: true } } });
+  const page = await start({ settings: { ...MIGRATED, hud: { collapsed: true } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
   const game = liveGame() as ReturnType<typeof liveGame> & { allPlayers: Array<Record<string, unknown>> };
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-collapsed")).toBeVisible();
   game.allPlayers[0].isDead = true;
   game.allPlayers[0].respawnTimer = 12.4;
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-dead")).toHaveText("Dead · 13s · shop now");
   // The timer counts down on its own between the game's updates (which come every ~1.5 s).
   await expect(hud.locator(".nl-dead")).toHaveText("Dead · 11s · shop now", { timeout: 3500 });
   await expect(hud.locator(".nl-collapsed")).toHaveCount(0);
   await expect(hud.locator(".nl-sec").first()).toHaveClass(/nl-sec-shop/);
   game.allPlayers[0].isDead = false;
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-dead")).toHaveCount(0);
   await expect(hud.locator(".nl-collapsed")).toBeVisible();
 });
@@ -1292,22 +1289,22 @@ test("a real champ select or game ends the demo (and replaces its sample champ s
 });
 
 test("Demo: the HUD shows the dead / shopping stage", async ({ start, context }) => {
-  await start({ settings: { hud: { collapsed: true } } });
+  const page = await start({ settings: { ...MIGRATED, hud: { collapsed: true } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
   await expect(hud.locator(".nl-hud")).toHaveCount(0);
-  // The main window broadcasts its stage to the HUD window.
-  await emit(hud, "demo-stage", "dead");
+  // The main window's demo stage reaches the HUD window through its view.
+  await act(page, "setDemoStage", "dead");
   await expect(hud.locator(".nl-dead")).toHaveText("Dead · 14s · shop now");
   await expect(hud.locator(".nl-sec").first()).toHaveClass(/nl-sec-shop/);
   if (process.env.SHOT) await hud.screenshot({ path: process.env.SHOT });
-  await emit(hud, "demo-stage", "game");
+  await act(page, "setDemoStage", "game");
   await expect(hud.locator(".nl-dead")).toHaveCount(0);
-  await emit(hud, "demo-stage", null);
+  await act(page, "setDemoStage", null);
   await expect(hud.locator(".nl-collapsed")).toHaveCount(0);
   await expect(hud.locator(".nl-dead")).toHaveCount(0);
-  expect(await storeValue<boolean>(hud, "(s) => s.demo")).toBe(false);
+  expect(await storeValue<boolean>(hud, "(s) => s.view.demo")).toBe(false);
 });
 
 test("Home: Grow your pool suggests champions in your style", async ({ start }) => {
@@ -1369,11 +1366,11 @@ test("About: check for updates reports a result", async ({ start }) => {
 });
 
 test("in-game HUD follows the language", async ({ start, context }) => {
-  await start({ settings: { language: "es", hud: { showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
+  const page = await start({ settings: { ...MIGRATED, language: "es", hud: { showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
-  await emit(hud, "live-game", liveGame());
+  await emit(page, "live-game", liveGame());
   await expect(hud.locator(".nl-hud")).toContainText(/COMPRAR YA|SIGUIENTE OBJETO/);
 });
 
@@ -1464,7 +1461,7 @@ test("Settings search opens Advanced rows and jumps to their section", async ({ 
 });
 
 test("HUD fades during play and wakes when there's a reason to look", async ({ start, context }) => {
-  await start();
+  const page = await start();
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
@@ -1472,24 +1469,24 @@ test("HUD fades during play and wakes when there's a reason to look", async ({ s
   game.gameData.gameTime = 600;
   game.activePlayer.currentGold = 0;
   delete game.activePlayer.abilities; // no live ability ranks: no "skill point waiting"
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   const wrap = hud.locator(".nl-hover");
   await expect(wrap).toHaveClass(/nl-idle/);
   // Enough gold for the next item: fully visible.
   game.activePlayer.currentGold = 5000;
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(wrap).not.toHaveClass(/nl-idle/);
 });
 
 test("HUD highlights the ability to level up next", async ({ start, context }) => {
-  await start({ settings: { hud: { showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
+  const page = await start({ settings: { ...MIGRATED, hud: { showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
   const game = liveGame() as ReturnType<typeof liveGame> & { activePlayer: Record<string, unknown> };
   // Level 11 with 10 points spent: one point waiting.
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 1 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   // Slim (default): just the key to level.
   const skill = hud.locator(".nl-skill");
   await expect(skill).toContainText("LEVEL UP");
@@ -1497,31 +1494,31 @@ test("HUD highlights the ability to level up next", async ({ start, context }) =
   await expect(skill.locator(".nl-ab")).toHaveCount(1);
   // Point spent: the skill line goes away in the slim look.
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 2 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-skill")).toHaveCount(0);
 });
 
 test("HUD Full look shows Q W E R with the next one highlighted", async ({ start, context }) => {
-  await start({ settings: { hud: { slim: false, showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
+  const page = await start({ settings: { ...MIGRATED, hud: { slim: false, showStats: false, showNextItem: true, showSkillOrder: true, compact: false } } });
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
   const game = liveGame() as ReturnType<typeof liveGame> & { activePlayer: Record<string, unknown> };
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 1 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   const skill = hud.locator(".nl-skill");
   await expect(skill.locator(".nl-ab-hot")).toHaveCount(1);
   await expect(skill.locator(".nl-ab")).toHaveCount(4);
 });
 
 test("level-up arrow over League's ability bar when a point is waiting", async ({ start, context }) => {
-  await start();
+  const page = await start();
   const hud = await context.newPage();
   await hud.goto("/?view=hud");
   await hud.waitForFunction(() => (window as unknown as { __nexis?: { getState(): { status: string } } }).__nexis?.getState().status === "ready");
   const game = liveGame() as ReturnType<typeof liveGame> & { activePlayer: Record<string, unknown> };
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 1 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-lvl-arrow")).toHaveCount(1);
   if (process.env.SHOT) await hud.screenshot({ path: process.env.SHOT });
   // The window can be small when the arrow first appears (the layer is still being sized): it must
@@ -1534,7 +1531,7 @@ test("level-up arrow over League's ability bar when a point is waiting", async (
   }
   // Point spent: no arrow.
   game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 2 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
-  await emit(hud, "live-game", game);
+  await emit(page, "live-game", game);
   await expect(hud.locator(".nl-lvl-arrow")).toHaveCount(0);
 });
 

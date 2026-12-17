@@ -1,19 +1,6 @@
 import "./styles";
-import { StrictMode, Suspense, lazy, useEffect } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import { demoKit } from "./app/demo";
-import { actions, devHooks, getState, init, registerDemo, DerivedProvider } from "./app/store";
-
-registerDemo(demoKit);
-
-/** Dev only: `window.__nexis`, handy for manual testing, the screenshot script and the e2e tests.
- *  Set once the (lazy) UI has mounted, so "hooks present" still means the app is listening. */
-function ExposeDevHooks() {
-  useEffect(() => {
-    (window as unknown as { __nexis: unknown }).__nexis = { actions, devHooks, getState };
-  }, []);
-  return null;
-}
 
 // No browser right-click menu (Back / Reload / Inspect…): in an app window it only gets in the way.
 // Text fields keep it for copy / paste.
@@ -27,33 +14,31 @@ const view = new URLSearchParams(window.location.search).get("view");
 const root = createRoot(document.getElementById("root")!);
 
 if (view === "hud") {
+  // The HUD layer only draws what the main window sends it: no game data, no engine.
   document.documentElement.classList.add("nexis-layer");
-  const Layer = lazy(() => import("./views/Layer"));
+  const layer = import("./views/Layer");
+  void layer.then((m) => m.initLayer());
+  const Layer = lazy(() => layer);
   root.render(
     <StrictMode>
       <Suspense fallback={null}>
-        <DerivedProvider>
-          <Layer />
-        </DerivedProvider>
+        <Layer />
       </Suspense>
     </StrictMode>,
   );
-  void init("hud");
 } else {
   const html = document.documentElement;
   html.classList.add("nx-main");
   if (!("__TAURI_INTERNALS__" in window)) html.classList.add("nx-browser");
-  // Lazy so the HUD window never downloads/parses the main window's UI (and vice versa).
-  const App = lazy(() => import("./App"));
+  // Lazy so the HUD window never downloads/parses the main window's UI or the engine (and vice
+  // versa). Started right away: importing it starts loading settings and game data.
+  const mainWindow = import("./MainWindow");
+  const MainWindow = lazy(() => mainWindow);
   root.render(
     <StrictMode>
       <Suspense fallback={null}>
-        <DerivedProvider>
-          <App />
-          {import.meta.env.DEV && <ExposeDevHooks />}
-        </DerivedProvider>
+        <MainWindow />
       </Suspense>
     </StrictMode>,
   );
-  void init("main");
 }

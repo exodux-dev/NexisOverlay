@@ -14,7 +14,8 @@ import { LogoMark } from "../ui/TopBar";
 import { toast } from "../ui/Toasts";
 import { useDialogFocus } from "../ui/useDialogFocus";
 import { ChampSelectMini } from "./ChampSelectMini";
-import { HudCard, hudHasContent, sampleHudModel, useHudModel } from "./MiniHud";
+import { HudCard, hudHasContent } from "./MiniHud";
+import { sampleHudModel, useHudModel } from "./hudModel";
 import { hudOf, type HudSettings } from "./hudSettings";
 import { AbilityArrow, Badge } from "./layerParts";
 import {

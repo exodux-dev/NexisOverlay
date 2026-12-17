@@ -16,9 +16,9 @@
 
 import { t, tf } from "../i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { actions, getState, useApp } from "../app/store";
+import { getLayerState, layerActions as actions, useLayer } from "../app/layerStore";
 import * as bridge from "../bridge";
-import { GripIcon, HudCard, hudHasContent, sampleHudModel, useHudModel } from "./MiniHud";
+import { GripIcon, HudCard, hudHasContent, sampleModel } from "./MiniHud";
 import { HUD_DEFAULTS, HUD_ELEMENTS, abilitySlotCss, hudOf, sameLayout, withLayoutOf, withReset, type HudElementId, type HudSettings } from "./hudSettings";
 import { dragRect, moveElement, nudgeStep, resizable, resizeElement, unionRect, type Guide, type Rect } from "./layoutMath";
 import { AbilityArrow, Badge, SAMPLE_CARDS, badgeStyle, noticesStyle, type SampleBadge } from "./layerParts";
@@ -85,11 +85,13 @@ const sameRects = (a: Rects, b: Rects) => HUD_ELEMENTS.every((id) => (!a[id] && 
 const screenSize = () => ({ width: window.innerWidth, height: window.innerHeight });
 
 export function LayoutEditor() {
-  const settings = useApp((s) => s.settings);
-  const data = useApp((s) => s.data);
-  const hud = useMemo(() => hudOf(settings), [settings]);
-  const live = useHudModel();
-  const model = hudHasContent(hud, live) ? live : sampleHudModel(data);
+  const settings = useLayer((s) => s.settings);
+  const hud = settings.hud;
+  // The main window's model (and its sample, with real pictures); a plain sample until it's heard from.
+  const live = useLayer((s) => s.view?.model);
+  const sampleView = useLayer((s) => s.view?.sample);
+  const fallback = useMemo(() => sampleModel(), []);
+  const model = live && hudHasContent(hud, live) ? live : (sampleView ?? fallback);
   const sample = model !== live;
 
   // Tooltips (portaled to <body>) would pop up under the cursor while dragging.
@@ -135,7 +137,7 @@ export function LayoutEditor() {
     saveTimer.current = 0;
     const d = draftRef.current;
     if (!d) return;
-    const latest = hudOf(getState().settings);
+    const latest = hudOf(getLayerState().settings);
     if (sameLayout(latest, d)) {
       setDraft(null);
       return;
@@ -338,7 +340,7 @@ export function LayoutEditor() {
                 {off[id] && <span className="nl-ed-off">{t("Off")}</span>}
                 {resizable(id) && size !== undefined && <span className="nl-ed-size">{Math.round(size * 100)}%</span>}
                 {id === "hud" && (
-                  <button type="button" className="nl-ed-btn" onClick={() => void actions.updateSettings({ hud: { ...hudOf(getState().settings), collapsed: !cur.collapsed } })}>
+                  <button type="button" className="nl-ed-btn" onClick={() => void actions.updateSettings({ hud: { ...hudOf(getLayerState().settings), collapsed: !cur.collapsed } })}>
                     {t(cur.collapsed ? "Expand" : "Collapse")}
                   </button>
                 )}

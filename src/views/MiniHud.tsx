@@ -5,6 +5,9 @@
 // next skill to level when a point is available), enemy damage split + threat flags, and the
 // augments taken this game. `HudCard` is also rendered inline by Settings as a live preview.
 //
+// The model is built once, by the main window (app/hudModel.ts), and sent to the layer as part of
+// its view (views/layerView.ts): this file only draws it, so it must not import the engine.
+//
 // Riot policy: build / shop / skill-order reference only — no timers, no hidden information, no
 // real-time combat prompts. Skill advice only says which ability the build levels next.
 //
@@ -21,42 +24,29 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
+  type ComponentType,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
 } from "react";
-import { useApp, useDerived } from "../app/store";
+import { useLayer } from "../app/layerStore";
 import * as bridge from "../bridge";
-import { findAugment } from "../engine/augments";
-import { farmPace, type FarmPace } from "../engine/farm";
-import { liveStats, type StatRow } from "../engine/liveStats";
+import type { FarmPace } from "../engine/farm";
+import type { StatRow } from "../engine/liveStats";
 import type { SkillKey } from "../engine/guide";
-import { findItem } from "../engine/staticData";
-import { nextStackGoal } from "../data/stackGoals";
 import { APHELIOS_INFO } from "../data/aphelios";
 import type { ApheliosWeapon } from "../engine/live";
-import { AugmentTip, KeyAbilityTip } from "../ui/GameTips";
-import { threatLevel, type ThreatKey } from "../engine/threat";
-import type { AugmentRarity, Item, StaticData } from "../engine/types";
-import {
-  damageSplit,
-  hudWakeReason,
-  nextSkill,
-  pendingPoints,
-  powerOf,
-  shopOf,
-  type DamageSplit,
-  type HudPower,
-} from "./hudLogic";
+import type { ThreatKey } from "../engine/threat";
+import { threatLevel } from "../engine/threatLevel";
+import type { AugmentRarity, Item } from "../engine/types";
+import type { DamageSplit, HudPower } from "./hudLogic";
 import {
   WIDGET_FLAG,
   deathView,
   hudFrac,
-  hudOf,
   type HudSettings,
   type HudWidget,
 } from "./hudSettings";
@@ -69,8 +59,8 @@ const EDIT_TIMEOUT_MS = 185_000;
 
 // ------------------------------------------------------------------ model
 
-/** Gold for a purchase worth looking at the HUD for (wakes a faded HUD). */
-const MEANINGFUL_BUY = 800;
+/** An item as the HUD draws it (picture + name). */
+export type HudItem = Pick<Item, "id" | "name" | "icon">;
 
 export interface HudShopRow {
   name: string;
@@ -98,16 +88,16 @@ export interface HudModel {
   };
   /** `goldUnknown`: Arena outside a live game — gold comes per round, so no affordability. */
   next?: {
-    item: Item;
+    item: HudItem;
     affordable: boolean;
     /** Price left to finish it (components you hold are already paid). */
     costLeft: number;
     /** Gold still needed beyond what you're holding. */
     missingGold: number;
-    component?: Item;
+    component?: HudItem;
     goldUnknown?: boolean;
   };
-  path: Array<{ item: Item; owned: boolean; next: boolean }>;
+  path: Array<{ item: HudItem; owned: boolean; next: boolean }>;
   skill?: {
     max: Basic[];
     start: Basic[];
@@ -140,178 +130,18 @@ export interface HudModel {
   aphelios?: ApheliosWeapon;
 }
 
-/** The first seconds of a game, when you're still at the fountain and can shop. */
-const SHOP_START_S = 75;
+/** Just the parts of an item the HUD draws (the full Data Dragon item is much bigger). */
+export const hudItem = (i: HudItem): HudItem => ({ id: i.id, name: i.name, icon: i.icon });
 
-/** HUD model from the current game / explore state (empty fields when nothing is known). */
-export function useHudModel(): HudModel {
-  const derived = useDerived();
-  const { plan, threat, skillPlan, levelOrder, game, champion } = derived;
-  const shopRaw = shopOf(derived);
-  const power = useMemo(() => powerOf(derived), [derived.power, derived.shop]); // eslint-disable-line react-hooks/exhaustive-deps
-  const data = useApp((s) => s.data);
-  const myAugments = useApp((s) => s.myAugments);
-  const enemies = game?.enemies;
-  const damage = useMemo(() => damageSplit(enemies ?? []), [enemies]);
-  const level = game?.me.level ?? 0;
-  const ranks = game?.skills;
-  const gold = game?.source === "live" ? Math.floor(game.gold) : undefined;
-  const gameMode = derived.gameMode;
-  const cs = game?.me.creepScore;
-  const gameTimeS = game?.gameTime ?? 0;
-  const shopOpen = useApp((s) => s.shopOpen);
-  const canShop = shopOpen || !!game?.me.dead || gameTimeS < SHOP_START_S;
-  const position = game?.me.position;
-  const farm = useMemo(
-    () => farmPace({ cs, gameTime: gameTimeS, mode: gameMode, position }),
-    // Re-evaluated when CS changes or every 10 s of game time.
-    [cs, Math.floor(gameTimeS / 10), gameMode, position], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const stats = useMemo(
-    () => liveStats(game, data),
-    // Recomputed when the scoreboard changes or every 10 s of game time (CS/min).
-    [game?.me, game?.allies, game?.enemies, game?.loading, Math.floor(gameTimeS / 10), data], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const minute =
-    game?.source === "live" ? Math.floor((game.gameTime ?? 0) / 60) : 0;
-  const baseId = derived.baseChampion?.id;
-  const stack = useMemo(() => {
-    if (!baseId) return undefined;
-    const g = nextStackGoal(baseId, gameMode, minute);
-    return g
-      ? {
-          name: g.name,
-          stacks: g.stacks,
-          unlock: g.unlock,
-          by: g.by[gameMode] as number,
-          late: g.late,
-        }
-      : undefined;
-  }, [baseId, gameMode, minute]);
-
-  return useMemo(() => {
-    const nextId = plan?.next?.rec.item.id;
-    const itemIcon = (id: string, icon?: string) =>
-      icon || data?.items.get(Number(id))?.icon || "";
-    const shop =
-      shopRaw && (shopRaw.buyNow.length || shopRaw.saveFor)
-        ? {
-            buyNow: shopRaw.buyNow.slice(0, 2).map((b) => ({
-              name: b.name,
-              icon: itemIcon(b.itemId, b.icon),
-              cost: b.cost,
-              reason: b.reason,
-              affordable:
-                shopRaw.gold === undefined ? undefined : b.cost <= shopRaw.gold,
-            })),
-            saveFor: shopRaw.saveFor
-              ? {
-                  name: shopRaw.saveFor.name,
-                  icon: itemIcon(shopRaw.saveFor.itemId, shopRaw.saveFor.icon),
-                  need: shopRaw.saveFor.need,
-                }
-              : undefined,
-            tip: shopRaw.tips?.[0],
-          }
-        : undefined;
-    const pending = pendingPoints(ranks, level);
-    return {
-      champion: champion
-        ? { name: champion.name, icon: champion.icon }
-        : undefined,
-      phaseLabel: shopRaw?.phaseLabel,
-      gold: shopRaw?.gold ?? gold,
-      canShop,
-      shop,
-      next: plan?.next
-        ? {
-            item: plan.next.rec.item,
-            affordable: plan.next.affordable,
-            costLeft: plan.next.costLeft,
-            missingGold: plan.next.missingGold,
-            component: plan.next.component,
-            ...(plan.next.goldUnknown ? { goldUnknown: true } : {}),
-          }
-        : undefined,
-      path: (plan?.order ?? []).slice(0, 6).map((r) => ({
-        item: r.item,
-        owned: r.owned,
-        next: r.item.id === nextId && !r.owned,
-      })),
-      skill: skillPlan
-        ? {
-            max: skillPlan.max as Basic[],
-            start: skillPlan.start as Basic[],
-            pending,
-            levelUp:
-              ranks && pending > 0
-                ? nextSkill(levelOrder, ranks, level)
-                : undefined,
-            upcoming:
-              level > 0 && level < 18 && levelOrder[level]
-                ? { level: level + 1, key: levelOrder[level]! }
-                : undefined,
-            ...(ranks ? { ranks } : {}),
-          }
-        : undefined,
-      damage,
-      threats: [...threat.meters]
-        .filter((m) => m.value >= 0.3)
-        .sort((a, b) => b.value - a.value)
-        .slice(0, 3)
-        .map((m) => ({ key: m.key, label: m.label, value: m.value })),
-      augments: myAugments.map((name) => ({
-        name,
-        rarity: findAugment(name)?.rarity,
-      })),
-      power,
-      farm,
-      stats,
-      stack,
-      aphelios: game?.apheliosMain,
-    };
-  }, [
-    canShop,
-    plan,
-    threat,
-    skillPlan,
-    levelOrder,
-    shopRaw,
-    data,
-    myAugments,
-    damage,
-    level,
-    ranks,
-    gold,
-    champion,
-    power,
-    farm,
-    stats,
-    stack,
-    game?.apheliosMain,
-  ]);
+/** Where the sample content gets real item / champion pictures from (none: initials). */
+export interface SampleSource {
+  item(name: string): (HudItem & { cost: number }) | undefined;
+  champion?: { name: string; icon: string };
 }
 
 /** Representative content for the Settings preview / layout editor when no game is running. */
-export function sampleHudModel(data: StaticData | null | undefined): HudModel {
-  const fake = (name: string, cost: number): Item => ({
-    id: -cost,
-    name,
-    cost,
-    icon: "",
-    from: [],
-    into: [],
-    tags: [],
-    stats: {},
-    aram: true,
-    sr: true,
-    completed: true,
-    plaintext: "",
-    statLines: [],
-    effects: [],
-  });
-  const get = (name: string, cost = 3000) =>
-    (data && findItem(data, name)) || fake(name, cost);
+export function sampleModel(src?: SampleSource): HudModel {
+  const get = (name: string, cost = 3000) => src?.item(name) ?? { id: -cost, name, cost, icon: "" };
   const names = [
     "Luden's Echo",
     "Sorcerer's Shoes",
@@ -321,12 +151,12 @@ export function sampleHudModel(data: StaticData | null | undefined): HudModel {
     "Zhonya's Hourglass",
   ];
   const path = names.map((n, i) => ({
-    item: get(n, 3000 + i),
+    item: hudItem(get(n, 3000 + i)),
     owned: i < 2,
     next: i === 2,
   }));
   const rod = get("Needlessly Large Rod", 1250);
-  const lux = data?.championsById.get("Lux");
+  const lux = src?.champion;
   return {
     champion: lux ? { name: lux.name, icon: lux.icon } : undefined,
     phaseLabel: "Mid game",
@@ -353,7 +183,7 @@ export function sampleHudModel(data: StaticData | null | undefined): HudModel {
       affordable: false,
       costLeft: 1450,
       missingGold: 650,
-      component: rod,
+      component: hudItem(rod),
     },
     path,
     skill: {
@@ -383,6 +213,21 @@ export function sampleHudModel(data: StaticData | null | undefined): HudModel {
       { key: "lvl", label: "LVL", mine: 11, avg: 11, mineText: "11", avgText: "11", tone: "even" },
     ],
   };
+}
+
+// ------------------------------------------------------------------ hover cards
+
+type TipFor<P> = ComponentType<P & { children: ReactNode }>;
+/** Hover cards for augments / abilities: the main window (Settings preview) plugs in the real
+ *  ones; the click-through layer never shows them, so it keeps a plain anchor. */
+interface HudTips {
+  augment: TipFor<{ name: string }>;
+  ability: TipFor<{ k: string }>;
+}
+const PlainTip = ({ children }: { children: ReactNode }) => <span className="tip-anchor  ">{children}</span>;
+let hudTips: HudTips = { augment: PlainTip, ability: PlainTip };
+export function setHudTips(tips: HudTips) {
+  hudTips = tips;
 }
 
 /** True when `hud` + `model` would draw at least one widget. */
@@ -418,22 +263,20 @@ function widgetHasContent(w: HudWidget, m: HudModel, slim = false): boolean {
 
 /** Mounted by Layer: the persistent HUD while in game (the layout editor draws its own copy). */
 export function MiniHud() {
-  const enabled = useApp((s) => s.settings.hudEnabled);
-  const hotkey = useApp((s) => s.settings.hotkeyToggle);
-  const settings = useApp((s) => s.settings);
-  const hud = useMemo(() => hudOf(settings), [settings]);
-  const realGame = useApp((s) => s.live);
-  const demo = useApp((s) => s.demo);
-  // The demo's sample game counts as the game here (e.g. its Dead / shopping stage).
-  const derivedGame = useDerived().game;
-  const live = realGame ?? (demo ? derivedGame : null);
-  const model = useHudModel();
-  const cardsUp = useApp((s) => s.cards.length > 0 || s.statCards.length > 0);
-  const shopOpen = useApp((s) => s.shopOpen);
+  const enabled = useLayer((s) => s.settings.hudEnabled);
+  const hotkey = useLayer((s) => s.settings.hotkeyToggle);
+  const hud = useLayer((s) => s.settings.hud);
+  // The real game, else the demo's sample game (e.g. its Dead / shopping stage).
+  const live = useLayer((s) => s.view?.game ?? null);
+  const demo = useLayer((s) => !!s.view?.demo);
+  const model = useLayer((s) => s.view?.model);
+  // Fade during normal play; fully visible when the game reports a reason to look.
+  const wake = useLayer((s) => !!s.view?.wake);
+  const shopOpen = useLayer((s) => !!s.view?.shopOpen);
 
-  if (!enabled || !(live || demo)) return null;
+  if (!enabled || !model || !(live || demo)) return null;
   // Dead: full HUD with the shop first, so the back / death timer is used for shopping.
-  if (live?.me.dead && hud.deathShop) {
+  if (live?.dead && hud.deathShop) {
     const banner = (
       <div className="nl-dead" role="status">
         <span className="nl-dead-dot" />
@@ -458,18 +301,6 @@ export function MiniHud() {
       />
     );
   }
-  // Fade during normal play; fully visible when the game reports a reason to look.
-  const wake = hudWakeReason({
-    dead: live?.me.dead,
-    augmentCards: cardsUp,
-    // Your next core item, or any real purchase (800 g+) the shop suggests — not a lone component.
-    canBuy:
-      !!model.next?.affordable ||
-      !!model.shop?.buyNow.some(
-        (b) => b.affordable && b.cost >= MEANINGFUL_BUY,
-      ),
-    gameTime: live ? live.gameTime : 0,
-  });
   // Shopping: show the HUD in full (what to buy).
   const shopping = shopOpen;
   return (
@@ -1045,6 +876,7 @@ function SkillWidget({
   const hot = s.levelUp;
   const soft = hot ? undefined : (s.upcoming?.key ?? s.start[0]);
   const slim = useContext(SlimContext);
+  const AbilityTip = hudTips.ability;
   if (slim && !c) {
     if (!hot) return null;
     return (
@@ -1069,7 +901,7 @@ function SkillWidget({
           const rank = s.ranks?.[k];
           const cls = k === hot ? "nl-ab-hot" : k === soft ? "nl-ab-soft" : "";
           return (
-            <KeyAbilityTip key={k} k={k}>
+            <AbilityTip key={k} k={k}>
               <span className={`nl-ab ${cls}`}>
                 <span className="nl-ab-key">{k}</span>
                 {rank !== undefined && (
@@ -1080,7 +912,7 @@ function SkillWidget({
                   </span>
                 )}
               </span>
-            </KeyAbilityTip>
+            </AbilityTip>
           );
         })}
       </span>
@@ -1268,6 +1100,7 @@ function PowerWidget({ p, c }: { p: HudPower; c: boolean }) {
 }
 
 function AugmentWidget({ m, c }: { m: HudModel; c: boolean }) {
+  const AugmentTip = hudTips.augment;
   return (
     <div className="nl-augs">
       {!c && <span className="nl-label">{t("AUGMENTS")}</span>}
