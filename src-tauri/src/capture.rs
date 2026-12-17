@@ -182,8 +182,8 @@ pub fn scan(region: Region, mask: &[Region], debug: bool, area: Option<PxRect>) 
     for m in geom::mask_in_crop(&mask, area, crop_r) {
         let (iw, ih) = (crop.width(), crop.height());
         let (px, py, pw, ph) = (m.x as u32, m.y as u32, m.w as u32, m.h as u32);
-        for yy in py.min(ih)..(py + ph).min(ih) {
-            for xx in px.min(iw)..(px + pw).min(iw) {
+        for yy in py.min(ih)..py.saturating_add(ph).min(ih) {
+            for xx in px.min(iw)..px.saturating_add(pw).min(iw) {
                 crop.put_pixel(xx, yy, image::Rgba([0, 0, 0, 255]));
             }
         }
@@ -196,8 +196,9 @@ pub fn scan(region: Region, mask: &[Region], debug: bool, area: Option<PxRect>) 
         let scale = max_dim as f32 / crop.width().max(crop.height()) as f32;
         crop = imageops::resize(
             &crop,
-            (crop.width() as f32 * scale) as u32,
-            (crop.height() as f32 * scale) as u32,
+            // At least 1 px each way: a zero-sized bitmap only makes the OCR call fail.
+            ((crop.width() as f32 * scale) as u32).max(1),
+            ((crop.height() as f32 * scale) as u32).max(1),
             imageops::FilterType::Triangle,
         );
     }

@@ -887,4 +887,22 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "No bench champions yet": ["Aún no hay campeones en el banquillo", "Ainda não há campeões no banco"],
   Previewing: ["Viendo", "Vendo"],
   "Back to {name}": ["Volver a {name}", "Voltar para {name}"],
+  // Exclusive-fullscreen notice
+  "League is in fullscreen, so Nexis can't draw over it.": ["League está en pantalla completa, así que Nexis no puede mostrarse encima.", "O League está em tela cheia, então o Nexis não consegue aparecer por cima."],
+  "Switch to Borderless: in game, Esc → Video → Window Mode → Borderless.": [
+    "Cambia a Sin bordes: en la partida, Esc → Video → Modo de ventana → Sin bordes.",
+    "Mude para Sem bordas: na partida, Esc → Vídeo → Modo de janela → Sem bordas.",
+  ],
+  "Don't show again": ["No volver a mostrar", "Não mostrar de novo"],
+  "Warn when League is in fullscreen": ["Avisar cuando League esté en pantalla completa", "Avisar quando o League estiver em tela cheia"],
+  "A notice at the top of the window while League runs in exclusive fullscreen, where overlays can't appear": [
+    "Un aviso arriba de la ventana mientras League está en pantalla completa exclusiva, donde los overlays no pueden aparecer",
+    "Um aviso no topo da janela enquanto o League está em tela cheia exclusiva, onde os overlays não aparecem",
+  ],
+  "Fullscreen check": ["Detección de pantalla completa", "Detecção de tela cheia"],
+  "Not detected": ["No detectada", "Não detectada"],
+  // Tray menu
+  "Show / Hide Nexis": ["Mostrar / ocultar Nexis", "Mostrar / ocultar Nexis"],
+  "Turn the in-game HUD on / off": ["Activar / desactivar el HUD en partida", "Ligar / desligar o HUD na partida"],
+  "Scan augments now": ["Escanear aumentos ahora", "Escanear aumentos agora"],
 };

@@ -193,6 +193,8 @@ export interface Settings {
   streamerMode: boolean;
   /** A release version the user chose to skip ("" = none). */
   skipUpdate: string;
+  /** "Don't show again" on the notice that League runs in exclusive fullscreen. */
+  fullscreenNoticeOff: boolean;
   /** History: include games imported from the League client's match history. */
   showClientGames: boolean;
   /** Cards the user collapsed (Card collapseId), e.g. "build.boots". */
@@ -261,6 +263,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shopDetect: true,
   streamerMode: false,
   skipUpdate: "",
+  fullscreenNoticeOff: false,
   showClientGames: true,
   collapsedCards: [],
   srRole: "",
@@ -511,6 +514,8 @@ export interface State {
   postGame: MatchRecord | null;
   /** Newer build available on GitHub (checked at startup, every 6 h). */
   update: UpdateInfo | null;
+  /** League runs in exclusive fullscreen: overlays can't draw over it (backend check). */
+  fullscreenExclusive: boolean;
   /** Champion tier lists per mode (HexMayhem / OP.GG). */
   tierLists: Partial<Record<GameModeKind, TierListState>>;
   /** Role shown on the Summoner's Rift tier list (defaults to your champ-select role). */
@@ -583,6 +588,7 @@ let state: State = {
   clientInfo: null,
   scout: { profiles: {} },
   update: null,
+  fullscreenExclusive: false,
   postGame: null,
   intel: [],
   tierLists: {},
@@ -2157,7 +2163,25 @@ export async function init(view: "main" | "hud" = "main") {
     // A scan's result shows on the Live game page (and Augments): it doesn't switch tabs.
     await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" } }));
     await bridge.on<Tab>("navigate", (tab) => set({ tab: navigateTarget(tab) }));
+    await bridge.on<boolean>("fullscreen-exclusive", (on) => set({ fullscreenExclusive: !!on }));
+    void bridge
+      .getFullscreenExclusive()
+      .then((on) => set({ fullscreenExclusive: on }))
+      .catch(() => {});
+    // Tray menu → Check for updates: a found update shows its prompt, anything else a toast.
+    await bridge.on("check-updates", () => void checkUpdatesFromTray());
   }
+}
+
+async function checkUpdatesFromTray() {
+  const result = await checkForUpdate(true);
+  const msg = {
+    available: "A new version is out: see Update in the top bar.",
+    latest: "You're on the newest version.",
+    error: "Couldn't reach GitHub. Try again later.",
+    dev: "Development build: updates aren't checked.",
+  }[result];
+  toast(msg, result === "error" ? "warn" : result === "available" ? "good" : "info", { id: "update-check" });
 }
 
 /** The League client is past champ select, loading or running the game. */

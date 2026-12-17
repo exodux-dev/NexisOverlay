@@ -48,6 +48,24 @@ impl GameWindow {
     pub fn area(&self) -> Option<PxRect> {
         (!self.minimized).then_some(self.client).filter(PxRect::usable)
     }
+
+    /// The client area is its whole monitor (Fullscreen or Borderless; Windowed is smaller). While
+    /// minimized: as last seen on screen.
+    pub fn covers_monitor(&self) -> bool {
+        self.client.usable() && self.client == self.monitor
+    }
+
+    /// This window state as a sample for the exclusive-fullscreen check (fullscreen.rs).
+    pub fn fullscreen_sample(&self, t_ms: u64, d3d_fullscreen: Option<bool>) -> crate::fullscreen::Sample {
+        crate::fullscreen::Sample {
+            t_ms,
+            present: true,
+            foreground: self.foreground,
+            minimized: self.minimized,
+            covers_monitor: self.covers_monitor(),
+            d3d_fullscreen,
+        }
+    }
 }
 
 /// The in-game window's title ("League of Legends (TM) Client"). The League *client* uses the same
@@ -89,6 +107,7 @@ mod imp {
     use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, FindWindowExW, GetClientRect, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
         MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
@@ -195,6 +214,15 @@ mod imp {
         Some(GameWindow { hwnd, pid, client, monitor, dpi, minimized, foreground })
     }
 
+    /// The shell's "a Direct3D exclusive-fullscreen app is running" state. Asked only while the game
+    /// is in front, covering its monitor (so the fullscreen app is the game). `None` when it fails.
+    fn d3d_fullscreen(g: &GameWindow) -> Option<bool> {
+        if !g.foreground || g.minimized || !g.covers_monitor() {
+            return None;
+        }
+        unsafe { SHQueryUserNotificationState() }.ok().map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
+    }
+
     /// Start the tracker thread (once, at startup).
     pub fn spawn(app: AppHandle) {
         std::thread::Builder::new()
@@ -210,6 +238,8 @@ mod imp {
         let _fg_hook = unsafe { SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT) };
         let mut game_hooks: Option<GameHooks> = None;
         let mut last_check = Instant::now() - TICK;
+        let started = Instant::now();
+        let mut fullscreen = crate::fullscreen::Detector::default();
         loop {
             // Wake on a hook event (posted to this thread's queue) or after TICK.
             let wait = TICK.saturating_sub(last_check.elapsed()).as_millis() as u32;
@@ -241,6 +271,13 @@ mod imp {
                 }
                 crate::on_game_window_changed(&app, prev, now);
             }
+            let t_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            let sample = match now {
+                Some(g) => g.fullscreen_sample(t_ms, d3d_fullscreen(&g)),
+                None => crate::fullscreen::Sample { t_ms, ..Default::default() },
+            };
+            fullscreen.observe(sample);
+            crate::on_fullscreen_check(&app, fullscreen.signal());
             // tao rewrites the HUD's extended style on some state changes; keep it off Alt+Tab.
             crate::hud::keep_tool_window(&app);
         }

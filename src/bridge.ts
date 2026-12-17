@@ -226,6 +226,23 @@ export async function leagueWindowMode(): Promise<LeagueWindowMode> {
   return { mode: null };
 }
 
+/**
+ * League is running in exclusive fullscreen right now, so overlays can't draw over it (detected by
+ * the backend from public window state; `fullscreen-exclusive` events report changes). Browser
+ * stand-in: `window.__NEXIS_FULLSCREEN__`.
+ */
+export async function getFullscreenExclusive(): Promise<boolean> {
+  if (isTauri) return !!(await tauriInvoke<boolean>("get_fullscreen_exclusive"));
+  return !!(window as { __NEXIS_FULLSCREEN__?: boolean }).__NEXIS_FULLSCREEN__;
+}
+
+/** The tray menu's labels in the app language (menu id → text); the backend rebuilds the menu.
+ *  In a browser they're kept on `window.__NEXIS_TRAY__` (tests). */
+export async function setTrayLabels(labels: Record<string, string>): Promise<void> {
+  if (isTauri) return tauriInvoke("set_tray_labels", { labels });
+  (window as { __NEXIS_TRAY__?: Record<string, string> }).__NEXIS_TRAY__ = labels;
+}
+
 /** Compact champ-select view (small window at the side) on/off, and its current state. */
 export async function setMiniMode(on: boolean): Promise<void> {
   if (isTauri) return tauriInvoke("set_mini_mode", { on });
@@ -381,6 +398,8 @@ export interface Diagnostics {
   gameWindow?: { client: PixelRect; monitor: PixelRect; dpi: number; minimized: boolean; foreground: boolean } | null;
   /** Where the HUD layer goes and what scans are relative to (game client area, else primary monitor). */
   layerArea?: PixelRect | null;
+  /** League in exclusive fullscreen (overlays can't draw over it), and the signal that showed it. */
+  fullscreen?: { exclusive: boolean; signal?: string | null };
   storage: { writable: boolean; portable: boolean };
   platform: string;
 }
