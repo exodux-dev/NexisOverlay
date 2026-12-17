@@ -209,10 +209,14 @@ export function AwardBadges({ awards, champion, size = "sm" }: { awards: Award[]
 
 type PoolMode = "all" | GameModeKind;
 
+/** Champions shown per mode before "Show all". */
+const POOL_PREVIEW = 8;
+
 export function ChampionPool({ games, data, onPick }: { games: MatchRecord[]; data: StaticData; onPick: (champion: string, mode?: GameModeKind) => void }) {
   const groups = useMemo(() => championPool(games), [games]);
   const modes = groups.map((g) => g.mode).filter((m): m is GameModeKind => !!m);
   const [mode, setMode] = useState<PoolMode>("all");
+  const [openModes, setOpenModes] = useState<Set<string>>(() => new Set());
   const shown = mode === "all" ? groups : groups.filter((g) => g.mode === mode);
   return (
     <div className="pf-pool">
@@ -240,7 +244,7 @@ export function ChampionPool({ games, data, onPick }: { games: MatchRecord[]; da
           }
         >
           <ul className="pf-tiles">
-            {g.champions.map((c) => {
+            {(openModes.has(g.mode ?? "") ? g.champions : g.champions.slice(0, POOL_PREVIEW)).map((c) => {
               const ch = data.championsById.get(c.champion);
               const rate = c.wins / c.games;
               return (
@@ -251,11 +255,13 @@ export function ChampionPool({ games, data, onPick }: { games: MatchRecord[]; da
                     onClick={() => onPick(c.champion, g.mode)}
                     title={tf("Show {champion}'s games in Overview", { champion: ch?.name ?? c.champion })}
                   >
-                    <GameIcon src={ch?.icon} name={ch?.name ?? c.champion} size={40} />
+                    <GameIcon src={ch?.icon} name={ch?.name ?? c.champion} size={30} />
                     <span className="pf-tile-text">
-                      <span className="hi-champ-name">{ch?.name ?? c.champion}</span>
-                      <span className="hi-sub tnum">
-                        {gamesWord(c.games)} · {wl(c.wins, c.games - c.wins)}
+                      <span className="pf-tile-top">
+                        <span className="hi-champ-name">{ch?.name ?? c.champion}</span>
+                        <span className="hi-sub tnum">
+                          {gamesWord(c.games)} · {wl(c.wins, c.games - c.wins)}
+                        </span>
                       </span>
                       <span className="pf-tile-stats tnum">
                         <span className={`hi-${wrTone(rate)}`}>{winRate(rate)}</span>
@@ -269,6 +275,23 @@ export function ChampionPool({ games, data, onPick }: { games: MatchRecord[]; da
               );
             })}
           </ul>
+          {g.champions.length > POOL_PREVIEW && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost pf-pool-more"
+              onClick={() =>
+                setOpenModes((o) => {
+                  const n = new Set(o);
+                  const k = g.mode ?? "";
+                  if (n.has(k)) n.delete(k);
+                  else n.add(k);
+                  return n;
+                })
+              }
+            >
+              {openModes.has(g.mode ?? "") ? tx("Show less") : tf("Show all {n}", { n: g.champions.length })}
+            </button>
+          )}
         </Card>
       ))}
       <div className="pf-best-row">

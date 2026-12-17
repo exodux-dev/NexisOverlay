@@ -10,7 +10,7 @@ import { copyOpggLink } from "../ui/opggLink";
 import { gameCsPerMin } from "../engine/farm";
 import { parseHistoryImport } from "../engine/history";
 import { matchMode } from "../engine/mode";
-import { groupByDay, matchAwards, MODE_ORDER, profileTotals, type DayGroup } from "../engine/profile";
+import { formSeries, groupByDay, matchAwards, MODE_ORDER, profileTotals, type DayGroup } from "../engine/profile";
 import type { MatchRecord, StaticData } from "../engine/types";
 import { Card, Empty, Segmented } from "../ui/controls";
 import { clock, winRate } from "../ui/format";
@@ -358,7 +358,40 @@ function ImportButton({ label = "Import", primary = false }: { label?: string; p
 // ------------------------------------------------------------------ header
 
 /** Your name and totals, Copy OP.GG link and Manage history. */
-function ProfileHeader({ games, data }: { games: MatchRecord[]; data: StaticData }) {
+/** A slim win-rate line of your last 20 games under the totals; the Form tab has the full chart. */
+function HeaderTrend({ games, onOpen }: { games: MatchRecord[]; onOpen: () => void }) {
+  const series = useMemo(() => formSeries(games, "wr", 20), [games]);
+  const pts = series.points;
+  if (pts.length < 3) return null;
+  const W = 240;
+  const H = 34;
+  const x = (i: number) => 2 + (i / (pts.length - 1)) * (W - 4);
+  const y = (v: number) => 3 + (1 - v) * (H - 12);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
+  const last = pts[pts.length - 1].value;
+  const first = pts[0].value;
+  const dir = last - first > 0.04 ? "up" : last - first < -0.04 ? "down" : "flat";
+  return (
+    <button type="button" className="pf-trend" onClick={onOpen} title={tx("Open the Form tab")}>
+      <span className="pf-trend-text">
+        <span className="pf-trend-k">{tf("Last {n} games", { n: pts.length })}</span>
+        <span className={`pf-trend-v tnum hi-${wrTone(last)}`}>
+          {winRate(last)} <span className={`pf-trend-dir pf-trend-${dir}`}>{dir === "up" ? "▲" : dir === "down" ? "▼" : "•"}</span>
+        </span>
+      </span>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="pf-trend-svg" aria-label={tf("Rolling win rate, currently {wr}", { wr: winRate(last) })} role="img">
+        <line x1={0} x2={W} y1={y(0.5)} y2={y(0.5)} className="hi-grid-mid" />
+        <path d={line} className="hi-line" />
+        {pts.map((p, i) => (
+          <rect key={p.id} x={x(i) - 1} y={H - 5} width={2} height={5} rx={1} className={p.win ? "hi-tick-w" : "hi-tick-l"} />
+        ))}
+      </svg>
+      <Icon name="chevron" size={13} className="pf-trend-go" />
+    </button>
+  );
+}
+
+function ProfileHeader({ games, data, onForm }: { games: MatchRecord[]; data: StaticData; onForm: () => void }) {
   const riotId = useApp((s) => s.settings.myRiotId);
   const region = useApp((s) => s.settings.myRegion);
   const streamer = useApp((s) => s.settings.streamerMode);
@@ -440,6 +473,7 @@ function ProfileHeader({ games, data }: { games: MatchRecord[]; data: StaticData
           <dd className="tnum">{totals.csPerMin ? totals.csPerMin.perMin.toFixed(1) : "—"}</dd>
         </div>
       </dl>
+      <HeaderTrend games={games} onOpen={onForm} />
     </section>
   );
 }
@@ -773,7 +807,7 @@ export function HistoryView() {
 
   return (
     <div className="view hi-view pf-view" ref={root}>
-      <ProfileHeader games={history} data={data} />
+      <ProfileHeader games={history} data={data} onForm={() => setSub("form")} />
       <div className="pf-subtabs" role="tablist" aria-label={tx("Profile sections")}>
         {SUB_TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={sub === t.id} className={`pf-subtab ${sub === t.id ? "active" : ""}`} data-sub={t.id} onClick={() => setSub(t.id)}>

@@ -4,6 +4,8 @@
 export const DICT_PROFILE: Record<string, [string, string]> = {
   // Header
   "Name hidden": ["Nombre oculto", "Nome oculto"],
+  "Open the Form tab": ["Abrir la pestaña Forma", "Abrir a aba Forma"],
+  "Show all {n}": ["Ver los {n}", "Ver todos os {n}"],
   "Your profile": ["Tu perfil", "Seu perfil"],
   "Games recorded on this PC": ["Partidas registradas en este PC", "Partidas registradas neste PC"],
   "Your Riot ID shows here after your first game with Nexis open.": [
