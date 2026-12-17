@@ -1,7 +1,9 @@
 /* Guide view — League-client look: framed boxes, gold hairlines, display-font headings.
    Tokens derive from the active theme; the "league" preset gets the exact client palette. */
 
-.view-guide {
+/* The Champions page uses the skill grid too (its tokens, not the container). */
+.view-guide,
+.view-champ {
   container-type: inline-size;
   --gd-display: var(--font-display, var(--nx-display));
   --gd-gold: var(--accent);
@@ -16,7 +18,8 @@
   --gd-blue: #3b9cf0;
   --gd-r: var(--radius);
 }
-:root[data-theme="league"] .view-guide {
+:root[data-theme="league"] .view-guide,
+:root[data-theme="league"] .view-champ {
   --gd-gold: #c8aa6e;
   --gd-title: #f0e6d2;
   --gd-frame: #785a28;
@@ -26,7 +29,8 @@
   --gd-pick: #0ac8b9;
   --gd-ult: #c8aa6e;
 }
-:root[data-theme="light"] .view-guide {
+:root[data-theme="light"] .view-guide,
+:root[data-theme="light"] .view-champ {
   --gd-red: #c81e3a;
   --gd-blue: #1d6fd1;
   --gd-well: rgba(var(--ink-rgb), 0.035);

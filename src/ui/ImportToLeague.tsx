@@ -2,7 +2,7 @@
 // *client* (never the game). Off by default; enabled in Settings → General → League client.
 
 import { useEffect, useState } from "react";
-import { actions, useApp } from "../app/store";
+import { actions, importInputFrom, useApp, useDerived } from "../app/store";
 import { lcuStatus } from "../bridge";
 import { tf, t as tx } from "../i18n";
 import { Spinner } from "./controls";
@@ -38,6 +38,8 @@ export function useLeagueClientConnected(): boolean {
 }
 
 export function ImportToLeagueButton() {
+  // The build on screen (the Champions page can show another mode than the app's).
+  const d = useDerived();
   const li = useApp((s) => s.settings.leagueImport);
   const connected = useLeagueClientConnected();
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,7 @@ export function ImportToLeagueButton() {
     }
     setBusy(true);
     try {
-      await actions.importToLeague();
+      await actions.importToLeague(importInputFrom(d));
     } finally {
       setBusy(false);
     }

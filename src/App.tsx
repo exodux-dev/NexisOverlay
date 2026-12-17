@@ -18,7 +18,7 @@ import { UpdatePrompt } from "./ui/UpdatePrompt";
 import { Logo, TopBar } from "./ui/TopBar";
 import { ResizeGrips, useEscToHide } from "./ui/WindowControls";
 import { AugmentsView } from "./views/Augments";
-import { BuildView } from "./views/Build";
+import { ChampionPage } from "./views/ChampionPage";
 import { LiveGameView } from "./views/LiveGame";
 import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
@@ -86,7 +86,7 @@ function View({ tab, d }: { tab: Tab; d: Derived }) {
     case "home":
       return <HomeView d={d} />;
     case "build":
-      return <BuildView d={d} />;
+      return <ChampionPage d={d} />;
     case "augments":
       return <AugmentsView d={d} />;
     case "guide":

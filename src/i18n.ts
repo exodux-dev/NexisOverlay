@@ -5,6 +5,7 @@
 // names stay as Riot publishes them in English.
 import type { ReactNode } from "react";
 import { DICT_BUILD } from "./i18nBuild";
+import { DICT_CHAMPION } from "./i18nChampion";
 import { DICT_ENGINE } from "./i18nEngine";
 import { DICT_PROFILE } from "./i18nProfile";
 
@@ -47,6 +48,7 @@ const DICT: Record<string, [string, string]> = {
   ...DICT_ENGINE,
   ...DICT_BUILD,
   ...DICT_PROFILE,
+  ...DICT_CHAMPION,
   // Menu bar / tabs
   "Live game||nav": ["En vivo", "Ao vivo"],
   "All||class": ["Todas", "Todas"],
