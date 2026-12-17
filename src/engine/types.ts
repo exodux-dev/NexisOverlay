@@ -130,6 +130,8 @@ export interface PlayerState {
   champion?: Champion;
   riotId: string;
   team: "ORDER" | "CHAOS";
+  /** Place in its team's list (0-based, game order): the card's place on the loading screen. */
+  slot?: number;
   level: number;
   items: PlayerItem[];
   kills: number;

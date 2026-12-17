@@ -229,6 +229,19 @@ export function LevelArrowRow() {
   );
 }
 
+export function LoadingTagsRow() {
+  const on = useApp((st) => st.settings.loadingTags);
+  return (
+    <ToggleRow
+      checked={on}
+      onChange={(v) => update({ loadingTags: v })}
+      title="Scouting tags on the loading screen"
+      hint="Each player's top tags, in the gap between the two rows of cards"
+      tip="Tags like a win streak or a first game on a champion, from public OP.GG profiles. Needs web stats on."
+    />
+  );
+}
+
 // ------------------------------------------------------------------ screen reading
 
 export function AugmentDetectRow() {

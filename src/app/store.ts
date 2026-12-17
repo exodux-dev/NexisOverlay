@@ -35,6 +35,7 @@ import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
 import { matchAugments, type OcrLine, type OcrMatch } from "../engine/ocrMatch";
 import { isShopScreen } from "../engine/shopScreen";
+import { loadingTags, type LoadingPlayerTags } from "../engine/loadingTags";
 import { isStatOffer, matchStatCards, rankStatCards, rankStats, type StatCard, type StatCardScore, type StatScore } from "../engine/statPicks";
 import { findChampion, loadStaticData } from "../engine/staticData";
 import { analyzeEnemies, type ThreatReport } from "../engine/threat";
@@ -158,6 +159,8 @@ export interface Settings {
   autoHideInGame: boolean;
   /** Show a post-game summary after each game. */
   showPostGame: boolean;
+  /** Draw each player's scouting tags on the loading screen (HUD layer). */
+  loadingTags: boolean;
   /** "auto" follows the queue you're in; otherwise forced. */
   mode: "auto" | GameModeKind;
   /** Last auto-detected mode (used when not in a lobby/game). */
@@ -244,6 +247,7 @@ export const DEFAULT_SETTINGS: Settings = {
   liveOrder: "players",
   autoHideInGame: true,
   showPostGame: true,
+  loadingTags: true,
   leaguePath: "",
   scanRegion: { x: 0.14, y: 0.16, w: 0.72, h: 0.46 },
   startGold: 1400,
@@ -524,6 +528,8 @@ export interface State {
   statCards: StatCard[];
   /** League's shop window is open (read from the screen by the backend). */
   shopOpen: boolean;
+  /** Scouting tags for the loading screen's cards (built in the main window, mirrored to the HUD). */
+  loadingTags: LoadingPlayerTags[];
   /** Who filled `offered`: background detection may replace its own picks, never the user's. */
   offeredSource: "auto" | "manual";
   tab: Tab;
@@ -582,6 +588,7 @@ let state: State = {
   cards: [],
   statCards: [],
   shopOpen: false,
+  loadingTags: [],
   offeredSource: "manual",
   tab: "home",
   recentPicks: loadRecentPicks(),
@@ -598,6 +605,25 @@ function syncAugmentsToHud() {
   void bridge.broadcast("sync-augments", state.myAugments);
 }
 
+let lastLoadingInputs: [unknown, unknown, boolean] | undefined;
+let lastSyncedLoadingTags = "";
+/** Main window: rebuild the loading-screen tags when the game or the scouted profiles change. */
+function syncLoadingTags() {
+  if (currentView !== "main" || !started) return;
+  // The demo's loading screen stage counts too (its game isn't stored in `live`).
+  const demoLoading = state.demo && state.demoStage === "loading" && !!demoKit && !!state.data;
+  const inputs: [unknown, unknown, boolean] = [demoLoading ? `demo:${state.data?.version}` : state.live, state.scout.profiles, state.settings.loadingTags];
+  if (lastLoadingInputs && inputs.every((v, i) => v === lastLoadingInputs![i])) return;
+  lastLoadingInputs = inputs;
+  const game = demoLoading ? demoKit!.game(state.data!, "loading") : state.live;
+  const tags = state.settings.loadingTags ? loadingTags(game, state.scout.profiles) : [];
+  const sig = JSON.stringify(tags);
+  if (sig === lastSyncedLoadingTags) return;
+  lastSyncedLoadingTags = sig;
+  state = { ...state, loadingTags: tags };
+  void bridge.broadcast("sync-loading-tags", tags);
+}
+
 function syncAugmentMode() {
   const augMode = effectiveMode(state);
   setAugmentPool(augMode === "arena" ? "arena" : "default");
@@ -612,6 +638,7 @@ function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
   listeners.forEach((l) => l());
   syncAugmentMode();
   syncAugmentsToHud();
+  syncLoadingTags();
   syncHudMode();
 }
 
@@ -2131,6 +2158,7 @@ export async function init(view: "main" | "hud" = "main") {
   await bridge.on<boolean>("shop-open", (open) => set({ shopOpen: !!open }));
   if (view === "hud") {
     await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
+    await bridge.on<LoadingPlayerTags[]>("sync-loading-tags", (tags) => set({ loadingTags: Array.isArray(tags) ? tags : [] }));
     // The main window's demo stage (the sample game, dead / shopping…) shows on the HUD too.
     await bridge.on<DemoStage | null>("demo-stage", (stage) => setDemoStage(stage && DEMO_STAGES.includes(stage) ? stage : null));
     // A (re)loaded HUD asks the main window for the current list.
@@ -2139,6 +2167,9 @@ export async function init(view: "main" | "hud" = "main") {
     await bridge.on("request-augments", () => {
       lastSyncedAugs = "";
       syncAugmentsToHud();
+      lastSyncedLoadingTags = "";
+      lastLoadingInputs = undefined;
+      syncLoadingTags();
       if (state.demoStage) void bridge.broadcast("demo-stage", state.demoStage);
     });
   }

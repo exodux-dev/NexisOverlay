@@ -94,6 +94,8 @@ export function parseLiveGame(raw: AllGameDataRaw, data: StaticData | null, meHi
       ...(isMe && p.isDead ? { dead: true } : {}),
     };
   });
+  const seen: Record<string, number> = {};
+  for (const p of mapped) p.slot = (seen[p.team] = (seen[p.team] ?? -1) + 1);
   const hint = meHint && data ? (findChampion(data, meHint)?.name ?? meHint) : meHint;
   const matched = mapped.find((p) => p.isMe);
   const me =

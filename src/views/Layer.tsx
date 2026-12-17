@@ -22,6 +22,7 @@ import { collectMask } from "./captureMask";
 import { AbilityArrow, Badge, RerollIcon, SAMPLE_CARDS, badgeStyle, noticesStyle } from "./layerParts";
 import { LayoutEditor } from "./LayoutEditor";
 import "./layer.css";
+import { LoadingTags } from "./LoadingTags";
 
 export { HudCard, hudHasContent, sampleHudModel, useHudModel, type HudModel } from "./MiniHud";
 
@@ -69,6 +70,7 @@ export default function Layer() {
             <RerollNotice />
           </div>
           <LevelUpArrow />
+          <LoadingTags />
           <CalibrationPreview />
           <MiniHud />
         </>

@@ -1,0 +1,53 @@
+/* Loading screen scouting tags (LoadingTags.tsx), drawn by the HUD layer. */
+.nl-loading-tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.nl-lt {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3em;
+  transform: translateX(-50%);
+  animation: nl-lt-in 0.35s ease-out both;
+}
+/* Bottom row: `top` is where the tags end (they sit on top of the cards). */
+.nl-lt-bottom {
+  transform: translate(-50%, -100%);
+  flex-wrap: wrap-reverse;
+}
+.nl-lt-tag {
+  --tg: #9aa4b2;
+  display: inline-flex;
+  align-items: center;
+  height: 1.45em;
+  padding: 0 0.55em;
+  border-radius: 0.4em;
+  font-family: var(--nx-sans, system-ui, sans-serif);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--tg) 75%, #fff);
+  background: color-mix(in srgb, var(--tg) 20%, rgba(8, 10, 16, 0.86));
+  border: 1px solid color-mix(in srgb, var(--tg) 55%, transparent);
+  box-shadow: 0 0.15em 0.6em rgba(0, 0, 0, 0.55);
+}
+.nl-lt-good {
+  --tg: #34d399;
+}
+.nl-lt-bad {
+  --tg: #ff6b7d;
+}
+.nl-lt-warn {
+  --tg: #f5a524;
+}
+.nl-lt-info {
+  --tg: #60a5fa;
+}
+@keyframes nl-lt-in {
+  from {
+    opacity: 0;
+  }
+}

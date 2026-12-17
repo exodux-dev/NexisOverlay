@@ -60,6 +60,7 @@ import {
   HudToggleRow,
   HudWidgetsGroup,
   LevelArrowRow,
+  LoadingTagsRow,
   PickReminderRow,
   PostGameRow,
   ShopDetectRow,
@@ -572,6 +573,7 @@ function HudSection() {
         <DeathShopRow />
         <PickReminderRow />
         <LevelArrowRow />
+        <LoadingTagsRow />
       </Group>
       <Advanced>
         <ToggleRow

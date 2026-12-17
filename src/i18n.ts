@@ -50,6 +50,15 @@ const DICT: Record<string, [string, string]> = {
   // Menu bar / tabs
   "Live game||nav": ["En vivo", "Ao vivo"],
   "All||class": ["Todas", "Todas"],
+  "Scouting tags on the loading screen": ["Etiquetas de jugadores en la pantalla de carga", "Etiquetas dos jogadores na tela de carregamento"],
+  "Each player's top tags, in the gap between the two rows of cards": [
+    "Las etiquetas principales de cada jugador, en el hueco entre las dos filas de cartas",
+    "As principais etiquetas de cada jogador, no espaço entre as duas fileiras de cartas",
+  ],
+  "Tags like a win streak or a first game on a champion, from public OP.GG profiles. Needs web stats on.": [
+    "Etiquetas como una racha de victorias o la primera partida con un campeón, de los perfiles públicos de OP.GG. Necesita las estadísticas web activadas.",
+    "Etiquetas como uma sequência de vitórias ou a primeira partida com um campeão, dos perfis públicos do OP.GG. Precisa das estatísticas da web ativadas.",
+  ],
   "Shrink back to the pick bar over the League client": [
     "Volver a la barra de picks sobre el cliente de League",
     "Voltar para a barra de picks sobre o cliente do League",

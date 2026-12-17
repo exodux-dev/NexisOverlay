@@ -73,9 +73,9 @@ export function demoGame(data: StaticData, stage: DemoStage = "game"): GameSnaps
     gameMode: "KIWI",
     gameTime: loading ? 0 : 742,
     gold: loading ? 1400 : dead ? 2350 : 1850,
-    me: dead ? { ...me, dead: true } : me,
-    allies: ALLIES.map((p) => player(data, p, "ORDER", false, loading)),
-    enemies: ENEMIES.map((p) => player(data, p, "CHAOS", false, loading)),
+    me: dead ? { ...me, dead: true, slot: 0 } : { ...me, slot: 0 },
+    allies: ALLIES.map((p, i) => ({ ...player(data, p, "ORDER", false, loading), slot: i + 1 })),
+    enemies: ENEMIES.map((p, i) => ({ ...player(data, p, "CHAOS", false, loading), slot: i })),
     ...(loading ? { loading: true } : {}),
     ...(dead ? { respawnIn: 14 } : {}),
   };
