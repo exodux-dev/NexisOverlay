@@ -39,6 +39,19 @@ jobs:
         with: { workspaces: src-tauri }
       - run: npm ci
       - run: npx tauri build --no-bundle
+      - name: Check the exe's icon, version info and manifest
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "src-tauri/target/release/nexis-overlay.exe").Path
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $info = (Get-Item $exe).VersionInfo
+          if (-not $info.ProductVersion.StartsWith($version)) { throw "Version info '$($info.ProductVersion)' doesn't match $version" }
+          Add-Type -Namespace Win32 -Name Shell -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, IntPtr[] large, IntPtr[] small, uint count);'
+          $icons = [Win32.Shell]::ExtractIconEx($exe, -1, $null, $null, 0)
+          if ($icons -lt 1) { throw "The exe has no icon" }
+          $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($exe))
+          if (-not $text.Contains("Microsoft.Windows.Common-Controls")) { throw "The exe has no Common Controls manifest" }
+          "Version $($info.ProductVersion), $icons icon(s), manifest embedded"
       - name: Package portable build
         shell: pwsh
         run: |
