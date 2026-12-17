@@ -35,7 +35,6 @@ import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
 import { matchAugments, type OcrLine, type OcrMatch } from "../engine/ocrMatch";
 import { isShopScreen } from "../engine/shopScreen";
-import { loadingTags, type LoadingPlayerTags } from "../engine/loadingTags";
 import { isStatOffer, matchStatCards, rankStatCards, rankStats, type StatCard, type StatCardScore, type StatScore } from "../engine/statPicks";
 import { findChampion, loadStaticData } from "../engine/staticData";
 import { analyzeEnemies, type ThreatReport } from "../engine/threat";
@@ -529,7 +528,6 @@ export interface State {
   /** League's shop window is open (read from the screen by the backend). */
   shopOpen: boolean;
   /** Scouting tags for the loading screen's cards (built in the main window, mirrored to the HUD). */
-  loadingTags: LoadingPlayerTags[];
   /** Who filled `offered`: background detection may replace its own picks, never the user's. */
   offeredSource: "auto" | "manual";
   tab: Tab;
@@ -588,7 +586,6 @@ let state: State = {
   cards: [],
   statCards: [],
   shopOpen: false,
-  loadingTags: [],
   offeredSource: "manual",
   tab: "home",
   recentPicks: loadRecentPicks(),
@@ -596,33 +593,6 @@ let state: State = {
 
 const listeners = new Set<() => void>();
 let lastAugmentFlag: boolean | undefined;
-let lastSyncedAugs = "";
-function syncAugmentsToHud() {
-  if (currentView !== "main" || !started) return;
-  const sig = state.myAugments.join("|");
-  if (sig === lastSyncedAugs) return;
-  lastSyncedAugs = sig;
-  void bridge.broadcast("sync-augments", state.myAugments);
-}
-
-let lastLoadingInputs: [unknown, unknown, boolean] | undefined;
-let lastSyncedLoadingTags = "";
-/** Main window: rebuild the loading-screen tags when the game or the scouted profiles change. */
-function syncLoadingTags() {
-  if (currentView !== "main" || !started) return;
-  // The demo's loading screen stage counts too (its game isn't stored in `live`).
-  const demoLoading = state.demo && state.demoStage === "loading" && !!demoKit && !!state.data;
-  const inputs: [unknown, unknown, boolean] = [demoLoading ? `demo:${state.data?.version}` : state.live, state.scout.profiles, state.settings.loadingTags];
-  if (lastLoadingInputs && inputs.every((v, i) => v === lastLoadingInputs![i])) return;
-  lastLoadingInputs = inputs;
-  const game = demoLoading ? demoKit!.game(state.data!, "loading") : state.live;
-  const tags = state.settings.loadingTags ? loadingTags(game, state.scout.profiles) : [];
-  const sig = JSON.stringify(tags);
-  if (sig === lastSyncedLoadingTags) return;
-  lastSyncedLoadingTags = sig;
-  state = { ...state, loadingTags: tags };
-  void bridge.broadcast("sync-loading-tags", tags);
-}
 
 function syncAugmentMode() {
   const augMode = effectiveMode(state);
@@ -637,8 +607,6 @@ function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
   state = { ...state, ...(typeof patch === "function" ? patch(state) : patch) };
   listeners.forEach((l) => l());
   syncAugmentMode();
-  syncAugmentsToHud();
-  syncLoadingTags();
   syncHudMode();
 }
 
@@ -808,6 +776,8 @@ export interface Derived {
   gameMode: GameModeKind;
   gameModeDetected: boolean;
   offeredRanked: AugmentScore[];
+  /** The augment cards on screen (auto-detect), rated: the HUD's tier badges. */
+  cardsRanked: AugmentScore[];
   allRanked: AugmentScore[];
   /** The stat cards on offer (Stat Anvil), best first for your champion. */
   statOfferRanked: StatCardScore[];
@@ -980,6 +950,8 @@ function useDerivedCompute(): Derived {
     () => rankAugments(offered.map(findAugment).filter((a): a is NonNullable<typeof a> => !!a), ctx),
     [offered, ctx],
   );
+  const cards = useApp((s) => s.cards);
+  const cardsRanked = useMemo(() => rankAugments(cards.map((c) => c.augment), ctx), [cards, ctx]);
   const statPriority = useMemo(() => rankStats({ champion, threat }), [champion, threat]);
   const statOfferRanked = useMemo(() => rankStatCards(statCards, { champion, threat }), [statCards, champion, threat]);
 
@@ -999,7 +971,7 @@ function useDerivedCompute(): Derived {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const power = useMemo(() => scoreboardPower(game, data, { mode: gameMode, myChampion: champion }), [data, game?.me, game?.allies, game?.enemies, game?.gameMode, !game, gameMode, champion]);
   const mode: Derived["mode"] = live ? "live" : demo ? "demo" : champSelect ? "champselect" : "explore";
-  return { game, mode, champion, baseChampion, variants, variant, threat, plan, championStats, statsSource, statsProvider, source, position: lastPosition, roleGame: roleKey, roleOverridden: roles !== NO_OVERRIDES, gameMode, gameModeDetected, offeredRanked, allRanked, statOfferRanked, statPriority, skillPlan, levelOrder, guide, advice, shop, power, choiceKey, choice };
+  return { game, mode, champion, baseChampion, variants, variant, threat, plan, championStats, statsSource, statsProvider, source, position: lastPosition, roleGame: roleKey, roleOverridden: roles !== NO_OVERRIDES, gameMode, gameModeDetected, offeredRanked, cardsRanked, allRanked, statOfferRanked, statPriority, skillPlan, levelOrder, guide, advice, shop, power, choiceKey, choice };
 }
 
 /** Passive + Q/W/E/R info (names, icons, descriptions) for a champion; [] while loading. */
@@ -1544,7 +1516,7 @@ function onLiveGame(raw: AllGameDataRaw) {
     // keep the augments you had picked.
     const parked = parkedAugments && parkedAugments.key === key && Date.now() - parkedAugments.at < PARK_MS ? parkedAugments.augs : [];
     parkedAugments = null;
-    // The main window owns your augments; the HUD only mirrors them (sync-augments).
+    // The main window owns your augments (the HUD layer draws them from its view, app/hudFeed.tsx).
     set({ ...(currentView === "main" ? { myAugments: parked } : {}), offered: [], scan: { status: "idle" }, intel: [] });
   }
   const fromChampSelect = !!state.champSelect;
@@ -2071,7 +2043,6 @@ function setDemoStage(stage: DemoStage | null) {
   if (stage && (state.live || (state.champSelect && !state.demoStage))) return;
   if (stage && !state.demoStage) beforeDemo = { explore: state.explore };
   clearDemoStage();
-  if (currentView === "main") void bridge.broadcast("demo-stage", stage);
   if (!stage) {
     if (beforeDemo) set({ explore: beforeDemo.explore });
     beforeDemo = null;
@@ -2156,23 +2127,6 @@ export async function init(view: "main" | "hud" = "main") {
   await bridge.on<ChampSelectRaw | null>("champ-select", (raw) => onChampSelect(raw));
   await bridge.on("augment-scan", onScan);
   await bridge.on<boolean>("shop-open", (open) => set({ shopOpen: !!open }));
-  if (view === "hud") {
-    await bridge.on<string[]>("sync-augments", (augs) => set({ myAugments: augs }));
-    await bridge.on<LoadingPlayerTags[]>("sync-loading-tags", (tags) => set({ loadingTags: Array.isArray(tags) ? tags : [] }));
-    // The main window's demo stage (the sample game, dead / shopping…) shows on the HUD too.
-    await bridge.on<DemoStage | null>("demo-stage", (stage) => setDemoStage(stage && DEMO_STAGES.includes(stage) ? stage : null));
-    // A (re)loaded HUD asks the main window for the current list.
-    void bridge.broadcast("request-augments", null);
-  } else {
-    await bridge.on("request-augments", () => {
-      lastSyncedAugs = "";
-      syncAugmentsToHud();
-      lastSyncedLoadingTags = "";
-      lastLoadingInputs = undefined;
-      syncLoadingTags();
-      if (state.demoStage) void bridge.broadcast("demo-stage", state.demoStage);
-    });
-  }
   if (view === "main") {
     // A scan's result shows on the Live game page (and Augments): it doesn't switch tabs.
     await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" } }));

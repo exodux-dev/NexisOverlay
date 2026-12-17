@@ -1,12 +1,13 @@
 // Pieces the HUD layer (Layer.tsx) and its layout editor (LayoutEditor.tsx) both draw: tier
-// badges, the level-up arrow, notice icons, and where the badges go.
+// badges, the level-up arrow, notice icons, and where the badges go. No engine imports: the layer
+// draws badges from the view the main window sends (layerView.ts).
 
 import { t } from "../i18n";
 import { te } from "../i18nText";
 import type { CSSProperties } from "react";
 import type { AugmentScore } from "../engine/augments";
-import { statName, type StatCardScore } from "../engine/statPicks";
 import type { HudLayout } from "./hudSettings";
+import type { BadgeData } from "./layerView";
 
 /** Where sample badges sit (centres of three cards across the scan region). */
 export const SAMPLE_CARDS = [1 / 6, 1 / 2, 5 / 6];
@@ -52,43 +53,56 @@ export interface SampleBadge {
   line: string;
 }
 
+/** What a tier badge under an augment card shows (no rating: "Not rated"). */
+export function augmentBadge(score: AugmentScore | undefined): BadgeData {
+  if (!score) return { grade: "?", line: { k: "none" } };
+  const wr = score.winRate;
+  return {
+    grade: score.grade,
+    line: wr
+      ? { k: "wr", rate: wr.rate, games: wr.games, source: wr.source, ...(wr.metric ? { metric: wr.metric } : {}), ...(wr.pickRate !== undefined ? { pickRate: wr.pickRate } : {}) }
+      : { k: "score", score: score.score },
+    ...(score.reasons[0] ? { reason: score.reasons[0] } : {}),
+  };
+}
+
 export function Badge({
   name,
-  score,
-  stat: statPick,
+  data,
   sample,
   best,
   style,
 }: {
   name: string;
-  score?: AugmentScore;
-  stat?: StatCardScore;
+  data?: BadgeData;
   /** Layout editor placeholder: a grade and a line of text instead of real data. */
   sample?: SampleBadge;
   best: boolean;
   style: CSSProperties;
 }) {
-  const grade = sample?.grade ?? statPick?.grade ?? score?.grade ?? "?";
-  const stat = sample ? (
-    sample.line
-  ) : statPick ? (
-    <>
-      {t("Stat pick")} <small>· {statPick.card.stats.map((id) => t(statName(id))).join(" + ")}</small>
-    </>
-  ) : score?.winRate ? (
-    <>
-      {(score.winRate.rate * 100).toFixed(1)}% {score.winRate.metric === "top4" ? "Top 4" : "WR"}{" "}
-      <small>
-        {score.winRate.pickRate !== undefined && <>· {(score.winRate.pickRate * 100).toFixed(1)}% {t("pick")} </>}·{" "}
-        {fmtGames(score.winRate.games)} {t(score.winRate.source === "personal" ? "of your games" : "games")}
-      </small>
-    </>
-  ) : score ? (
-    `${t("Score")} ${Math.round(score.score * 100)}`
-  ) : (
-    t("Not rated")
-  );
-  const reason = statPick ? statPick.reason : score?.reasons[0];
+  const grade = sample?.grade ?? data?.grade ?? "?";
+  const line = sample ? ({ k: "text", text: sample.line } as const) : (data?.line ?? ({ k: "none" } as const));
+  const stat =
+    line.k === "text" ? (
+      line.text
+    ) : line.k === "stat" ? (
+      <>
+        {t("Stat pick")} <small>· {line.stats.map((name) => t(name)).join(" + ")}</small>
+      </>
+    ) : line.k === "wr" ? (
+      <>
+        {(line.rate * 100).toFixed(1)}% {line.metric === "top4" ? "Top 4" : "WR"}{" "}
+        <small>
+          {line.pickRate !== undefined && <>· {(line.pickRate * 100).toFixed(1)}% {t("pick")} </>}·{" "}
+          {fmtGames(line.games)} {t(line.source === "personal" ? "of your games" : "games")}
+        </small>
+      </>
+    ) : line.k === "score" ? (
+      `${t("Score")} ${Math.round(line.score * 100)}`
+    ) : (
+      t("Not rated")
+    );
+  const reason = sample ? undefined : data?.reason;
   return (
     <div className="nl-badge-pos" style={style}>
       <div className={`nl-badge nl-g-${grade.toLowerCase()} ${best ? "nl-best" : ""}`}>

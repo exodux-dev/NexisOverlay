@@ -142,9 +142,4 @@ export function analyzeEnemies(enemies: PlayerState[]): ThreatReport {
   };
 }
 
-export function threatLevel(v: number): "low" | "medium" | "high" | "extreme" {
-  if (v >= 0.8) return "extreme";
-  if (v >= 0.55) return "high";
-  if (v >= 0.3) return "medium";
-  return "low";
-}
+export { threatLevel } from "./threatLevel";

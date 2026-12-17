@@ -2,8 +2,8 @@
 // layer in the gap between the two rows of cards (top row under its cards, bottom row above its
 // own), so they don't cover the art, names or the tip line between the rows.
 import { useEffect, useState } from "react";
-import { useApp } from "../app/store";
-import { loadingTagSpot } from "../engine/loadingTags";
+import { useLayer } from "../app/layerStore";
+import { loadingTagSpot } from "./loadingTagSpot";
 import { te } from "../i18nText";
 import "./loadingTags.css";
 
@@ -12,16 +12,16 @@ function useViewport() {
   useEffect(() => {
     const on = () => setSize({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", on);
+    on(); // a resize between the first render and now
     return () => window.removeEventListener("resize", on);
   }, []);
   return size;
 }
 
 export function LoadingTags() {
-  const tags = useApp((s) => s.loadingTags);
-  const loading = useApp((s) => !!s.live?.loading || (s.demo && s.demoStage === "loading"));
+  const tags = useLayer((s) => s.view?.loadingTags);
   const { w, h } = useViewport();
-  if (!loading || !tags.length) return null;
+  if (!tags?.length) return null;
   // Scale with the window: ~13 px text on a 1080p loading screen.
   const font = Math.max(10, Math.round(h * 0.0118));
   return (

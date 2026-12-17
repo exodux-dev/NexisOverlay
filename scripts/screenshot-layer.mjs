@@ -85,12 +85,14 @@ const lines = () =>
   });
 
 async function shoot(browser, width, height, name, { stats = false, clear = false } = {}) {
-  const page = await browser.newPage({ viewport: { width, height } });
+  // The layer draws what the main window sends it: open both (one context, so they can talk).
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  const page = await ctx.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("response", (r) => r.status() >= 400 && errors.push(`HTTP ${r.status()} ${r.url()}`));
-  await page.route("https://ddragon.leagueoflegends.com/**", (route) => {
+  await ctx.route("https://ddragon.leagueoflegends.com/**", (route) => {
     const path = new globalThis.URL(route.request().url()).pathname;
     if (/\.(png|jpe?g|webp)$/i.test(path) && process.env.REAL_IMAGES) return route.continue();
     if (/\.(png|jpe?g|webp)$/i.test(path)) return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
@@ -99,18 +101,20 @@ async function shoot(browser, width, height, name, { stats = false, clear = fals
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(hit[1]) });
   });
   // Default community stats dataset (unreachable here): serve an empty one.
-  await page.route("https://raw.githubusercontent.com/**", (route) =>
+  await ctx.route("https://raw.githubusercontent.com/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({ patch: "16.23", queueId: 2400, generatedAt: "", totalGames: 0, champions: {} }),
     }),
   );
+  const main = await ctx.newPage();
+  await main.goto(URL.replace(/\?view=hud$/, ""));
+  await main.waitForFunction(() => window.__nexis, null, { timeout: 15000 });
   await page.goto(URL);
-  await page.waitForFunction(() => window.__nexis, null, { timeout: 15000 });
   await page.evaluate(FAKE_GAME);
   // Wait for static data to load.
-  await page.waitForFunction(
+  await main.waitForFunction(
     () => {
       let ready = false;
       window.__nexis.devHooks.set((s) => ((ready = s.status === "ready" && s.statsStatus !== "loading"), {}));
@@ -120,8 +124,8 @@ async function shoot(browser, width, height, name, { stats = false, clear = fals
     { timeout: 15000 },
   );
   // REGION='{"x":…,"y":…,"w":…,"h":…}': scan region for this shot (fractions of the screen).
-  if (process.env.REGION) await page.evaluate((r) => window.__nexis.devHooks.set((s) => ({ settings: { ...s.settings, scanRegion: r } })), JSON.parse(process.env.REGION));
-  await page.evaluate(
+  if (process.env.REGION) await main.evaluate((r) => window.__nexis.devHooks.set((s) => ({ settings: { ...s.settings, scanRegion: r } })), JSON.parse(process.env.REGION));
+  await main.evaluate(
     ({ lines, stats }) => {
       const { devHooks } = window.__nexis;
       devHooks.set({ demo: true });
@@ -151,7 +155,7 @@ async function shoot(browser, width, height, name, { stats = false, clear = fals
   // Real augment screen: just the badges (the HUD panel would cover the third card's badge).
   if (REAL_CARDS) await page.addStyleTag({ content: ".nl-hud, .nl-pick-reminder, .nl-top-notice { display: none !important; }" });
   if (clear) {
-    await page.evaluate(() => {
+    await main.evaluate(() => {
       const p = { ok: true, auto: true, scan: { millis: 40, lines: [] } };
       window.__nexis.devHooks.onScan(p);
       window.__nexis.devHooks.onScan(p);
@@ -165,7 +169,7 @@ async function shoot(browser, width, height, name, { stats = false, clear = fals
   if (!transparent) errors.push("html/body background is not transparent");
   const file = join(OUT, `layer-${name}.png`);
   await page.screenshot({ path: file });
-  await page.close();
+  await ctx.close();
   if (errors.length) throw new Error(`${name}: console errors:\n${errors.join("\n")}`);
   console.log("wrote", file);
 }

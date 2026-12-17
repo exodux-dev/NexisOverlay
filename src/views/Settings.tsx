@@ -26,7 +26,8 @@ import "./settings.css";
 import { LogoMark } from "../ui/TopBar";
 import { PLAYSTYLES, displayPatch, gold } from "../ui/format";
 import { Icon, type IconName } from "../ui/icons";
-import { HudCard, hudHasContent, sampleHudModel, useHudModel } from "./MiniHud";
+import { HudCard, hudHasContent } from "./MiniHud";
+import { sampleHudModel, useHudModel } from "./hudModel";
 import { useLeagueClientConnected } from "../ui/ImportToLeague";
 import { DetectionTest, DiagnosticsSection, GamePreviewToggle } from "./Diagnostics";
 import {

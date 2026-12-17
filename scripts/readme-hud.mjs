@@ -28,6 +28,10 @@ await ctx.addInitScript((s) => {
   localStorage.setItem("nexis:whatsnew.json", JSON.stringify({ seen: "9999" }));
   localStorage.setItem("nexis:settings.json", JSON.stringify(s));
 }, settings);
+// The HUD layer draws what the main window sends it: open both (game events go to the main window).
+const main = await ctx.newPage();
+await main.goto(process.env.NEXIS_URL ?? "http://localhost:1420/");
+await main.waitForFunction(() => window.__nexis?.getState().status === "ready", null, { timeout: 60000 });
 const page = await ctx.newPage();
 page.on("pageerror", (e) => console.error("pageerror", e.message));
 await page.goto((process.env.NEXIS_URL ?? "http://localhost:1420/") + "?view=hud");
@@ -60,7 +64,7 @@ game.gameData.gameTime = 840;
 game.activePlayer.abilities = { Q: { abilityLevel: 5 }, W: { abilityLevel: 1 }, E: { abilityLevel: 2 }, R: { abilityLevel: 2 } };
 game.allPlayers[0].position = "MIDDLE";
 game.allPlayers[0].scores.creepScore = 112;
-await page.evaluate((d) => window.dispatchEvent(new CustomEvent("nexis:live-game", { detail: d })), game);
+await main.evaluate((d) => window.dispatchEvent(new CustomEvent("nexis:live-game", { detail: d })), game);
 await page.waitForSelector(".nl-lvl-arrow", { timeout: 15000 });
 await page.waitForSelector(".nl-farm", { timeout: 15000 });
 await page.waitForLoadState("networkidle");

@@ -175,6 +175,10 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+/** Settings flags of an install that already ran the one-time migrations (store.ts normalizeSettings),
+ *  so test settings like a HUD look are kept as given. */
+export const MIGRATED = { hudV2: true, hudV3: true, hudV4: true, hudV5: true, hudV6: true, hotkeysV2: true, themeV2: true, hotkeysMigrated: true } as const;
+
 // ------------------------------------------------------------------ app drivers
 
 type NexisWindow = Window & { __nexis: { actions: Record<string, (...a: unknown[]) => unknown>; getState: () => Record<string, unknown> } };

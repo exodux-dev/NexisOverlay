@@ -1,7 +1,6 @@
 // Thin layer over the Tauri backend. In a plain browser (vite dev / tests) it
 // falls back to direct fetch + localStorage so the UI can be developed anywhere.
 
-import { trimHistory, withValidTimeline } from "./engine/history";
 import type { MatchRecord } from "./engine/types";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -67,10 +66,13 @@ export async function saveSettingsRaw(settings: Record<string, unknown>, backgro
 
 export async function loadHistory(): Promise<MatchRecord[]> {
   const raw = (await loadStore<MatchRecord[]>("history.json")) ?? [];
+  // Loaded on demand: the HUD layer uses this module too and never reads history.
+  const { withValidTimeline } = await import("./engine/history");
   return Array.isArray(raw) ? raw.map(withValidTimeline) : [];
 }
 
 export async function saveHistory(history: MatchRecord[]): Promise<void> {
+  const { trimHistory } = await import("./engine/history");
   return saveStore("history.json", trimHistory(history));
 }
 
@@ -256,9 +258,27 @@ export async function on<T>(event: string, cb: (payload: T) => void): Promise<Un
   return listen<T>(event, (e) => cb(e.payload));
 }
 
-/** Send an event to every window (e.g. main → HUD state sync). */
+/**
+ * In a browser (dev / tests) the windows are tabs of one origin: broadcasts travel over a
+ * BroadcastChannel and arrive as the same `nexis:<event>` window events the backend's stand-ins use.
+ */
+let channel: BroadcastChannel | null | undefined;
+function browserChannel(): BroadcastChannel | null {
+  if (channel !== undefined) return channel;
+  channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("nexis");
+  channel?.addEventListener("message", (e: MessageEvent<{ event: string; payload: unknown }>) => {
+    if (typeof e.data?.event === "string") emitLocal(e.data.event, e.data.payload);
+  });
+  return channel;
+}
+if (!isTauri && typeof window !== "undefined") browserChannel();
+
+/** Send an event to every other window (e.g. main → HUD layer view). */
 export async function broadcast<T>(event: string, payload: T): Promise<void> {
-  if (!isTauri) return;
+  if (!isTauri) {
+    browserChannel()?.postMessage({ event, payload });
+    return;
+  }
   const { emit } = await import("@tauri-apps/api/event");
   await emit(event, payload);
 }
