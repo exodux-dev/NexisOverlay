@@ -18,6 +18,7 @@ import { ARCHETYPE_LABEL } from "../ui/format";
 import { RARITY_LABEL } from "../ui/format";
 import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
+import { PageHeader } from "../ui/PageHeader";
 import { ArenaPlacement } from "../ui/arenaText";
 import "./augments.css";
 import { AugmentIcon } from "../ui/AugmentIcon";
@@ -678,8 +679,19 @@ export function AugmentsView({ d }: { d: Derived }) {
   const synCtx = useMemo<SynCtx>(() => ({ combos, owned: mine, champion: d.champion ?? d.baseChampion }), [combos, mine, d.champion, d.baseChampion]);
   const statsLoading = useApp((s) => (d.baseChampion && s.settings.webStats ? s.web.champions[webKey(d.gameMode, d.baseChampion.id, d.position)] === "loading" : false));
 
+  const updatedAt = useApp((s) => (s.settings.webStats ? s.web.fetchedAt : undefined));
+  const forName = (d.champion ?? d.baseChampion)?.name;
   return (
     <div className="view view-augments">
+      <PageHeader
+        title="Augments"
+        sub={
+          forName
+            ? tf("Every augment rated for {name} in {mode}, and what's on offer right now.", { name: forName, mode: tx(GAME_MODE_LABEL[d.gameMode]) })
+            : "Pick a champion to see every augment rated for it."
+        }
+        updatedAt={updatedAt}
+      />
       {d.gameMode !== "mayhem" && d.gameMode !== "arena" && (
         <Card>
           <Empty

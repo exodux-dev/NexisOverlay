@@ -17,6 +17,7 @@ import { toast } from "../ui/Toasts";
 import { HUD_DEFAULTS, HUD_FULL_WIDGETS, activeHudPreset, hudPreset, migrateBadgeLayout, normalizeHud, type HudSettings } from "../views/hudSettings";
 import { parseTierList, tierListPatch, tierListUrl, type ChampionTierRow, type TierPosition } from "../engine/sources/tierlists";
 import { recordTierSnapshot } from "./tierHistory";
+import { browserOffline, isNetworkError } from "./net";
 import { recommendBuild, type BuildPlan } from "../engine/build";
 import { buildItemSetBlocks, buildRunePage, itemSetTitle } from "../engine/importLeague";
 import { mergeChoice, migrateChoice, needsMigration, runeKey, runeOptions, spellKey, spellOptions, type BuildChoice, type ChoiceValue } from "../engine/options";
@@ -50,8 +51,50 @@ export type Tab = "live" | "champselect" | "home" | "build" | "augments" | "guid
 /** Sections of the Champions page. */
 export type ChampSection = "build" | "augments" | "counters" | "guide";
 
-/** Pages where you change settings: champ select or a game starting never pulls you away from them. */
-const keepsTab = (tab: Tab) => tab === "settings" || tab === "overlays";
+/** Pages where you change settings: champ select or a game starting never pulls you away from them
+ *  (unless the page was only restored from the last session and not opened since). */
+const keepsTab = (tab: Tab) => !tabRestored && (tab === "settings" || tab === "overlays");
+
+// ------------------------------------------------------------------ last page (ui.json)
+
+/** Where the main window was when it closed: page, Champions section, Profile tab, Settings section. */
+export interface UiPlace {
+  tab?: Tab;
+  champSection?: ChampSection;
+  profileTab?: string;
+  settingsSection?: string;
+}
+const UI_STORE = "ui.json";
+/** Pages reopened at startup (the Live game page needs a game, so it never is). */
+const RESTORABLE_TABS: readonly Tab[] = ["home", "build", "augments", "guide", "tiers", "history", "overlays", "settings"];
+const CHAMP_SECTIONS: readonly ChampSection[] = ["build", "augments", "counters", "guide"];
+/** The open page came from ui.json and hasn't been picked since: a game starting still takes over. */
+let tabRestored = false;
+let uiPlace: UiPlace = {};
+let uiSaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The saved place, with anything unknown dropped. */
+export function cleanUiPlace(raw: unknown): UiPlace {
+  if (!raw || typeof raw !== "object") return {};
+  const r = raw as Record<string, unknown>;
+  const out: UiPlace = {};
+  if (RESTORABLE_TABS.includes(r.tab as Tab)) out.tab = r.tab as Tab;
+  if (CHAMP_SECTIONS.includes(r.champSection as ChampSection)) out.champSection = r.champSection as ChampSection;
+  if (typeof r.profileTab === "string" && r.profileTab.length < 32) out.profileTab = r.profileTab;
+  if (typeof r.settingsSection === "string" && r.settingsSection.length < 32) out.settingsSection = r.settingsSection;
+  return out;
+}
+
+/** Remember part of the place (written shortly after, once per burst of changes). Main window only. */
+function rememberPlace(patch: UiPlace) {
+  if (currentView !== "main") return;
+  uiPlace = { ...uiPlace, ...patch };
+  clearTimeout(uiSaveTimer);
+  uiSaveTimer = setTimeout(() => void bridge.saveStore(UI_STORE, uiPlace).catch(() => {}), 250);
+}
+
+/** The page on show was restored from the last session and not picked since (a game may take over). */
+export const tabIsRestored = () => tabRestored;
 
 export type { GameModeKind } from "../engine/mode";
 export { modeFromGameMode } from "../engine/mode";
@@ -519,8 +562,14 @@ export interface State {
   tierView?: { mode: GameModeKind; base: GameModeKind };
   /** Mode picked on the Champions page's own mode tabs; only while the app's mode is still `base`. */
   champView?: { mode: GameModeKind; base: GameModeKind };
-  /** Last section opened on the Champions page (this session only). */
+  /** Last section opened on the Champions page (remembered in ui.json). */
   champSection?: ChampSection;
+  /** Last tab opened on the Profile page (remembered in ui.json). */
+  profileTab?: string;
+  /** Last section opened in Settings (remembered in ui.json). */
+  settingsSection?: string;
+  /** Online, or offline: the network is down or the last fetches never reached their site. */
+  net: "online" | "offline";
   /** Last role from champ select (used to pick the right OP.GG build on Summoner's Rift). */
   lastPosition?: string;
   statsError?: string;
@@ -595,6 +644,7 @@ let state: State = {
   offeredSource: "manual",
   tab: "home",
   recentPicks: loadRecentPicks(),
+  net: browserOffline() ? "offline" : "online",
 };
 
 const listeners = new Set<() => void>();
@@ -1027,7 +1077,9 @@ export function useChampionDetail(championId: string | undefined): ChampionDetai
 
 export const actions = {
   setTab(tab: Tab) {
+    tabRestored = false;
     set({ tab });
+    if (RESTORABLE_TABS.includes(tab)) rememberPlace({ tab });
   },
   async updateSettings(patch: Partial<Settings>) {
     const prev = state.settings;
@@ -1041,6 +1093,7 @@ export const actions = {
     if (patch.webStats) {
       void loadWebGlobal();
       void loadCombos();
+      void actions.loadTierList(effectiveMode(state));
     }
   },
   /** Re-download all live stats now, ignoring caches. */
@@ -1062,12 +1115,14 @@ export const actions = {
     set((s) => ({ tierLists: { ...s.tierLists, [mode]: { ...cur, status: "loading" } } }));
     try {
       const html = await bridge.fetchText(tierListUrl(mode), `tierlist-${mode}.html`, force ? 0 : STATS_MAX_AGE_H);
+      noteNet(true);
       const rows = parseTierList(mode, html, state.data!);
       if (!rows.length) throw new Error("No tier data on the page (the site may have changed)");
       const patch = tierListPatch(html);
       set((s) => ({ tierLists: { ...s.tierLists, [mode]: { rows, status: "ok", patch, fetchedAt: Date.now() } } }));
       void recordTierSnapshot(mode, patch, rows); // Home's "Patch movers"
     } catch (e) {
+      noteNet(false, e);
       set((s) => ({ tierLists: { ...s.tierLists, [mode]: { ...s.tierLists[mode], status: "error", error: String(e) } } }));
     }
   },
@@ -1094,6 +1149,27 @@ export const actions = {
   },
   setChampSection(section: ChampSection) {
     set({ champSection: section });
+    rememberPlace({ champSection: section });
+  },
+  setProfileTab(tab: string) {
+    set({ profileTab: tab });
+    rememberPlace({ profileTab: tab });
+  },
+  setSettingsSection(section: string) {
+    set({ settingsSection: section });
+    rememberPlace({ settingsSection: section });
+  },
+  /** Try the stats sites again (the offline note's "Try again", or the network coming back). */
+  retryNetwork() {
+    webErrorAt.clear();
+    // Failed champion stats are fetched again by the next derive.
+    set((s) => ({
+      web: { ...s.web, champions: Object.fromEntries(Object.entries(s.web.champions).filter(([, v]) => v !== "error")) },
+    }));
+    void loadWebGlobal();
+    void loadCombos();
+    if (state.statsStatus === "error") void loadStats();
+    void actions.loadTierList(effectiveMode(state));
   },
   setMode(mode: "auto" | GameModeKind) {
     return actions.updateSettings({ mode });
@@ -1556,7 +1632,7 @@ function onLiveGame(raw: AllGameDataRaw) {
   if (currentView === "main" && state.data) timelineRec = stepTimeline(timelineRec, snap, state.data);
   // Open the Live game page once per game: on the loading screen, straight from champ select or
   // from Home (only matters if the overlay is open; never mid-change in Settings or Overlays).
-  if (tabSwitchedFor !== key && currentView === "main" && !snap.ended && (snap.loading || fromChampSelect || state.tab === "home")) {
+  if (tabSwitchedFor !== key && currentView === "main" && !snap.ended && (snap.loading || fromChampSelect || state.tab === "home" || tabRestored)) {
     tabSwitchedFor = key;
     if (!keepsTab(state.tab)) set({ tab: "live" });
   }
@@ -1793,6 +1869,7 @@ async function loadWebGlobal(force = false) {
   set((s) => ({ web: { ...s.web, status: "loading", error: undefined } }));
   try {
     const html = await bridge.fetchText(AUGMENTS_URL, "hexmayhem-augments.html", force ? 0 : STATS_MAX_AGE_H);
+    noteNet(true);
     const { patch, rows } = parseAugmentTable(html);
     const dataDate = /Data date[^0-9]{0,80}(\d{4}-\d{2}-\d{2})/.exec(html.replace(/<[^>]+>/g, " "))?.[1];
     if (!rows.length) throw new Error("No augment data found on the page (site layout may have changed)");
@@ -1809,9 +1886,21 @@ async function loadWebGlobal(force = false) {
       web: { ...s.web, global, globalAvgWr: n ? wins / n : 0.5, patch, dataDate, totalAugments: rows.length, status: "ok", version: s.web.version + 1, fetchedAt: Date.now() },
     }));
   } catch (e) {
+    noteNet(false, e);
     set((s) => ({ web: { ...s.web, status: "error", error: String(e) } }));
   }
 }
+
+/** A fetch reached its site (`ok`) or failed: a network failure marks the app offline, unless
+ *  another site answered just now (then only that site is down, which its own card says). */
+function noteNet(ok: boolean, error?: unknown) {
+  if (ok) lastFetchOk = Date.now();
+  // A cached copy also "succeeds" while offline: only the browser saying it's online clears the note.
+  const down = browserOffline() || (!ok && isNetworkError(error) && Date.now() - lastFetchOk > 30_000);
+  const next = ok ? (down ? "offline" : "online") : down ? "offline" : state.net;
+  if (next !== state.net) set({ net: next });
+}
+let lastFetchOk = 0;
 
 /** Loads per-champion stats for a mode. Providers register per mode (HexMayhem for Mayhem, OP.GG for ARAM / SR). */
 export type ChampionStatsProvider = (championId: string, data: StaticData, maxAgeHours: number, position?: string) => Promise<ChampionStats | undefined>;
@@ -1865,7 +1954,8 @@ async function ensureChampionStats(mode: GameModeKind, id: string, force = false
     const cs = await provider(id, state.data!, force ? 0 : STATS_MAX_AGE_H, position);
     if (!cs) throw new Error("No stats on page");
     set((s) => ({ web: { ...s.web, champions: { ...s.web.champions, [key]: cs }, version: s.web.version + 1, fetchedAt: Date.now() } }));
-  } catch {
+  } catch (e) {
+    noteNet(false, e);
     webErrorAt.set(key, Date.now());
     set((s) => ({ web: { ...s.web, champions: { ...s.web.champions, [key]: "error" } } }));
   }
@@ -2117,11 +2207,17 @@ export async function init(view: "main" | "hud" = "main") {
     // Persist migrations (e.g. moved hotkeys) so the backend re-registers them.
     if (JSON.stringify(raw) !== JSON.stringify(settings) && view === "main") set({ hotkeyErrors: await bridge.saveSettingsRaw(settingsPatch(raw, settings), true, true) });
     set({ history: await bridge.loadHistory() });
+    if (view === "main") await restorePlace();
     const data = await loadStaticData((m) => set({ loadingMsg: m }));
     set({ data, status: "ready" });
   } catch (e) {
-    set({ status: "error", error: `Couldn't load game data: ${e}. Check your internet connection — data is cached after the first run.` });
+    // The failure screen (App.tsx) turns this into a friendly message.
+    set({ status: "error", error: String(e), net: isNetworkError(e) || browserOffline() ? "offline" : state.net });
     return;
+  }
+  if (view === "main") {
+    window.addEventListener("offline", () => set({ net: "offline" }));
+    window.addEventListener("online", () => actions.retryNetwork());
   }
   void loadStats();
   void loadWebGlobal();
@@ -2158,6 +2254,20 @@ export async function init(view: "main" | "hud" = "main") {
     await bridge.on("augment-scan-started", () => set({ scan: { status: "scanning" } }));
     await bridge.on<Tab>("navigate", (tab) => set({ tab: navigateTarget(tab) }));
   }
+}
+
+/** Reopen the page / sections the main window was on last time (ui.json). */
+async function restorePlace() {
+  try {
+    uiPlace = cleanUiPlace(await bridge.loadStore<unknown>(UI_STORE));
+  } catch {
+    uiPlace = {};
+  }
+  const { tab, champSection, profileTab, settingsSection } = uiPlace;
+  // Something may have opened a page already (champ select, a deep link): keep it.
+  const restoreTab = tab && state.tab === "home" ? tab : undefined;
+  tabRestored = !!restoreTab && restoreTab !== "home";
+  set({ ...(restoreTab ? { tab: restoreTab } : {}), champSection, profileTab, settingsSection });
 }
 
 /** The League client is past champ select, loading or running the game. */

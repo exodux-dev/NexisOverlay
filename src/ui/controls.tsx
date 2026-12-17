@@ -2,9 +2,10 @@
 
 import { t as tx } from "../i18n";
 import { t, tn } from "../i18n";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { actions, getState, useApp } from "../app/store";
+import { isNetworkError } from "../app/net";
 
 export function Card({
   title,
@@ -55,9 +56,34 @@ export function Card({
   );
 }
 
-export function Toggle({ checked, onChange, label, sub }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; sub?: ReactNode }) {
+/** Id of the text that names the controls inside a settings row (bare switches / segmented controls). */
+export const ControlLabelCtx = createContext<string | undefined>(undefined);
+
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  sub,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label?: ReactNode;
+  sub?: ReactNode;
+  /** Accessible name of a bare switch (no `label`) outside a settings row. */
+  ariaLabel?: string;
+}) {
+  const labelledBy = useContext(ControlLabelCtx);
   const sw = (
-    <button type="button" role="switch" aria-checked={checked} className={`switch ${checked ? "on" : ""}`} onClick={() => onChange(!checked)}>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={!label ? ariaLabel : undefined}
+      aria-labelledby={!label && !ariaLabel ? labelledBy : undefined}
+      className={`switch ${checked ? "on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
       <span className="switch-knob" />
     </button>
   );
@@ -86,8 +112,9 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
   label?: string;
 }) {
+  const labelledBy = useContext(ControlLabelCtx);
   return (
-    <div className={`seg seg-${size}`} role="radiogroup" aria-label={label}>
+    <div className={`seg seg-${size}`} role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : labelledBy}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -116,7 +143,7 @@ export function Meter({ value, tone = "teal", height = 6 }: { value: number; ton
 }
 
 export function Spinner({ size = 18 }: { size?: number }) {
-  return <span className="spinner" style={{ width: size, height: size }} aria-label="Loading" />;
+  return <span className="spinner" style={{ width: size, height: size }} role="img" aria-label={tx("Loading")} />;
 }
 
 export function Kbd({ children }: { children: string }) {
@@ -178,7 +205,7 @@ export function Empty({
 /** Human-readable explanation for a failed fetch (never show a raw "TypeError: Failed to fetch"). */
 export function friendlyError(error: string | undefined | null): string {
   const e = (error ?? "").trim();
-  if (!e || /failed to fetch|networkerror|network request failed|load failed|internet|offline|ENOTFOUND|ECONNREFUSED|timed? ?out/i.test(e))
+  if (!e || isNetworkError(e))
     return "Couldn't reach the stats site. Check your internet connection and try again.";
   const http = /HTTP (\d{3})/.exec(e);
   if (http) {
@@ -226,8 +253,8 @@ export function SkeletonCard({
   label?: string;
 }) {
   return (
-    <Card title={title} icon={icon} className={`skel-card ${className}`} extra={<span className="skel-label">{label}</span>}>
-      <div className="skel-body" role="status" aria-label={label}>
+    <Card title={title} icon={icon} className={`skel-card ${className}`} extra={label ? <span className="skel-label">{tx(label)}</span> : undefined}>
+      <div className="skel-body" role="status" aria-label={tx(label || "Loading")}>
         {icons > 0 && (
           <div className="skel-icons">
             {Array.from({ length: icons }, (_, i) => (

@@ -1,10 +1,12 @@
 import { Suspense, lazy, memo, useEffect, useState, type ComponentType } from "react";
 import { useDiscordStatus } from "./app/discordStatus";
-import { setLanguage } from "./i18n";
-import { actions, getState, liveTabAvailable, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
+import { setLanguage, t } from "./i18n";
+import { actions, getState, liveTabAvailable, tabIsRestored, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
 import * as bridge from "./bridge";
 import { ChampSelectMini } from "./views/ChampSelectMini";
 import { CommandPalette } from "./ui/CommandPalette";
+import { OfflineNote } from "./ui/OfflineNote";
+import { Shortcuts } from "./ui/Shortcuts";
 import { TiersTab } from "./views/TierList";
 import { Spinner } from "./ui/controls";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -117,18 +119,39 @@ function Loading() {
   );
 }
 
+/** Startup failed (the game data couldn't be loaded): say why in plain words, offer a retry. */
 function Failure() {
   const error = useApp((s) => s.error);
+  const offline = useApp((s) => s.net === "offline");
+  // Retry as soon as the connection comes back.
+  useEffect(() => {
+    const retry = () => window.location.reload();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
   return (
     <div className="center-state">
-      <div className="error-card">
+      <div className="error-card" role="alert" data-failure={offline ? "offline" : "error"}>
         <span className="error-icon">
-          <Icon name="warning" size={22} />
+          <Icon name={offline ? "power" : "warning"} size={22} />
         </span>
-        <h2>Something went wrong</h2>
-        <p>{error ?? "Unknown error."}</p>
+        <h2>{t(offline ? "You're offline" : "Couldn't load the game data")}</h2>
+        <p>
+          {t(
+            offline
+              ? "Nexis needs the internet once to download the champion, item and rune data. After that it starts offline from its saved copy. Check your connection and try again."
+              : "The game data (champions, items, runes) didn't download. Riot's data site may be busy; try again in a moment.",
+          )}
+        </p>
+        {error && !offline && (
+          <details className="error-details">
+            <summary>{t("Details")}</summary>
+            <code>{error}</code>
+          </details>
+        )}
         <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
-          Try again
+          <Icon name="refresh" size={14} />
+          {t("Try again")}
         </button>
       </div>
     </div>
@@ -141,7 +164,8 @@ function Failure() {
 function useLiveTabFollowsGame(ready: boolean, mode: Derived["mode"]) {
   const available = useApp(liveTabAvailable);
   useEffect(() => {
-    if (ready && mode !== "explore" && getState().tab === "home") actions.setTab("live");
+    // Also from a page that was only reopened from the last session (nothing picked since).
+    if (ready && mode !== "explore" && (getState().tab === "home" || tabIsRestored())) actions.setTab("live");
   }, [ready, mode]);
   useEffect(() => {
     const tab = getState().tab;
@@ -208,6 +232,7 @@ export default function App() {
       {ready && (
         <div className="body" key={`body-${lang}`}>
           <div className="content-col">
+            <OfflineNote />
             <main className="content" key={tab}>
               <ErrorBoundary label={tab}>
                 <Suspense fallback={null}>
@@ -238,6 +263,7 @@ export default function App() {
       <Toasts />
       {ready && <UpdatePrompt />}
       {ready && <CommandPalette />}
+      {ready && <Shortcuts key={`keys-${lang}`} />}
       <ResizeGrips />
     </div>
   );

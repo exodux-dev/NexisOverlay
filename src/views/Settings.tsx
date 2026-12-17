@@ -1315,13 +1315,13 @@ const SEARCHABLE: Array<{ id: SettingsSection; el: () => ReactNode }> = [
   { id: "data", el: () => <DataSection /> },
 ];
 
-let lastSection: SettingsSection = "general";
-
 export function SettingsView() {
   const [section, setSection] = useState<SettingsSection>(() => {
     const fromUrl = new URLSearchParams(window.location.search).get("settings");
     const pending = takePendingSection();
-    return isSection(pending) ? pending : isSection(fromUrl) ? fromUrl : lastSection;
+    // The section opened last (remembered across restarts in ui.json).
+    const last = getState().settingsSection;
+    return isSection(pending) ? pending : isSection(fromUrl) ? fromUrl : isSection(last) ? last : "general";
   });
   const errors = useApp((st) => st.hotkeyErrors.length);
   const [q, setQ] = useState("");
@@ -1330,7 +1330,7 @@ export function SettingsView() {
   const body = useRef<HTMLDivElement>(null);
   const [noMatch, setNoMatch] = useState(false);
   const pick = (s: SettingsSection) => {
-    lastSection = s;
+    actions.setSettingsSection(s);
     setSection(s);
     setQ("");
     body.current?.closest(".content")?.scrollTo({ top: 0 });

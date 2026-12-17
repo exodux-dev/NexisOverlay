@@ -25,6 +25,7 @@ import { ProfileForm } from "./ProfileForm";
 import { ProfileMatch } from "./ProfileMatch";
 import { onProfileMatch, takeProfileMatch } from "./profileNav";
 import { AugIcons, AwardBadges, champName, ChampionPool, gamesWord, ItemSlots, kdaText, MODE_SHORT, modeLabel, ratioText, resultWord, uiLocale, wl, wrTone } from "./profileParts";
+import { PageHeader } from "../ui/PageHeader";
 import "./history.css";
 import "./profile.css";
 
@@ -720,7 +721,10 @@ export function HistoryView() {
   const clientCount = useMemo(() => all.filter((m) => m.source === "client").length, [all]);
   const history = useMemo(() => (showClient ? all : all.filter((m) => m.source !== "client")), [all, showClient]);
   const data = useApp((s) => s.data)!;
-  const [sub, setSub] = useState<SubTab>("overview");
+  // The tab opened last (remembered across restarts in ui.json).
+  const stored = useApp((s) => s.profileTab);
+  const sub: SubTab = SUB_TABS.some((t) => t.id === stored) ? (stored as SubTab) : "overview";
+  const setSub = (t: SubTab) => actions.setProfileTab(t);
   const [filters, setFilters] = useState<Filters>({ mode: "all", result: "all" });
   const [limit, setLimit] = useState(MATCH_PAGE);
   const [openId, setOpenId] = useState<string | null>(() => takeProfileMatch());
@@ -771,6 +775,7 @@ export function HistoryView() {
   if (!all.length) {
     return (
       <div className="view hi-view" ref={root}>
+        <PageHeader title="Profile" sub="Your recorded games, champion pool and form, kept on this PC." />
         <Card className="hi-empty-card">
           <Empty title="No games recorded yet" icon="history">
             <p className="no-margin">{tx("Nexis records every game automatically when it ends while the app is running — your champion, result, KDA, final items, augments and the enemy team.")}</p>

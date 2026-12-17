@@ -3,7 +3,7 @@
 // handles picks / refresh); `TiersTab` wires it to the store for the Tiers tab.
 
 import { tf, t as tx } from "../i18n";
-import { displayPatch, relativeDate } from "../ui/format";
+import { displayPatch } from "../ui/format";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { actions, useApp, type Derived } from "../app/store";
 import { useTierHistory } from "../app/tierHistory";
@@ -39,6 +39,8 @@ import { FavStar } from "../ui/FavStar";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
+import { PageHeader } from "../ui/PageHeader";
+import { openSettingsSection } from "./settingsUi";
 import { rateLabel, rateName } from "../ui/arenaText";
 import { openBuild } from "./Home";
 import "./tierlist.css";
@@ -515,6 +517,7 @@ export function TierListView({
 
   return (
     <div className="view tl-view">
+      <TiersHeader mode={mode} fetchedAt={fetchedAt} />
       {onMode && (
         <div className="tl-modes" role="tablist" aria-label={tx("Tier list mode")}>
           {TIER_MODE_TABS.map((m) => (
@@ -617,14 +620,6 @@ export function TierListView({
                 </span>
               </>
             )}
-            {fetchedAt && (
-              <>
-                <span className="tl-dot" />
-                <span className="tl-updated" title={new Date(fetchedAt).toLocaleString()}>
-                  {tf("Updated {t}", { t: relativeDate(new Date(fetchedAt).toISOString()) })}
-                </span>
-              </>
-            )}
             {!!rows?.length && (
               <>
                 <span className="tl-dot" />
@@ -640,6 +635,45 @@ export function TierListView({
   );
 }
 
+/** The Tiers page's header: what the list is, from where, and how fresh it is. */
+function TiersHeader({ mode, fetchedAt }: { mode: TierMode; fetchedAt?: number }) {
+  return <PageHeader title="Tier list" sub={tf("The strongest champions in {mode} this patch, from {site}.", { mode: tx(TIER_MODE_LABEL[mode]), site: TIER_SOURCE[mode].name })} updatedAt={fetchedAt} />;
+}
+
+/** Live stats are off: the tier list has no source. Say so, with a way to turn them on. */
+function TiersOff({ mode }: { mode: TierMode }) {
+  return (
+    <div className="view tl-view">
+      <TiersHeader mode={mode} />
+      <Card className="tl-card">
+        <Empty
+          icon="power"
+          title="Live stats are off"
+          action={
+            <div className="empty-actions">
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void actions.updateSettings({ webStats: true })}>
+                {tx("Turn on live stats")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => {
+                  openSettingsSection("data");
+                  actions.setTab("settings");
+                }}
+              >
+                {tx("Open Settings → Data")}
+              </button>
+            </div>
+          }
+        >
+          {tx("Tier lists come from HexMayhem and OP.GG. Turn live stats on to see this patch's tiers.")}
+        </Empty>
+      </Card>
+    </div>
+  );
+}
+
 /** The Tiers tab: the app's mode by default, any mode from the tabs without changing the app's mode. */
 export function TiersTab({ d }: { d: Derived }) {
   const appMode = d.gameMode;
@@ -649,9 +683,11 @@ export function TiersTab({ d }: { d: Derived }) {
   const history = useTierHistory();
   const prev = useMemo(() => previousSnapshot(history, mode, tl?.patch), [history, mode, tl?.patch]);
   const deltas = useMemo(() => winRateDeltas(prev, tl?.rows), [prev, tl?.rows]);
+  const webOn = useApp((s) => s.settings.webStats);
   useEffect(() => {
     void actions.loadTierList(mode);
-  }, [mode]);
+  }, [mode, webOn]);
+  if (!webOn) return <TiersOff mode={mode} />;
   return (
     <TierListView
       mode={mode}
