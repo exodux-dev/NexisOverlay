@@ -823,7 +823,7 @@ const DICT: Record<string, [string, string]> = {
   "Suggested picks": ["Picks sugeridos", "Picks sugeridos"],
   "Hover a champion in the client to see its build here right away.": ["Selecciona un campeón en el cliente (sin fijarlo) para ver su build aquí al instante.", "Selecione um campeão no cliente (sem confirmar) para ver a build dele aqui na hora."],
   "Threats & intel": ["Amenazas e información", "Ameaças e informações"],
-  "On this page": ["En esta página", "Nesta página"],
+  "Live game sections": ["Secciones de la partida", "Seções da partida"],
   "Loading screen": ["Pantalla de carga", "Tela de carregamento"],
   "The game is loading…": ["La partida está cargando…", "A partida está carregando…"],
   "Teams and your build appear here as soon as the loading screen shows.": ["Los equipos y tu build aparecen aquí en cuanto se muestra la pantalla de carga.", "Os times e a sua build aparecem aqui assim que a tela de carregamento abrir."],

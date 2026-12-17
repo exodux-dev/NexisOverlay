@@ -14,7 +14,7 @@ import { analyzeComp, championDamage } from "../engine/comp";
 import { opggPosition } from "../engine/sources/opgg";
 import { POSITION_LABEL } from "../engine/sources/tierlists";
 import type { Champion, PlayerState, StaticData } from "../engine/types";
-import { Card, Empty, Segmented, Spinner } from "../ui/controls";
+import { Card, Empty, Spinner } from "../ui/controls";
 import { clock } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
 import { PickingIcon } from "../ui/PickingIcon";
@@ -254,22 +254,20 @@ function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
   const status = previewing && champ && mine && champ.id !== mine.id ? "Previewing" : cs.me ? "Your build" : cs.hover ? "Hovering" : previewing ? "Previewing" : "Pick a champion";
   return (
     <div className="view view-live live-cs">
-      <LiveHeader kicker={tx(demo ? "Demo game" : "Live game")} title={tx("Champ select")} sub={MODE_LABEL[d.gameMode]}>
-        {hasBuild && (
-          <Segmented<"build" | "picks">
-            size="sm"
-            label={tx("Champ select")}
-            value={panel}
-            onChange={setPanel}
-            options={[
-              { value: "build", label: "Build" },
-              { value: "picks", label: "Pick options" },
-            ]}
-          />
-        )}
-      </LiveHeader>
+      <LiveHeader kicker={tx(demo ? "Demo game" : "Live game")} title={tx("Champ select")} sub={MODE_LABEL[d.gameMode]} />
       {demoControls && <DemoChampSelectControls cs={cs} />}
       <ChampSelectTeam cs={cs} mode={d.gameMode} />
+      {hasBuild && (
+        <LiveTabs<"build" | "picks">
+          label="Champ select"
+          value={panel}
+          onChange={setPanel}
+          sections={[
+            { id: "build", label: "Build", icon: "build" },
+            { id: "picks", label: "Pick options", icon: "star" },
+          ]}
+        />
+      )}
       {showBuild ? (
         <section className="live-sec" aria-label={tx("Your build")}>
           <header className="live-sec-head">
@@ -350,57 +348,109 @@ function GameTeams({ d }: { d: Derived }) {
   );
 }
 
-const SECTIONS: Array<{ id: string; label: string; icon: IconName }> = [
+const SECTIONS: Array<{ id: "live-players" | "live-build" | "live-details"; label: string; icon: IconName }> = [
   { id: "live-players", label: "Players", icon: "enemies" },
   { id: "live-build", label: "Build", icon: "build" },
   { id: "live-details", label: "Threats & intel", icon: "shield" },
 ];
 
+type LiveSection = "live-players" | "live-build" | "live-details";
+/** The section you last opened, kept while you look at other pages during the game. */
+let lastSection: LiveSection | undefined;
+
+/** Tabs over the in-game page: one section at a time instead of one long scroll. */
+function LiveTabs<T extends string>({ sections, value, onChange, label }: { sections: Array<{ id: T; label: string; icon: IconName }>; value: T; onChange: (s: T) => void; label: string }) {
+  const move = (dir: number) => {
+    const i = sections.findIndex((s) => s.id === value);
+    const next = sections[(i + dir + sections.length) % sections.length];
+    onChange(next.id);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.live-tab[data-sec="${next.id}"]`)?.focus());
+  };
+  return (
+    <div
+      className="live-tabs"
+      role="tablist"
+      aria-label={tx(label)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          move(e.key === "ArrowRight" ? 1 : -1);
+        }
+      }}
+    >
+      {sections.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          role="tab"
+          id={`lt-${s.id}-tab`}
+          aria-controls={s.id}
+          aria-selected={value === s.id}
+          tabIndex={value === s.id ? 0 : -1}
+          data-sec={s.id}
+          className={`live-tab ${value === s.id ? "active" : ""}`}
+          onClick={() => onChange(s.id)}
+        >
+          <Icon name={s.icon} size={14} />
+          {tx(s.label)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function InGameLive({ d }: { d: Derived }) {
   const order = useApp((s) => s.settings.liveOrder);
   const game = d.game!;
   const early = game.loading || game.gameTime < 120;
-  const players = (
-    <section key="players" id="live-players" className="live-sec" aria-label={tx("Players")}>
-      <GameTeams d={d} />
-      {early && <GamePlanCard d={d} />}
-      {!game.loading && d.power && <TeamPowerCard power={d.power} />}
-    </section>
-  );
-  const build = (
-    <section key="build" id="live-build" className="live-sec" aria-label={tx("Your build")}>
-      <h3 className="live-sec-label">
-        <Icon name="build" size={15} />
-        {tx("Your build")}
-        {d.baseChampion && <span className="dim">· {d.baseChampion.name}</span>}
-      </h3>
-      <BuildView d={d} embedded />
-    </section>
-  );
   const sections = order === "build" ? [SECTIONS[1], SECTIONS[0], SECTIONS[2]] : SECTIONS;
+  const [section, setSectionState] = useState<LiveSection>(() => lastSection ?? sections[0].id);
+  const setSection = (s: LiveSection) => {
+    lastSection = s;
+    setSectionState(s);
+    // Start the new section at its top, not halfway down where the last one was scrolled.
+    const scroller = document.querySelector<HTMLElement>(".view-live")?.closest<HTMLElement>("main.content");
+    const tabs = document.querySelector<HTMLElement>(".live-tabs");
+    if (scroller && tabs && scroller.scrollTop > tabs.offsetTop) scroller.scrollTop = tabs.offsetTop;
+  };
+  const panel = (id: LiveSection, label: string, body: ReactNode) => (
+    <section key={id} id={id} className="live-sec" role="tabpanel" aria-labelledby={`lt-${id}-tab`} aria-label={tx(label)}>
+      {body}
+    </section>
+  );
   const kicker = d.mode === "demo" ? tx("Demo game") : tx("Live game");
   const title = game.loading ? tx("Loading screen") : tx("In game");
   return (
     <div className="view view-live live-game" data-order={order}>
-      <LiveHeader kicker={kicker} title={title} sub={game.loading ? MODE_LABEL[d.gameMode] : `${clock(game.gameTime)} · ${MODE_LABEL[d.gameMode]}`}>
-        <nav className="live-jump" aria-label={tx("On this page")}>
-          {sections.map((s) => (
-            <button key={s.id} type="button" className="live-jump-btn" onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-              <Icon name={s.icon} size={13} />
-              {tx(s.label)}
-            </button>
-          ))}
-        </nav>
-      </LiveHeader>
+      <LiveHeader kicker={kicker} title={title} sub={game.loading ? MODE_LABEL[d.gameMode] : `${clock(game.gameTime)} · ${MODE_LABEL[d.gameMode]}`} />
       <LiveOffers d={d} />
-      {order === "build" ? [build, players] : [players, build]}
-      <section id="live-details" className="live-sec" aria-label={tx("Threats & intel")}>
-        <h3 className="live-sec-label">
-          <Icon name="shield" size={15} />
-          {tx("Threats & intel")}
-        </h3>
-        <EnemiesView d={d} embedded />
-      </section>
+      <LiveTabs label="Live game sections" sections={sections} value={section} onChange={setSection} />
+      {section === "live-players" &&
+        panel(
+          "live-players",
+          "Players",
+          <>
+            <GameTeams d={d} />
+            {early && <GamePlanCard d={d} />}
+            {!game.loading && d.power && <TeamPowerCard power={d.power} />}
+          </>,
+        )}
+      {section === "live-build" &&
+        panel(
+          "live-build",
+          "Your build",
+          <>
+            {d.baseChampion && (
+              <h3 className="live-sec-label">
+                <Icon name="build" size={15} />
+                {tx("Your build")}
+                <span className="dim">· {d.baseChampion.name}</span>
+              </h3>
+            )}
+            <BuildView d={d} embedded />
+          </>,
+        )}
+      {section === "live-details" && panel("live-details", "Threats & intel", <EnemiesView d={d} embedded />)}
     </div>
   );
 }
@@ -445,7 +495,9 @@ function NoGame() {
 
 export function LiveGameView({ d }: { d: Derived }) {
   const cs = useApp((s) => s.champSelect);
+  if ((d.mode === "live" || d.mode === "demo") && d.game && !cs) return <InGameLive d={d} />;
+  // Out of a game: the next one opens on its first tab again.
+  lastSection = undefined;
   if (cs) return <ChampSelectLive d={d} cs={cs} />;
-  if ((d.mode === "live" || d.mode === "demo") && d.game) return <InGameLive d={d} />;
   return <NoGame />;
 }

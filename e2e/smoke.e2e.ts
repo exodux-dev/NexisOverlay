@@ -147,7 +147,7 @@ test("champ select opens the Live game page: your team, your build, pick options
   await expect(build).toContainText("Ahri");
   await expect(build.locator(".order-card")).toBeVisible();
   // Pick options: the pick helper with the team comp.
-  await page.getByRole("radio", { name: "Pick options" }).click();
+  await page.getByRole("tab", { name: "Pick options" }).click();
   const helper = page.getByRole("region", { name: "Pick helper" });
   await expect(helper).toBeVisible();
   await expect(helper.locator('[aria-label="Team composition"]')).toBeVisible();
@@ -217,7 +217,7 @@ test("pick helper: clicking another option previews its build until you go back"
   const page = await start();
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
   await emit(page, "champ-select", champSelect);
-  await page.getByRole("radio", { name: "Pick options" }).click();
+  await page.getByRole("tab", { name: "Pick options" }).click();
   const helper = page.getByRole("region", { name: "Pick helper" });
   await helper.locator(".csh-src-bench").first().click();
   const build = page.getByRole("region", { name: "Your build" });
@@ -272,11 +272,25 @@ test("live game shows the HUD mini panel and team power", async ({ start, contex
   await expect(view.locator(".lt-game .lt-enemy .lp-card")).toHaveCount(5);
   await expect(view.locator(".lt-game .lt-split")).toHaveCount(2);
   await expect(view.locator(".lt-ally .lp-me")).toContainText("Ahri");
-  const order = await view.locator("section.live-sec[id]").evaluateAll((els) => els.map((e) => e.id));
-  expect(order).toEqual(["live-players", "live-build", "live-details"]);
-  await expect(view.locator("#live-build .order-card")).toBeVisible();
+  // Section tabs, players first: one section shows at a time.
+  const tabs = view.getByRole("tablist", { name: "Live game sections" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Players", "Build", "Threats & intel"]);
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".tp-card")).toBeVisible();
   await expect(page.locator(".tp-card")).toContainText("Team power");
+  await expect(view.locator("#live-build")).toHaveCount(0);
+  await view.getByRole("tab", { name: "Build" }).click();
+  await expect(view.locator("#live-build .order-card")).toBeVisible();
+  await expect(view.locator(".lt-game")).toHaveCount(0);
+  // Arrow keys move between the tabs.
+  await page.keyboard.press("ArrowRight");
+  await expect(view.getByRole("tab", { name: "Threats & intel" })).toHaveAttribute("aria-selected", "true");
+  await expect(view.locator("#live-details")).toBeVisible();
+  // The chosen tab is kept when you come back from another page during the game.
+  await tab(page, "tiers").click();
+  await tab(page, "live").click();
+  await expect(view.getByRole("tab", { name: "Threats & intel" })).toHaveAttribute("aria-selected", "true");
+  await view.getByRole("tab", { name: "Players" }).click();
 
   // The in-game HUD window (separate webview: ?view=hud) gets the same events.
   const hud = await context.newPage();
@@ -356,8 +370,11 @@ test("Live game order setting: build first puts your build above the players", a
   expect(await storeValue<string>(page, "(s) => s.settings.liveOrder")).toBe("build");
   await emit(page, "live-game", liveGame());
   await tab(page, "live").click();
-  const ids = await page.locator(".view-live section.live-sec[id]").evaluateAll((els) => els.map((e) => e.id));
-  expect(ids).toEqual(["live-build", "live-players", "live-details"]);
+  // Build first: the Build tab comes first and opens by default.
+  const tabs = page.getByRole("tablist", { name: "Live game sections" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Build", "Players", "Threats & intel"]);
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".view-live #live-build")).toBeVisible();
 });
 
 // Arena "Stat Anvil" cards (modelled on a real screenshot): "<Stat> Shard" titles, the grey
@@ -583,6 +600,7 @@ test("SR roles: click two teammates to swap, Team power follows, Reset restores"
   const page = await start();
   await emit(page, "live-game", game);
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("tab", { name: "Threats & intel" }).click();
   const roles = page.locator(".roles-card");
   const row = (lane: string) => roles.locator(".rb-row", { has: page.locator(".rb-lane", { hasText: new RegExp(`^${lane}$`) }) });
   const chip = (name: string) => roles.getByRole("button", { name: new RegExp(`^${name}`) });
@@ -593,9 +611,11 @@ test("SR roles: click two teammates to swap, Team power follows, Reset restores"
   await chip("Zed").click();
   await expect(row("Mid")).toContainText("Vladimir");
   await expect(row("Jungle")).toContainText("Zed");
-  // Lane rows are in LANES order (Top, Jungle, Mid, ...): Mid is now Ahri vs Vladimir.
+  // Team power (Players tab) follows. Lane rows are in LANES order (Top, Jungle, Mid, ...): Mid is now Ahri vs Vladimir.
+  await page.getByRole("tab", { name: "Players" }).click();
   await expect(page.locator(".tp-lanes > li").nth(2)).toContainText("Vladimir");
   await expect(page.locator(".tp-lanes > li").nth(1)).toContainText("Zed");
+  await page.getByRole("tab", { name: "Threats & intel" }).click();
   expect(await storeValue<string>(page, "(s) => s.settings.roleOverrides.roles['CHAOS:Vladimir']")).toBe("MIDDLE");
   // Your own role: Darius ↔ you.
   await chip("Darius").click();
@@ -612,6 +632,8 @@ test("role editor is hidden outside Summoner's Rift", async ({ start }) => {
   await emit(page, "live-game", liveGame());
   await expect(page.locator(".view-live .lt-game")).toBeVisible();
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("tab", { name: "Threats & intel" }).click();
+  await expect(page.locator(".view-live #live-details")).toBeVisible();
   await expect(page.locator(".roles-card")).toHaveCount(0);
 });
 
@@ -718,6 +740,8 @@ test("streamer mode hides player names on the Live game page", async ({ start })
   await act(page, "updateSettings", { streamerMode: true });
   await expect(view).not.toContainText("Powder");
   await expect(view).not.toContainText("#NA1");
+  await view.getByRole("tab", { name: "Threats & intel" }).click();
+  await expect(view).not.toContainText("Powder");
   await expect(view).toContainText("Jinx player");
 });
 
@@ -1040,7 +1064,7 @@ test("champ select lists your best picks from your own games", async ({ start })
   // Jinx is on the bench (id 222 is in the team list; use the bench for her).
   await emit(page, "champ-select", { ...champSelect, myTeam: champSelect.myTeam.filter((m) => m.championId !== 222), benchChampions: [{ championId: 222 }] });
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
-  await page.getByRole("radio", { name: "Pick options" }).click();
+  await page.getByRole("tab", { name: "Pick options" }).click();
   const card = page.locator(".ybp-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Jinx");
