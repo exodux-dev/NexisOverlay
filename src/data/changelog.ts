@@ -8,6 +8,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-17.1",
+    title: "Champion pages, live tabs, loading screen tags",
+    items: [
+      "Champion pages: every champion's build, augments, counters and guide in one place, with its own mode tabs.",
+      "Live game: Players, Build and Threats & intel are now tabs; Build and Pick options in champ select too.",
+      "Loading screen: each player's scouting tags in the gap between the two rows of cards.",
+      "Profile: totals and your win-rate trend up top, matches right below, match pages, a compact champion pool and your form.",
+      "Overlays: a page with every overlay, a live preview of each, an on/off switch and its options.",
+      "Tiers: mode tabs, a class filter and a sortable table with this patch's changes.",
+      "Champ select: closing the full overlay brings the pick bar back, and a Pick bar button returns to it.",
+      "Lighter in game: the HUD no longer runs its own copy of the engine, and sleeps while it's hidden.",
+      "Fixed: the open shop was sometimes read as augment or Stat Anvil cards.",
+      "Fixed: the gold you're missing for your next item now counts the parts you already own.",
+    ],
+  },
+  {
     id: "2026-12-01.1",
     title: "Live game page, new menu, calmer settings",
     items: [

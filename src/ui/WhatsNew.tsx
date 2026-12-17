@@ -2,6 +2,7 @@
 // skip it (they get the welcome tour) and just remember the current entry.
 import { useEffect, useRef, useState } from "react";
 import { loadStore, saveStore } from "../bridge";
+import { t } from "../i18n";
 import { CHANGELOG, entriesSince, type ChangelogEntry } from "../data/changelog";
 import { useDialogFocus } from "./useDialogFocus";
 
@@ -58,15 +59,15 @@ function WhatsNewDialog({ entries, onClose: close }: { entries: ChangelogEntry[]
         }}
       >
         <h2 className="wn-title" id="wn-title">
-          What's new in Nexis
+          {t("What's new in Nexis")}
         </h2>
         <div className="wn-body">
           {entries.map((e) => (
             <section key={e.id} className="wn-entry">
-              <h3>{e.title}</h3>
+              <h3>{t(e.title)}</h3>
               <ul>
                 {e.items.map((it) => (
-                  <li key={it}>{it}</li>
+                  <li key={it}>{t(it)}</li>
                 ))}
               </ul>
             </section>
@@ -74,7 +75,7 @@ function WhatsNewDialog({ entries, onClose: close }: { entries: ChangelogEntry[]
         </div>
         <div className="wn-foot">
           <button ref={ok} type="button" className="btn btn-primary btn-sm" onClick={close}>
-            Got it
+            {t("Got it")}
           </button>
         </div>
       </div>
