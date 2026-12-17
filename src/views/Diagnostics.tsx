@@ -140,6 +140,19 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
     hint: m === "fullscreen" ? "Overlays can't draw over Fullscreen. In League: Settings → Video → Window Mode → Borderless." : undefined,
   });
 
+  // Exclusive fullscreen, as seen live from the game window (the row above reads League's settings)
+  if (!diag) rows.push({ id: "fullscreen", label: "Fullscreen check", level: "off", value: desktopOnly });
+  else {
+    const fs = diag.fullscreen;
+    rows.push({
+      id: "fullscreen",
+      label: "Fullscreen check",
+      level: fs?.exclusive ? "bad" : "ok",
+      value: fs?.exclusive ? `League is in exclusive fullscreen${fs.signal ? ` (${fs.signal})` : ""}` : "Not detected",
+      hint: fs?.exclusive ? "Switch to Borderless: in game, Esc → Video → Window Mode → Borderless." : undefined,
+    });
+  }
+
   // Hotkeys
   if (!diag) rows.push({ id: "hotkeys", label: "Hotkeys", level: hotkeyErrors.length ? "warn" : "off", value: hotkeyErrors.length ? hotkeyErrors.join("; ") : desktopOnly });
   else {
@@ -243,6 +256,7 @@ export function DiagnosticsSection() {
       `Web stats: ${s.settings.webStats ? webStatus : "off"}${webError ? ` (${webError})` : ""} · game data ${s.data?.version ?? "–"}`,
       `Window: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio} · screen ${screen.width}x${screen.height}`,
       `Game window: ${diag ? layerText(diag) : "–"}`,
+      `Exclusive fullscreen: ${diag?.fullscreen ? (diag.fullscreen.exclusive ? `yes (${diag.fullscreen.signal ?? "?"})` : "no") : "–"}`,
       `Scan loops: ${Object.entries(diag?.scanLoops ?? {}).map(([k, l]) => `${k} ${scanLoopText(l) || "ok"}`).join(" | ") || "ok"}`,
       `Log file: ${diag?.logFile ?? "–"}`,
     ];

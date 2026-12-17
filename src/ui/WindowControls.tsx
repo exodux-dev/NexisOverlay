@@ -221,6 +221,7 @@ export function DisplayModeNote({ compact = false }: { compact?: boolean }) {
 
 export function WindowSettings() {
   const locked = useApp((s) => s.settings.windowLocked);
+  const fsNoticeOff = useApp((s) => s.settings.fullscreenNoticeOff);
   const active = useWindowPreset();
   return (
     <>
@@ -241,6 +242,12 @@ export function WindowSettings() {
         </button>
       </div>
       <DisplayModeNote />
+      <Toggle
+        checked={!fsNoticeOff}
+        onChange={(on) => void actions.updateSettings({ fullscreenNoticeOff: !on })}
+        label="Warn when League is in fullscreen"
+        sub="A notice at the top of the window while League runs in exclusive fullscreen, where overlays can't appear"
+      />
     </>
   );
 }

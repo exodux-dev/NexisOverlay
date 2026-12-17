@@ -13,6 +13,7 @@ mod backoff;
 mod capture;
 mod diag;
 mod discord;
+mod fullscreen;
 mod gamewin;
 mod geom;
 mod hotkey_poll;
@@ -71,6 +72,9 @@ pub struct AppState {
     /// The League game window: client area on screen, monitor, DPI, minimized / in front
     /// (gamewin.rs). The HUD layer is placed over it and scans are relative to it.
     pub game_window: Mutex<Option<gamewin::GameWindow>>,
+    /// League runs in exclusive fullscreen (overlays can't draw over it), and which signal said so
+    /// (fullscreen.rs, checked by the game-window tracker).
+    fullscreen: Mutex<Option<fullscreen::Signal>>,
     /// League client credentials found by the champ-select watcher (used by the import commands).
     lcu_creds: Mutex<Option<lcu::Credentials>>,
     /// Where the HUD layer is drawing right now (badges, panel, notices), as fractions of the
@@ -336,6 +340,30 @@ pub fn on_game_window_changed(app: &AppHandle, prev: Option<gamewin::GameWindow>
     if came_to_front || (area_now.is_some() && area_now != area_before) {
         hud::reassert_topmost(&hud);
     }
+}
+
+/// The exclusive-fullscreen check's latest verdict (gamewin.rs): stored, logged and sent to the
+/// windows as `fullscreen-exclusive` (true / false) when it changes.
+pub fn on_fullscreen_check(app: &AppHandle, signal: Option<fullscreen::Signal>) {
+    let state = app.state::<AppState>();
+    let prev = match state.fullscreen.lock() {
+        Ok(mut f) => std::mem::replace(&mut *f, signal),
+        Err(_) => return,
+    };
+    if prev.is_some() == signal.is_some() {
+        return;
+    }
+    match signal {
+        Some(s) => diag::warn("app", format!("League is in exclusive fullscreen ({}): overlays can't draw over it", s.label())),
+        None => diag::info("app", "League is no longer in exclusive fullscreen"),
+    }
+    let _ = app.emit("fullscreen-exclusive", signal.is_some());
+}
+
+/// Whether League is in exclusive fullscreen right now (the event only reports changes).
+#[tauri::command]
+fn get_fullscreen_exclusive(state: tauri::State<AppState>) -> bool {
+    state.fullscreen.lock().map(|f| f.is_some()).unwrap_or(false)
 }
 
 /// HUD layer → where it draws (fractions of the layer = the game's client area), so scans can
@@ -909,6 +937,8 @@ fn diagnostics(app: AppHandle) -> Value {
         "ocrAvailable": cfg!(windows),
     });
     v["gameWindow"] = json!(gamewin::current(&app));
+    let fs = state.fullscreen.lock().ok().and_then(|f| *f);
+    v["fullscreen"] = json!({ "exclusive": fs.is_some(), "signal": fs.map(|s| s.label()) });
     v["layerArea"] = json!(layer_area(&app));
     v["storage"] = json!({ "writable": writable, "portable": state.portable });
     v["platform"] = json!(format!("{} {}", std::env::consts::OS, std::env::consts::ARCH));
@@ -1091,6 +1121,7 @@ pub fn run() {
                 augment_mode: AtomicBool::new(true),
                 game_mode: Mutex::new(String::new()),
                 game_window: Mutex::new(None),
+                fullscreen: Mutex::new(None),
                 lcu_creds: Mutex::new(None),
                 capture_mask: Mutex::new(Vec::new()),
                 offer_active: AtomicBool::new(false),
@@ -1208,6 +1239,7 @@ pub fn run() {
             get_mini_mode,
             reset_window,
             league_window_mode,
+            get_fullscreen_exclusive,
             diagnostics,
             open_data_dir,
             save_export,

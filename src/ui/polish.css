@@ -1359,6 +1359,42 @@
 /* Leave room so the bar never covers the end of the page. */
 .content-col:has(.live-banner) > .content { padding-bottom: 100px; }
 
+/* "League is in fullscreen" notice: top of the page, in the flow (never covers content). */
+.fs-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 980px;
+  margin: 0 auto 14px;
+  padding: 11px 10px 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--border));
+  border-radius: 12px;
+  background: var(--gold-bg);
+}
+.fs-notice-icon { flex: none; display: grid; place-items: center; color: var(--gold); }
+.fs-notice-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fs-notice-text strong { color: var(--text); font-size: 14px; line-height: 1.35; }
+.fs-notice-text span { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
+.fs-notice-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+.fs-notice-actions .btn { white-space: nowrap; }
+.fs-notice-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.fs-notice-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+@media (max-width: 900px) {
+  .fs-notice { flex-wrap: wrap; }
+  .fs-notice-text { flex-basis: calc(100% - 40px); }
+  .fs-notice-actions { margin-left: auto; }
+}
+
 /* Champion not picked yet: grey tile, gold light circling its border. */
 .pick-slot {
   position: relative;

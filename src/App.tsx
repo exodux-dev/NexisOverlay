@@ -23,6 +23,7 @@ import { LiveGameView } from "./views/LiveGame";
 import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
 import { LiveGameBanner } from "./ui/LiveGameBanner";
+import { FullscreenNotice } from "./ui/FullscreenNotice";
 import { BackToTop } from "./ui/BackToTop";
 import { openProfileMatch } from "./views/profileNav";
 
@@ -209,6 +210,7 @@ export default function App() {
         <div className="body" key={`body-${lang}`}>
           <div className="content-col">
             <main className="content" key={tab}>
+              <FullscreenNotice />
               <ErrorBoundary label={tab}>
                 <Suspense fallback={null}>
                   <View tab={tab} d={derived} />
