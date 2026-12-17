@@ -901,4 +901,8 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   ],
   "Fullscreen check": ["Detección de pantalla completa", "Detecção de tela cheia"],
   "Not detected": ["No detectada", "Não detectada"],
+  // Tray menu
+  "Show / Hide Nexis": ["Mostrar / ocultar Nexis", "Mostrar / ocultar Nexis"],
+  "Turn the in-game HUD on / off": ["Activar / desactivar el HUD en partida", "Ligar / desligar o HUD na partida"],
+  "Scan augments now": ["Escanear aumentos ahora", "Escanear aumentos agora"],
 };

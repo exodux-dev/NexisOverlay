@@ -2168,7 +2168,20 @@ export async function init(view: "main" | "hud" = "main") {
       .getFullscreenExclusive()
       .then((on) => set({ fullscreenExclusive: on }))
       .catch(() => {});
+    // Tray menu → Check for updates: a found update shows its prompt, anything else a toast.
+    await bridge.on("check-updates", () => void checkUpdatesFromTray());
   }
+}
+
+async function checkUpdatesFromTray() {
+  const result = await checkForUpdate(true);
+  const msg = {
+    available: "A new version is out: see Update in the top bar.",
+    latest: "You're on the newest version.",
+    error: "Couldn't reach GitHub. Try again later.",
+    dev: "Development build: updates aren't checked.",
+  }[result];
+  toast(msg, result === "error" ? "warn" : result === "available" ? "good" : "info", { id: "update-check" });
 }
 
 /** The League client is past champ select, loading or running the game. */

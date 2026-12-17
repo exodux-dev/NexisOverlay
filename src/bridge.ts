@@ -236,6 +236,13 @@ export async function getFullscreenExclusive(): Promise<boolean> {
   return !!(window as { __NEXIS_FULLSCREEN__?: boolean }).__NEXIS_FULLSCREEN__;
 }
 
+/** The tray menu's labels in the app language (menu id → text); the backend rebuilds the menu.
+ *  In a browser they're kept on `window.__NEXIS_TRAY__` (tests). */
+export async function setTrayLabels(labels: Record<string, string>): Promise<void> {
+  if (isTauri) return tauriInvoke("set_tray_labels", { labels });
+  (window as { __NEXIS_TRAY__?: Record<string, string> }).__NEXIS_TRAY__ = labels;
+}
+
 /** Compact champ-select view (small window at the side) on/off, and its current state. */
 export async function setMiniMode(on: boolean): Promise<void> {
   if (isTauri) return tauriInvoke("set_mini_mode", { on });

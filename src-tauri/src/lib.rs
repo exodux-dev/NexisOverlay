@@ -24,12 +24,13 @@ mod lcu_ws;
 mod league_import;
 mod live;
 mod store;
+mod tray_menu;
 mod window;
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -1076,6 +1077,84 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+// ---------------------------------------------------------------- tray icon
+
+/// The tray menu (tray_menu.rs) with the given labels.
+fn tray_menu<R: tauri::Runtime>(app: &AppHandle<R>, labels: &std::collections::HashMap<String, String>) -> tauri::Result<Menu<R>> {
+    let menu = Menu::new(app)?;
+    for entry in tray_menu::MENU {
+        match *entry {
+            tray_menu::Entry::Item(id, english) => menu.append(&MenuItem::with_id(app, id, tray_menu::label(labels, id, english), true, None::<&str>)?)?,
+            tray_menu::Entry::Separator => menu.append(&PredefinedMenuItem::separator(app)?)?,
+        }
+    }
+    Ok(menu)
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app, &Default::default())?;
+    let mut tray = TrayIconBuilder::with_id("tray")
+        .tooltip("Nexis Overlay")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| on_tray_menu(app, event.id.as_ref()))
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                toggle_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon().cloned() {
+        tray = tray.icon(icon);
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+/// Show the main window at full size (not the compact champ-select view), for a page.
+fn show_main_full(app: &AppHandle) {
+    show_main(app);
+    if window::is_mini() {
+        if let Some(w) = main_window(app) {
+            window::set_mini(app, &w, false);
+            window::focus(&w);
+        }
+    }
+}
+
+fn on_tray_menu(app: &AppHandle, id: &str) {
+    match id {
+        "show" => toggle_main(app),
+        "hud" => toggle_hud(app),
+        "hud-edit" => hud::toggle_edit(app),
+        "scan" => run_scan(app.clone()),
+        // Pages open in the main window (shown first if hidden in the tray).
+        "overlays" | "settings" => {
+            show_main_full(app);
+            let _ = app.emit("navigate", id);
+        }
+        // The update check lives in the UI (GitHub releases); it shows the result.
+        "updates" => {
+            show_main_full(app);
+            let _ = app.emit("check-updates", ());
+        }
+        "data" => {
+            let _ = open_data_dir(app.clone());
+        }
+        "quit" => app.exit(0),
+        _ => {}
+    }
+}
+
+/// The UI's language changed (or it started): rebuild the tray menu with its labels.
+#[tauri::command]
+fn set_tray_labels(app: AppHandle, labels: std::collections::HashMap<String, String>) -> Result<(), String> {
+    let Some(tray) = app.tray_by_id("tray") else {
+        return Ok(()); // no tray on this PC
+    };
+    let menu = tray_menu(&app, &labels).map_err(|e| e.to_string())?;
+    tray.set_menu(Some(menu)).map_err(|e| e.to_string())
+}
+
 // ---------------------------------------------------------------- entry
 
 pub fn run() {
@@ -1157,35 +1236,12 @@ pub fn run() {
                 log::warn!("hotkey: {e}");
             }
 
-            let show = MenuItem::with_id(app, "show", "Show / Hide overlay", true, None::<&str>)?;
-            let hud_item = MenuItem::with_id(app, "hud", "Show / Hide in-game HUD", true, None::<&str>)?;
-            let edit = MenuItem::with_id(app, "hud-edit", "Edit HUD layout", true, None::<&str>)?;
-            let scan = MenuItem::with_id(app, "scan", "Scan augments now", true, None::<&str>)?;
-            let data = MenuItem::with_id(app, "data", "Open data folder", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Nexis", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &hud_item, &edit, &scan, &data, &quit])?;
-            TrayIconBuilder::with_id("tray")
-                .icon(app.default_window_icon().cloned().expect("icon"))
-                .tooltip("Nexis Overlay")
-                .menu(&menu)
-                .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => toggle_main(app),
-                    "scan" => run_scan(app.clone()),
-                    "hud" => toggle_hud(app),
-                    "hud-edit" => hud::toggle_edit(app),
-                    "data" => {
-                        let _ = open_data_dir(app.clone());
-                    }
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                        toggle_main(tray.app_handle());
-                    }
-                })
-                .build(app)?;
+            // Tray icon (English labels until the UI sends translated ones). Without a tray (no
+            // notification area, a shell that refuses icons) the app still runs: the hotkey and the
+            // taskbar keep working.
+            if let Err(e) = build_tray(app.handle()) {
+                diag::warn("app", format!("tray icon unavailable: {e}"));
+            }
 
             if let Some(w) = app.get_webview_window("main") {
                 // Starts hidden (tauri.conf.json) so it appears directly at its saved spot.
@@ -1240,6 +1296,7 @@ pub fn run() {
             reset_window,
             league_window_mode,
             get_fullscreen_exclusive,
+            set_tray_labels,
             diagnostics,
             open_data_dir,
             save_export,
