@@ -30,6 +30,7 @@ import {
   HudFadeRows,
   HudLookRows,
   HudToggleRow,
+  HudStatsGroup,
   HudWidgetsGroup,
   LevelArrowRow,
   LoadingTagsRow,
@@ -54,7 +55,7 @@ function HudPreview() {
   const data = useApp((st) => st.data);
   const hud = hudOf(s);
   const live = useHudModel();
-  const model = hudHasContent({ ...hud, collapsed: false }, live) && (live.path.length > 0 || !!live.next || !!live.shop) ? live : sampleHudModel(data);
+  const model = hudHasContent({ ...hud, collapsed: false }, live) && (live.path.length > 0 || !!live.next || !!live.shop) ? live : sampleHudModel(data, hud.bench);
   const shown = hudHasContent(hud, model) ? hud : { ...hud, showStats: true, order: hud.order.includes("stats") ? hud.order : [...hud.order, "stats" as const] };
   return (
     <div className="ov-prev-hud nl-tokens">
@@ -326,6 +327,7 @@ function HudOptions() {
         <HudLookRows look={look} />
       </Group>
       <HudWidgetsGroup />
+      <HudStatsGroup />
       <Group title="Behavior">
         <HudFadeRows />
       </Group>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Champion, PlayerState } from "../engine/types";
 import { damageSplit, nextSkill, pendingPoints, powerOf, shopOf } from "./hudLogic";
-import { HUD_DEFAULTS, HUD_WIDGETS, dragToFrac, fracToPx, hudFrac, hudPreset, moveWidget, normalizeHud, normalizeOrder, presetFrac } from "./hudSettings";
+import { BENCH_DEFAULTS, HUD_DEFAULTS, HUD_WIDGETS, dragToFrac, fracToPx, hudFrac, hudPreset, moveWidget, normalizeHud, normalizeOrder, presetFrac } from "./hudSettings";
 
 const SCREEN = { width: 1920, height: 1080 };
 const M = 14;
@@ -276,5 +276,18 @@ describe("existing HUDs keep their look", () => {
     expect(s.hud).toMatchObject({ showStats: false, slim: false, showBuildPath: true });
     const fresh = normalizeSettings({}, true);
     expect(fresh.hud).toMatchObject({ showStats: true, compact: true });
+  });
+});
+
+describe("stats box options", () => {
+  it("keep the original look for stored HUDs without them, and are read defensively", () => {
+    const old = normalizeHud({ showStats: true, compact: true });
+    expect(old.bench).toEqual(BENCH_DEFAULTS);
+    expect(old.bench).toMatchObject({ csm: true, gpm: true, kp: true, kda: true, vis: false, mode: "standard", compare: "game" });
+    const set = normalizeHud({ bench: { gpm: false, vis: true, mode: "detailed", compare: "champion" } });
+    expect(set.bench).toEqual({ ...BENCH_DEFAULTS, gpm: false, vis: true, mode: "detailed", compare: "champion" });
+    const junk = normalizeHud({ bench: { csm: "no", mode: "huge", compare: 3 } });
+    expect(junk.bench).toEqual(BENCH_DEFAULTS);
+    expect(normalizeHud({ bench: null }).bench).toEqual(BENCH_DEFAULTS);
   });
 });

@@ -7,7 +7,8 @@ import { actions, getState, useApp, type Settings } from "../app/store";
 import { isTauri, setHudPreview } from "../bridge";
 import { Kbd, Segmented, Toggle } from "../ui/controls";
 import { Icon } from "../ui/icons";
-import { BAR, HUD_HOVER_OPACITY, HUD_IDLE_OPACITY, HUD_OPACITY, HUD_SCALE, WIDGET_FLAG, activeHudPreset, hudOf, hudPreset, moveWidget, type HudPreset, type HudSettings, type HudWidget } from "./hudSettings";
+import type { BenchKey } from "../engine/benchmark";
+import { BAR, HUD_HOVER_OPACITY, HUD_IDLE_OPACITY, HUD_OPACITY, HUD_SCALE, WIDGET_FLAG, activeHudPreset, hudOf, hudPreset, moveWidget, type BenchMode, type HudBench, type HudPreset, type HudSettings, type HudWidget } from "./hudSettings";
 import { validDiscordAppId } from "./overlaysModel";
 import { Group, RangeRow, Row, ToggleRow, useDebounced } from "./settingsUi";
 import "./settings.css";
@@ -138,6 +139,66 @@ export function HudWidgetsGroup() {
           </div>
         ))}
       </div>
+    </Group>
+  );
+}
+
+/** Saves `settings.hud.bench` (merged onto the latest stored value). */
+export const updateBench = (patch: Partial<HudBench>) => updateHud({ bench: { ...hudOf(getState().settings).bench, ...patch } });
+
+const BENCH_ROWS: Array<{ key: BenchKey; title: string; hint?: string }> = [
+  { key: "csm", title: "CS per minute", hint: "Not shown in ARAM: Mayhem and Arena" },
+  { key: "gpm", title: "Gold per minute", hint: "Item gold per minute, counted the same way for everyone" },
+  { key: "kp", title: "Kill participation" },
+  { key: "kda", title: "KDA" },
+  { key: "vis", title: "Vision per minute", hint: "Your vision score per minute, compared with your own games only: other players' vision isn't on the scoreboard" },
+];
+
+/** The stats box (the Minimal look): which stats, how much detail, and what they're compared with. */
+export function HudStatsGroup() {
+  const hud = hudOf(useApp((st) => st.settings));
+  const b = hud.bench;
+  return (
+    <Group title="Stats box" note={hud.showStats ? undefined : "Turn on Stats in What it shows to see it in game."}>
+      <Row
+        title="Detail"
+        hint={b.mode === "simple" ? "Your number with an arrow: up when ahead, down when behind" : b.mode === "detailed" ? "You, the average and the difference" : "You and the average"}
+      >
+        <Segmented<BenchMode>
+          size="sm"
+          label={tr("Stats box detail")}
+          value={b.mode}
+          onChange={(mode) => updateBench({ mode })}
+          options={[
+            { value: "simple", label: "Simple" },
+            { value: "standard", label: "Standard" },
+            { value: "detailed", label: "Detailed" },
+          ]}
+        />
+      </Row>
+      <Row
+        title="Compare with"
+        hint={
+          b.compare === "champion"
+            ? "Your average on this champion in this mode, from your match history (3+ games). With fewer games, the game average."
+            : "The average of the other players in this game (scoreboard)"
+        }
+        tip="Your champion average comes from games Nexis recorded or imported. Each stat needs 3 games with that stat; until then the box uses the game average and marks it."
+      >
+        <Segmented<HudBench["compare"]>
+          size="sm"
+          label={tr("Compare with")}
+          value={b.compare}
+          onChange={(compare) => updateBench({ compare })}
+          options={[
+            { value: "game", label: "This game" },
+            { value: "champion", label: "Your champion" },
+          ]}
+        />
+      </Row>
+      {BENCH_ROWS.map((r) => (
+        <ToggleRow key={r.key} sub checked={b[r.key]} onChange={(v) => updateBench({ [r.key]: v })} title={r.title} hint={r.hint} />
+      ))}
     </Group>
   );
 }
