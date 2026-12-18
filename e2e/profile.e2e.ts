@@ -11,11 +11,25 @@ type Rec = Record<string, unknown> & { id: string };
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
+/**
+ * "Now" for these tests: today at noon local time, with the page's clock pinned to it. Games a few
+ * minutes or a day ago then always land on the same days, whatever time the tests run (just after
+ * midnight they used to fall into an extra day group).
+ */
+const NOW = (() => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  return d.getTime();
+})();
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+});
+
 /** A recorded game `ago` ms before now. */
 function rec(id: string, ago: number, o: Partial<Rec> = {}): Rec {
   return {
     id,
-    date: new Date(Date.now() - ago).toISOString(),
+    date: new Date(NOW - ago).toISOString(),
     champion: "Ahri",
     result: "Win",
     kills: 6,
