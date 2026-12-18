@@ -473,6 +473,10 @@
   color: var(--text);
   white-space: nowrap;
 }
+.pf-stat-players {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 .pf-stats-note {
   grid-column: 1 / -1;
   margin: 0;

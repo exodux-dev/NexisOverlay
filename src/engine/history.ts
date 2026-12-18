@@ -1,4 +1,5 @@
 import { patchOf, STAT_KEYS } from "./profile";
+import { normalizePlayers } from "./eogStats";
 import { normalizeTimeline } from "./timeline";
 import type { ChampionStats, MatchRecord, WinStat } from "./types";
 
@@ -121,13 +122,27 @@ export function trimHistory(history: MatchRecord[]): MatchRecord[] {
   });
 }
 
-/** A stored record with its timeline validated (dropped when malformed), so views can trust it. */
+/** A stored record with its timeline and players validated (dropped when malformed), so views can trust it. */
 export function withValidTimeline(m: MatchRecord): MatchRecord {
-  if (!m || typeof m !== "object" || m.timeline === undefined) return m;
-  const timeline = normalizeTimeline(m.timeline);
-  if (timeline) return { ...m, timeline };
-  const { timeline: _drop, ...rest } = m;
-  return rest;
+  if (!m || typeof m !== "object") return m;
+  let out = m;
+  if (m.timeline !== undefined) {
+    const timeline = normalizeTimeline(m.timeline);
+    if (timeline) out = { ...out, timeline };
+    else {
+      const { timeline: _drop, ...rest } = out;
+      out = rest;
+    }
+  }
+  if (m.players !== undefined) {
+    const players = normalizePlayers(m.players);
+    if (players) out = { ...out, players };
+    else {
+      const { players: _drop, ...rest } = out;
+      out = rest;
+    }
+  }
+  return out;
 }
 
 /** Known end-of-game stats in an imported record (others are dropped). */
@@ -189,6 +204,7 @@ export function parseHistoryImport(raw: unknown): HistoryImport {
       ...(typeof o.patch === "string" && patchOf(o.patch) ? { patch: patchOf(o.patch) } : {}),
       ...(num(o.teamKills) !== undefined && num(o.teamKills)! > 0 ? { teamKills: Math.round(num(o.teamKills)!) } : {}),
       ...statsOf(o.stats),
+      ...(normalizePlayers(o.players) ? { players: normalizePlayers(o.players) } : {}),
     });
   }
   return { records, invalid };

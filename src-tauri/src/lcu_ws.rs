@@ -14,7 +14,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::header::{HeaderValue, AUTHORIZATION, SEC_WEBSOCKET_PROTOCOL};
 use tokio_tungstenite::tungstenite::Message;
@@ -166,15 +166,30 @@ async fn session(app: &AppHandle, creds: &Credentials, mut ws: Socket) -> String
                 let phase = event.resource().unwrap_or(Value::Null);
                 live::client_info_update(app, |f| f.phase(phase));
             }
-            // Queue picked / game finished: re-read the gameflow (queue, mode) right away.
-            Some(Topic::Lobby | Topic::EndOfGame) if last_refresh.map(|t| t.elapsed() >= REFRESH_MIN_GAP).unwrap_or(true) => {
-                last_refresh = Some(Instant::now());
-                if let Ok(flow) = lcu::get_json(&live::local_client(), creds, "/lol-gameflow/v1/session").await {
-                    live::client_info_update(app, |f| f.gameflow(flow));
+            // End-of-game stats (everyone's damage, gold, vision… as the client's stats screen shows
+            // them): passed on as-is for the post-game Stats view.
+            Some(Topic::EndOfGame) => {
+                if let Some(block) = event.resource() {
+                    let _ = app.emit("eog-stats", block);
                 }
+                refresh_gameflow(app, creds, &mut last_refresh).await;
             }
-            Some(Topic::Lobby | Topic::EndOfGame) | None => {}
+            // Queue picked: re-read the gameflow (queue, mode) right away.
+            Some(Topic::Lobby) => refresh_gameflow(app, creds, &mut last_refresh).await,
+            None => {}
         }
+    }
+}
+
+/// Re-read the gameflow (queue, mode) after a lobby change or a finished game, at most every
+/// `REFRESH_MIN_GAP`.
+async fn refresh_gameflow(app: &AppHandle, creds: &Credentials, last_refresh: &mut Option<Instant>) {
+    if last_refresh.is_some_and(|t| t.elapsed() < REFRESH_MIN_GAP) {
+        return;
+    }
+    *last_refresh = Some(Instant::now());
+    if let Ok(flow) = lcu::get_json(&live::local_client(), creds, "/lol-gameflow/v1/session").await {
+        live::client_info_update(app, |f| f.gameflow(flow));
     }
 }
 

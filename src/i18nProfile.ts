@@ -55,10 +55,30 @@ export const DICT_PROFILE: Record<string, [string, string]> = {
     "Aún no hay suficientes partidas anteriores con este campeón para comparar (hacen falta 2), o nada destacó.",
     "Ainda não há partidas anteriores suficientes com este campeão para comparar (são necessárias 2), ou nada se destacou.",
   ],
-  "Damage, gold and vision come from the League client's end-of-game stats. They're filled in for games imported with Import past games.": [
-    "El daño, el oro y la visión vienen de las estadísticas de fin de partida del cliente de League. Se rellenan en las partidas importadas con Importar partidas anteriores.",
-    "Dano, ouro e visão vêm das estatísticas de fim de partida do cliente do League. Eles são preenchidos nas partidas importadas com Importar partidas anteriores.",
+  "Damage, gold and vision come from the League client's end-of-game stats. They're filled in when the client is open after the game, and for games imported with Import past games.": [
+    "El daño, el oro y la visión vienen de las estadísticas de fin de partida del cliente de League. Se rellenan cuando el cliente está abierto al terminar la partida, y en las partidas importadas con Importar partidas anteriores.",
+    "Dano, ouro e visão vêm das estatísticas de fim de partida do cliente do League. Eles são preenchidos quando o cliente está aberto depois da partida, e nas partidas importadas com Importar partidas anteriores.",
   ],
+  // Every player's end-of-game stats (post-game summary → Stats, match page → Stats)
+  Summary: ["Resumen", "Resumo"],
+  "Post-game sections": ["Secciones del fin de partida", "Seções do pós-jogo"],
+  "All players": ["Todos los jugadores", "Todos os jogadores"],
+  "Every player's end-of-game stats": ["Estadísticas de fin de partida de cada jugador", "Estatísticas de fim de partida de cada jogador"],
+  "Best of each row in bold. From the League client's end-of-game stats.": [
+    "Lo mejor de cada fila, en negrita. De las estadísticas de fin de partida del cliente de League.",
+    "O melhor de cada linha em negrito. Das estatísticas de fim de partida do cliente do League.",
+  ],
+  "Waiting for the League client's end-of-game stats. They show here once the client has them.": [
+    "Esperando las estadísticas de fin de partida del cliente de League. Aparecen aquí en cuanto el cliente las tenga.",
+    "Aguardando as estatísticas de fim de partida do cliente do League. Elas aparecem aqui assim que o cliente as tiver.",
+  ],
+  "Every player's stats come from the League client's end-of-game stats, which weren't saved for this game.": [
+    "Las estadísticas de cada jugador vienen de las de fin de partida del cliente de League, que no se guardaron para esta partida.",
+    "As estatísticas de cada jogador vêm das de fim de partida do cliente do League, que não foram salvas para esta partida.",
+  ],
+  Placement: ["Posición", "Colocação"],
+  "Shielding on teammates": ["Escudos a aliados", "Escudos em aliados"],
+  "Other duo": ["Otro dúo", "Outra dupla"],
   "Open this game's page in Profile": ["Abrir la página de esta partida en Perfil", "Abrir a página desta partida no Perfil"],
   "View in Profile": ["Ver en Perfil", "Ver no Perfil"],
   Yes: ["Sí", "Sim"],

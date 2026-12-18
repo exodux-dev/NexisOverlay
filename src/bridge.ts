@@ -139,6 +139,7 @@ interface LcuMock {
   applyRunes?: (args: { name: string; primary: number; sub: number; perks: number[] }) => void | Promise<void>;
   applyItemSet?: (args: { championKey: number; title: string; blocksJson: string }) => void | Promise<void>;
   matchHistory?: (args: { beg: number; end: number }) => unknown;
+  eogStats?: () => unknown;
 }
 const lcuMock = (): LcuMock | undefined => (typeof window !== "undefined" ? (window as { __NEXIS_LCU__?: LcuMock }).__NEXIS_LCU__ : undefined);
 const NEEDS_DESKTOP = "Importing to League needs the Nexis desktop app.";
@@ -154,6 +155,14 @@ export async function lcuMatchHistory(beg: number, end: number): Promise<unknown
   const mock = lcuMock()?.matchHistory;
   if (!mock) throw new Error("Importing past games needs the Nexis desktop app.");
   return mock({ beg, end });
+}
+
+/** The last game's end-of-game stats block from the League client (raw JSON, read-only). */
+export async function lcuEogStats(): Promise<unknown> {
+  if (isTauri) return tauriInvoke<unknown>("lcu_eog_stats");
+  const mock = lcuMock()?.eogStats;
+  if (!mock) throw new Error(NEEDS_DESKTOP);
+  return mock();
 }
 
 export async function lcuApplyRunes(name: string, primary: number, sub: number, perks: number[]): Promise<void> {

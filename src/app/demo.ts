@@ -8,7 +8,7 @@ import { findChampion, findItem } from "../engine/staticData";
 import type { PlayerProfile, RecentGame } from "../engine/sources/opggProfile";
 import type { StatCard } from "../engine/statPicks";
 import type { GameTimeline } from "../engine/timeline";
-import type { GameSnapshot, MatchRecord, PlayerItem, PlayerState, StaticData } from "../engine/types";
+import type { GameSnapshot, MatchPlayer, MatchRecord, PlayerItem, PlayerState, StaticData } from "../engine/types";
 import type { ChampSelectRaw, DemoKit, DemoPick, DemoStage } from "./store";
 
 interface DemoPlayer {
@@ -206,6 +206,30 @@ const STAT_CARDS: StatCard[] = [
 
 export const DEMO_RECORD_ID = "demo-postgame";
 
+/**
+ * Everyone's end-of-game stats for the sample game (as the League client's stats block gives them):
+ * the final scores, with damage, gold… made up per role.
+ */
+const DEMO_STATS: Array<Omit<MatchPlayer, "ch" | "n" | "t" | "me">> = [
+  // You (Ahri), then your team, then the enemy team (same order as ALLIES / ENEMIES).
+  { k: 9, d: 3, a: 14, dmg: 38_420, taken: 21_310, heal: 4_120, gold: 14_350, cs: 96, vision: 14, cc: 21, multi: 3, level: 18 },
+  { k: 11, d: 5, a: 9, dmg: 41_950, taken: 18_720, heal: 6_840, gold: 15_120, cs: 112, vision: 11, cc: 4, multi: 2, level: 18 },
+  { k: 2, d: 6, a: 24, dmg: 12_380, taken: 44_910, heal: 2_210, shield: 9_640, gold: 10_980, cs: 31, vision: 22, cc: 64, multi: 1, level: 17 },
+  { k: 7, d: 7, a: 11, dmg: 30_110, taken: 47_380, heal: 12_570, gold: 13_420, cs: 88, vision: 9, cc: 28, multi: 2, level: 18 },
+  { k: 1, d: 4, a: 21, dmg: 26_740, taken: 14_060, heal: 1_380, shield: 14_210, gold: 11_640, cs: 54, vision: 18, cc: 47, multi: 1, level: 17 },
+  { k: 0, d: 5, a: 15, dmg: 9_870, taken: 19_440, heal: 24_310, gold: 9_920, cs: 28, vision: 19, cc: 33, multi: 0, level: 16 },
+  { k: 8, d: 7, a: 6, dmg: 33_260, taken: 49_830, heal: 15_920, gold: 13_870, cs: 91, vision: 8, cc: 12, multi: 2, level: 18 },
+  { k: 6, d: 6, a: 7, dmg: 35_410, taken: 31_640, heal: 18_770, gold: 13_190, cs: 84, vision: 10, cc: 6, multi: 2, level: 18 },
+  { k: 9, d: 8, a: 3, dmg: 29_880, taken: 24_150, heal: 2_640, gold: 13_560, cs: 79, vision: 12, cc: 0, multi: 2, level: 18 },
+  { k: 2, d: 6, a: 13, dmg: 18_330, taken: 52_270, heal: 3_480, gold: 11_210, cs: 47, vision: 15, cc: 71, multi: 1, level: 17 },
+];
+
+function demoPlayers(data: StaticData): MatchPlayer[] {
+  const ch = (p: DemoPlayer) => findChampion(data, p.champ)?.id ?? p.champ;
+  const all = [ME, ...ALLIES, ...ENEMIES];
+  return all.map((p, i) => ({ ch: ch(p), n: p.name, t: i <= ALLIES.length ? 100 : 200, ...(i === 0 ? { me: 1 as const } : {}), ...DEMO_STATS[i] }));
+}
+
 /** A finished game for the post-game summary (shown only, never added to History). */
 function demoPostGame(data: StaticData): MatchRecord {
   const final = ["Luden's Echo", "Sorcerer's Shoes", "Shadowflame", "Rabadon's Deathcap", "Zhonya's Hourglass"];
@@ -242,6 +266,7 @@ function demoPostGame(data: StaticData): MatchRecord {
     enemies: ENEMIES.map((p) => findChampion(data, p.champ)?.id ?? p.champ),
     gameMode: "KIWI",
     teamKills: 30,
+    players: demoPlayers(data),
     ...(patchOf(data.version) ? { patch: patchOf(data.version) } : {}),
     timeline,
   };

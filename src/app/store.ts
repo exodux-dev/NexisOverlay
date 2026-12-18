@@ -31,6 +31,7 @@ import { NEW_TRACKER, stepPick, type PickTracker } from "../engine/pickDetect";
 import { decodeBuild } from "../engine/shareCode";
 import { pickUpdate, shownUpdate, type ReleaseLite, type UpdateOffer } from "../engine/update";
 import { fetchClientGames, parseClientHistory, sameGame } from "../engine/clientHistory";
+import { eogRecordIndex, parseEogBlock, withEog, type EogGame } from "../engine/eogStats";
 import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, sourcesForMode, type DataSourceId, type SourceResolution } from "../engine/dataSource";
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
@@ -1712,6 +1713,56 @@ async function saveGameRecord(rec: MatchRecord) {
   set({ history, postGame: state.settings.showPostGame ? rec : null });
   await bridge.saveHistory(history);
   if (state.settings.showPostGame) void bridge.showOverlay();
+  // End-of-game stats that came in before the record: add them now; else read them in a moment.
+  const early = pendingEog && Date.now() - pendingEog.at < 10 * 60_000 ? pendingEog.eog : undefined;
+  if (!(early && (await attachEog(early)))) void readEogStats(rec.id);
+}
+
+// ------------------------------------------------------------------ end-of-game stats (everyone)
+
+/** End-of-game stats that arrived before their game was recorded. */
+let pendingEog: { eog: EogGame; at: number } | null = null;
+
+function onEogStats(raw: unknown) {
+  if (currentView !== "main" || !state.data) return;
+  const eog = parseEogBlock(raw, state.data.championsByKey);
+  if (!eog || eog.remake) return;
+  void attachEog(eog).then((done) => {
+    if (!done) pendingEog = { eog, at: Date.now() };
+  });
+}
+
+/** Add the game's players to its record (and the open post-game summary). False: no such game. */
+async function attachEog(eog: EogGame): Promise<boolean> {
+  const i = eogRecordIndex(state.history, eog);
+  if (i < 0) return false;
+  const rec = withEog(state.history[i], eog);
+  const history = state.history.slice();
+  history[i] = rec;
+  pendingEog = null;
+  set({ history, ...(state.postGame?.id === rec.id ? { postGame: rec } : {}) });
+  await bridge.saveHistory(history);
+  return true;
+}
+
+/**
+ * The push event can be missed (the client's event socket down): read the stats block a few times
+ * after the game is recorded, until the record has its players (read-only GET).
+ */
+async function readEogStats(id: string) {
+  for (const wait of [20_000, 40_000, 60_000]) {
+    await new Promise((r) => setTimeout(r, wait));
+    const rec = state.history.find((m) => m.id === id);
+    if (!rec || rec.players?.length) return;
+    const data = state.data;
+    if (!data) continue;
+    try {
+      const eog = parseEogBlock(await bridge.lcuEogStats(), data.championsByKey);
+      if (eog && !eog.remake && (await attachEog(eog))) return;
+    } catch {
+      /* no stats block yet, or the client is closed */
+    }
+  }
 }
 
 /**
@@ -2269,6 +2320,8 @@ export async function init(view: "main" | "hud" = "main") {
       .catch(() => {});
     // Tray menu → Check for updates: a found update shows its prompt, anything else a toast.
     await bridge.on("check-updates", () => void checkUpdatesFromTray());
+    // The League client's end-of-game stats (everyone's damage, gold…): added to the game's record.
+    await bridge.on<unknown>("eog-stats", (raw) => onEogStats(raw));
   }
 }
 
