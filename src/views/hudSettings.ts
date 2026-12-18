@@ -1,6 +1,8 @@
 // In-game mini HUD layout options (settings.hud). Read defensively so older settings files
 // (and a store that doesn't type `hud` yet) still get a complete, valid object.
 
+import type { BenchCompare, BenchKey } from "../engine/benchmark";
+
 export type HudPosition = "top-right" | "top-left" | "right-middle" | "bottom-left";
 
 /** HUD widgets, drawn top to bottom in `order`. */
@@ -67,6 +69,33 @@ export interface HudSettings {
   hoverOpacity: number;
   /** Where the other overlay pieces sit (set in the on-screen layout editor). */
   layout: HudLayout;
+  /** The stats box: which stats, how much detail, and what they're compared with. */
+  bench: HudBench;
+}
+
+/**
+ * Stats box options. `mode`: "simple" = your number with an up / down arrow, "standard" = you / avg
+ * (the original look), "detailed" = you / avg / difference. `compare`: the other players in this
+ * game, or your own average on this champion (falls back to the game when you have too few games).
+ */
+export type BenchMode = "simple" | "standard" | "detailed";
+export type HudBench = Record<BenchKey, boolean> & { mode: BenchMode; compare: BenchCompare };
+export const BENCH_DEFAULTS: HudBench = { csm: true, gpm: true, kp: true, kda: true, vis: false, mode: "standard", compare: "game" };
+
+/** Stored (possibly missing / partial) `hud.bench` with defaults applied (keeps the original look). */
+export function normalizeBench(raw: unknown): HudBench {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const D = BENCH_DEFAULTS;
+  const b = (k: BenchKey) => (typeof r[k] === "boolean" ? (r[k] as boolean) : D[k]);
+  return {
+    csm: b("csm"),
+    gpm: b("gpm"),
+    kp: b("kp"),
+    kda: b("kda"),
+    vis: b("vis"),
+    mode: r.mode === "simple" || r.mode === "detailed" ? r.mode : "standard",
+    compare: r.compare === "champion" ? "champion" : "game",
+  };
 }
 
 /**
@@ -148,6 +177,7 @@ export const HUD_DEFAULTS: HudSettings = {
   hoverMode: "off",
   hoverOpacity: 0.25,
   layout: LAYOUT_DEFAULTS,
+  bench: BENCH_DEFAULTS,
 };
 
 export const HUD_SCALE = { min: 0.7, max: 1.6 } as const;
@@ -283,6 +313,7 @@ export function normalizeHud(raw: unknown): HudSettings {
     hoverMode: r.hoverMode === "fade" || r.hoverMode === "hide" ? r.hoverMode : "off",
     hoverOpacity: clampNum(r.hoverOpacity, HUD_HOVER_OPACITY.min, HUD_HOVER_OPACITY.max, HUD_DEFAULTS.hoverOpacity),
     layout: normalizeLayout(r.layout),
+    bench: normalizeBench(r.bench),
   };
 }
 

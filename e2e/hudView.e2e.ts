@@ -2,7 +2,7 @@
 // game data or runs the engine itself.
 
 import type { Page } from "@playwright/test";
-import { emit, expect, liveGame, storeValue, test } from "./support";
+import { MIGRATED, act, emit, expect, liveGame, storeValue, test } from "./support";
 
 /** Every request the page makes (external hosts and dev-server modules). */
 function recordRequests(page: Page): string[] {
@@ -25,7 +25,7 @@ test("HUD layer renders a pushed view without loading game data or the engine", 
     threats: [],
     augments: [],
     canShop: true,
-    stats: [{ key: "kda", label: "KDA", mine: 3, avg: 2, mineText: "3.0", avgText: "2.0", tone: "up" }],
+    stats: [{ key: "kda", label: "KDA", mine: "3.0", avg: "2.0", diff: "+1.0", tone: "up" }],
     next: { item: { id: 3089, name: "Rabadon's Deathcap", icon: "" }, affordable: true, costLeft: 3600, missingGold: 0 },
     skill: { max: ["Q", "E", "W"], start: ["Q", "E", "W"], pending: 1, levelUp: "Q" },
   };
@@ -112,4 +112,28 @@ test("a reloaded HUD layer asks for the whole view again", async ({ start, conte
   await expect(hud.locator(".nl-stats")).toContainText("KDA");
   await hud.reload();
   await expect(hud.locator(".nl-stats")).toContainText("KDA");
+});
+
+test("stats box options: only the stats switched on are sent, in the chosen detail, labelled", async ({ start, context }) => {
+  const hudSettings = { idleDim: false, bench: { mode: "detailed", gpm: false, vis: true, compare: "champion" } };
+  const page = await start({ settings: { ...MIGRATED, hud: hudSettings } });
+  const hud = await context.newPage();
+  await hud.goto("/?view=hud");
+  await emit(page, "live-game", liveGame());
+  const box = hud.locator(".nl-stats");
+  await expect(box).toContainText("KDA");
+  // Mayhem: no CS/min; gold/min switched off; vision on (your own number only: no games yet).
+  await expect(box.locator("[data-stat]")).toHaveText([/KP/, /KDA/, /VIS/]);
+  await expect(box.locator('[data-stat="kda"] .nl-stats-diff')).toHaveText(/^[+−±]/);
+  await expect(box.locator('[data-stat="vis"] .nl-stats-avg')).toHaveText("–");
+  // Too few games on Ahri: the game average, and the box says so.
+  await expect(box.locator(".nl-stats-note")).toContainText("3+ games on Ahri needed");
+  // The layer only got those rows (no level, no gold/min).
+  expect(await storeValue<string[]>(hud, "(s) => s.view.model.stats.map((r) => r.key)")).toEqual(["kp", "kda", "vis"]);
+  // Simple: your number and an arrow, no average column.
+  await act(page, "updateSettings", { hud: { ...(await storeValue<Record<string, unknown>>(page, "(s) => s.settings.hud")), bench: { ...hudSettings.bench, mode: "simple", compare: "game" } } });
+  await expect(box.locator(".nl-stats-arrow")).not.toHaveCount(0);
+  await expect(box.locator(".nl-stats-avg")).toHaveCount(0);
+  await expect(box.locator(".nl-stats-note")).toHaveCount(0);
+  await expect(box.locator('[data-stat="kda"] .nl-stats-arrow')).toHaveText(/[▲▼•]/);
 });

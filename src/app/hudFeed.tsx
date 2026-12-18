@@ -36,7 +36,10 @@ export function useLayerView(): LayerView {
   const myAugments = useApp((s) => s.myAugments);
   const demoStage = useApp((s) => s.demoStage);
   const profiles = useApp((s) => s.scout.profiles);
-  const sample = useMemo(() => sampleHudModel(data), [data]);
+  // The layout editor's sample follows the stats box options (only the rows switched on).
+  const bench = useMemo(() => hudOf(settings).bench, [settings]);
+  const benchKey = JSON.stringify(bench);
+  const sample = useMemo(() => sampleHudModel(data, bench), [data, benchKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const { cardsRanked, statOfferRanked } = derived;
 
   const layerSettings = useMemo(() => layerSettingsFrom(settings), [settings]);

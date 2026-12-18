@@ -400,6 +400,8 @@ export interface Diagnostics {
   layerArea?: PixelRect | null;
   /** League in exclusive fullscreen (overlays can't draw over it), and the signal that showed it. */
   fullscreen?: { exclusive: boolean; signal?: string | null };
+  /** "Hide Nexis from screen recordings": the setting, whether this Windows supports it, the windows excluded. */
+  capturePrivacy?: { requested: boolean; supported?: boolean | null; excluded: string[]; build?: number | null; error?: string | null };
   storage: { writable: boolean; portable: boolean };
   platform: string;
 }

@@ -60,6 +60,8 @@ import {
   HudFadeRows,
   HudLookRows,
   HudToggleRow,
+  HideFromCaptureRow,
+  HudStatsGroup,
   HudWidgetsGroup,
   LevelArrowRow,
   LoadingTagsRow,
@@ -536,7 +538,7 @@ function HudSection() {
   const look = useHudLook();
   const view: HudSettings = { ...hud, scale: look.scale, opacity: look.opacity };
   const usingLive = hudHasContent({ ...hud, collapsed: false }, live) && (live.path.length > 0 || !!live.next || !!live.shop);
-  const model = usingLive ? live : sampleHudModel(data);
+  const model = usingLive ? live : sampleHudModel(data, hud.bench);
   const anyWidget = hud.order.some((w) => hud[WIDGET_FLAG[w]]);
   // One live preview: inline at the top on narrow windows, in a column beside the settings that
   // stays in view while you scroll on wide ones (CSS picks which one shows).
@@ -570,12 +572,14 @@ function HudSection() {
         </Row>
       </Group>
       <HudWidgetsGroup />
+      <HudStatsGroup />
       <Group title="Behavior">
         <HudFadeRows />
         <DeathShopRow />
         <PickReminderRow />
         <LevelArrowRow />
         <LoadingTagsRow />
+        <HideFromCaptureRow />
       </Group>
       <Advanced>
         <ToggleRow

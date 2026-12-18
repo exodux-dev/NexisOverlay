@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { useApp, useDerived } from "../app/store";
 import { findAugment } from "../engine/augments";
+import { benchStats, championBaseline, liveVisionPerMin } from "../engine/benchmark";
 import { farmPace } from "../engine/farm";
 import { liveStats } from "../engine/liveStats";
 import { findItem } from "../engine/staticData";
@@ -11,6 +12,7 @@ import { nextStackGoal } from "../data/stackGoals";
 import type { StaticData } from "../engine/types";
 import { damageSplit, nextSkill, pendingPoints, powerOf, shopOf } from "./hudLogic";
 import { hudItem, sampleModel, type HudModel } from "./MiniHud";
+import { BENCH_DEFAULTS, normalizeBench, type HudBench } from "./hudSettings";
 
 type Basic = "Q" | "W" | "E";
 
@@ -41,14 +43,33 @@ export function useHudModel(): HudModel {
     // Re-evaluated when CS changes or every 10 s of game time.
     [cs, Math.floor(gameTimeS / 10), gameMode, position], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const stats = useMemo(
+  const rawStats = useMemo(
     () => liveStats(game, data),
     // Recomputed when the scoreboard changes or every 10 s of game time (CS/min).
     [game?.me, game?.allies, game?.enemies, game?.loading, Math.floor(gameTimeS / 10), data], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // The stats box: only the stats switched on, against the game or your own champion average.
+  const storedBench = useApp((s) => (s.settings as { hud?: { bench?: unknown } }).hud?.bench);
+  const benchKey = JSON.stringify(storedBench ?? null);
+  const bench = useMemo(() => normalizeBench(storedBench), [benchKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const history = useApp((s) => s.history);
+  const baseId = derived.baseChampion?.id;
+  const baseName = derived.baseChampion?.name;
+  const baseline = useMemo(
+    () => (bench.compare === "champion" ? championBaseline(history, baseId, gameMode) : undefined),
+    [bench.compare, history, baseId, gameMode],
+  );
+  const vision = useMemo(
+    () => (bench.vis ? liveVisionPerMin(game) : undefined),
+    [bench.vis, game?.me.visionScore, game?.loading, Math.floor(gameTimeS / 10)], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const stats = useMemo(() => benchStats(rawStats, bench, baseline, vision), [rawStats, bench, baseline, vision]);
+  const statsVs = useMemo(
+    () => (bench.compare === "champion" && baseName && stats.length ? { champion: baseName, games: baseline?.games ?? 0 } : undefined),
+    [bench.compare, baseName, baseline, stats.length],
+  );
   const minute =
     game?.source === "live" ? Math.floor((game.gameTime ?? 0) / 60) : 0;
-  const baseId = derived.baseChampion?.id;
   const stack = useMemo(() => {
     if (!baseId) return undefined;
     const g = nextStackGoal(baseId, gameMode, minute);
@@ -141,6 +162,7 @@ export function useHudModel(): HudModel {
       power,
       farm,
       stats,
+      ...(statsVs ? { statsVs } : {}),
       stack,
       aphelios: game?.apheliosMain,
     };
@@ -161,13 +183,14 @@ export function useHudModel(): HudModel {
     power,
     farm,
     stats,
+    statsVs,
     stack,
     game?.apheliosMain,
   ]);
 }
 
 /** Sample content with real item / champion pictures (Settings preview, layout editor). */
-export function sampleHudModel(data: StaticData | null | undefined): HudModel {
+export function sampleHudModel(data: StaticData | null | undefined, bench: HudBench = BENCH_DEFAULTS): HudModel {
   return sampleModel(
     data
       ? {
@@ -178,5 +201,6 @@ export function sampleHudModel(data: StaticData | null | undefined): HudModel {
           champion: data.championsById.get("Lux"),
         }
       : undefined,
+    bench,
   );
 }

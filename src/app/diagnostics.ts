@@ -168,3 +168,24 @@ export function layerText(diag: Pick<Diagnostics, "gameWindow" | "layerArea">): 
   const state = [g.minimized ? "minimized" : "", g.foreground ? "in front" : "in the background", `${Math.round((g.dpi / 96) * 100)}% scale`].filter(Boolean).join(", ");
   return `game window ${rect(g.client)} (${state})`;
 }
+
+/** Settings → "Hide Nexis from screen recordings and screenshots", as applied by the backend. */
+export function capturePrivacyStatus(c: Diagnostics["capturePrivacy"]): StatusRow {
+  const label = "Hidden from screen captures";
+  if (!c?.requested) return { id: "capture", label, level: "off", value: "Off: recordings and screenshots include Nexis" };
+  if (c.error && !c.excluded.length)
+    return {
+      id: "capture",
+      label,
+      level: "warn",
+      value: c.supported === false ? "Not available on this Windows version" : "Couldn't hide the windows",
+      hint: c.supported === false ? "Needs Windows 10 2004 or newer. Recordings and screenshots still include Nexis." : c.error,
+    };
+  return {
+    id: "capture",
+    label,
+    level: c.error ? "warn" : "ok",
+    value: c.excluded.includes("hud") && c.excluded.includes("main") ? "On: the HUD and the Nexis window are left out" : c.excluded.includes("hud") ? "On: the HUD is left out" : "On: the Nexis window is left out",
+    hint: c.error ?? undefined,
+  };
+}

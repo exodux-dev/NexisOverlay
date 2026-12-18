@@ -36,7 +36,7 @@ import {
 import { useLayer } from "../app/layerStore";
 import * as bridge from "../bridge";
 import type { FarmPace } from "../engine/farm";
-import type { StatRow } from "../engine/liveStats";
+import type { BenchKey, HudStat } from "../engine/benchmark";
 import type { SkillKey } from "../engine/guide";
 import { APHELIOS_INFO } from "../data/aphelios";
 import type { ApheliosWeapon } from "../engine/live";
@@ -45,9 +45,11 @@ import { threatLevel } from "../engine/threatLevel";
 import type { AugmentRarity, Item } from "../engine/types";
 import type { DamageSplit, HudPower } from "./hudLogic";
 import {
+  BENCH_DEFAULTS,
   WIDGET_FLAG,
   deathView,
   hudFrac,
+  type HudBench,
   type HudSettings,
   type HudWidget,
 } from "./hudSettings";
@@ -117,8 +119,11 @@ export interface HudModel {
   power?: HudPower;
   /** Your CS per minute (scoreboard), with a role target on the Rift. */
   farm?: FarmPace;
-  /** You vs the game average (scoreboard): the Minimal stats table. */
-  stats: StatRow[];
+  /** You vs the game average (scoreboard) or your champion average: the Minimal stats table.
+   *  Only the stats switched on (Settings → stats box), already formatted. */
+  stats: HudStat[];
+  /** Comparing with your champion average: the champion and your games on it in this mode. */
+  statsVs?: { champion: string; games: number };
   /** Stacking champions: the next stack milestone to aim for by this game time (reference pace). */
   stack?: {
     name: string;
@@ -141,7 +146,7 @@ export interface SampleSource {
 }
 
 /** Representative content for the Settings preview / layout editor when no game is running. */
-export function sampleModel(src?: SampleSource): HudModel {
+export function sampleModel(src?: SampleSource, bench: HudBench = BENCH_DEFAULTS): HudModel {
   const get = (name: string, cost = 3000) => src?.item(name) ?? { id: -cost, name, cost, icon: "" };
   const names = [
     "Luden's Echo",
@@ -206,14 +211,28 @@ export function sampleModel(src?: SampleSource): HudModel {
     ],
     power: { team: -2100, lane: { label: "Mid", diff: 450, vs: "Zed" } },
     farm: { cs: 142, perMin: 7.1, target: 7, tone: "good" },
-    stats: [
-      { key: "csm", label: "CSM", mine: 7.2, avg: 6.2, mineText: "7.2", avgText: "6.2", tone: "up" },
-      { key: "gpm", label: "GPM", mine: 239, avg: 278, mineText: "239", avgText: "278", tone: "down" },
-      { key: "kp", label: "KP", mine: 0.42, avg: 0.48, mineText: "42%", avgText: "48%", tone: "down" },
-      { key: "kda", label: "KDA", mine: 3.5, avg: 2.1, mineText: "3.5", avgText: "2.1", tone: "up" },
-      { key: "lvl", label: "LVL", mine: 11, avg: 11, mineText: "11", avgText: "11", tone: "even" },
-    ],
+    ...sampleStats(bench, lux?.name ?? "Lux"),
   };
+}
+
+/** Sample stats-box rows: game average, or your champion average (6 games, vision included). */
+const SAMPLE_STATS: Array<{ key: BenchKey; label: string; mine: string; game?: [string, string, HudStat["tone"]]; champ: [string, string, HudStat["tone"]] }> = [
+  { key: "csm", label: "CSM", mine: "7.2", game: ["6.2", "+1.0", "up"], champ: ["6.8", "+0.4", "up"] },
+  { key: "gpm", label: "GPM", mine: "239", game: ["278", "−39", "down"], champ: ["251", "−12", "even"] },
+  { key: "kp", label: "KP", mine: "42%", game: ["48%", "−6%", "down"], champ: ["51%", "−9%", "down"] },
+  { key: "kda", label: "KDA", mine: "3.5", game: ["2.1", "+1.4", "up"], champ: ["2.9", "+0.6", "up"] },
+  { key: "vis", label: "VIS", mine: "0.9", champ: ["0.7", "+0.2", "up"] },
+];
+
+function sampleStats(bench: HudBench, champion: string): Pick<HudModel, "stats" | "statsVs"> {
+  const champ = bench.compare === "champion";
+  const stats = SAMPLE_STATS.filter((r) => bench[r.key]).map((r): HudStat => {
+    const vs = champ ? r.champ : r.game;
+    return vs
+      ? { key: r.key, label: r.label, mine: r.mine, avg: vs[0], diff: vs[1], tone: vs[2], ...(champ ? { champ: true as const } : {}) }
+      : { key: r.key, label: r.label, mine: r.mine, tone: "even" };
+  });
+  return { stats, ...(champ ? { statsVs: { champion, games: 6 } } : {}) };
 }
 
 // ------------------------------------------------------------------ hover cards
@@ -534,7 +553,7 @@ export function HudCard({
   const slim = hud.slim && !c;
   const sections = hud.order
     .filter((w) => hud[WIDGET_FLAG[w]] && widgetHasContent(w, model, slim))
-    .map((w) => [w, renderWidget(w, model, c)] as const)
+    .map((w) => [w, renderWidget(w, model, c, hud.bench)] as const)
     .filter(([, el]) => el);
 
   return (
@@ -566,7 +585,7 @@ export function HudCard({
   );
 }
 
-function renderWidget(w: HudWidget, m: HudModel, c: boolean): ReactNode {
+function renderWidget(w: HudWidget, m: HudModel, c: boolean, bench: HudBench): ReactNode {
   switch (w) {
     case "shop":
       return <ShopWidget m={m} c={c} />;
@@ -589,7 +608,7 @@ function renderWidget(w: HudWidget, m: HudModel, c: boolean): ReactNode {
     case "farm":
       return m.farm ? <FarmWidget f={m.farm} c={c} /> : null;
     case "stats":
-      return m.stats.length ? <StatsWidget m={m} /> : null;
+      return m.stats.length ? <StatsWidget m={m} bench={bench} /> : null;
   }
 }
 
@@ -975,10 +994,11 @@ function ThreatWidget({ m, c }: { m: HudModel; c: boolean }) {
 }
 
 /**
- * The Minimal look: one small table — your number next to the game average (green ahead, red
- * behind), plus your next buy and the skill to level when there is one.
+ * The Minimal look: one small table — your number against the game average or your own champion
+ * average (green ahead, red behind), plus your next buy and the skill to level when there is one.
+ * Simple: your number and an arrow. Standard: you / avg. Detailed: you / avg / difference.
  */
-function StatsWidget({ m }: { m: HudModel }) {
+function StatsWidget({ m, bench = BENCH_DEFAULTS }: { m: HudModel; bench?: HudBench }) {
   // The finished item you're building toward, not the component that leads to it: its price when
   // you can buy it, else the gold still missing. A shop buy only when there's no item to aim for.
   const n = m.next;
@@ -986,22 +1006,48 @@ function StatsWidget({ m }: { m: HudModel }) {
     ? { name: n.item.name, icon: n.item.icon, cost: n.affordable || n.goldUnknown ? fmtGold(n.costLeft) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
     : m.shop?.buyNow[0];
   const lvl = m.skill?.pending && m.skill.levelUp ? m.skill.levelUp : undefined;
+  const rows = m.stats.filter((r) => bench[r.key] !== false);
+  const mode = bench.mode;
+  const champ = rows.some((r) => r.champ);
+  // Comparing with your champion average, but some rows had too few games: those use the game's.
+  const starred = (r: HudStat) => champ && !!r.avg && !r.champ;
+  const vs = champ ? t("your avg") : t("avg");
+  const head = mode === "simple" ? t(champ ? "vs your avg" : "vs avg") : mode === "detailed" ? `${t("you")} / ${vs} / ±` : `${t("you")} / ${vs}`;
+  const note = bench.compare === "champion" && m.statsVs
+    ? champ
+      ? tf("vs your {n} {champ} games", { n: m.statsVs.games, champ: m.statsVs.champion }) + (rows.some(starred) ? ` · * ${t("game avg")}` : "")
+      : tf("game avg · {n}+ games on {champ} needed", { n: 3, champ: m.statsVs.champion })
+    : undefined;
   return (
-    <div className="nl-stats">
+    <div className={`nl-stats nl-stats-${mode}`}>
       <div className="nl-stats-head">
         <span className="nl-stats-brand">NEXIS</span>
-        <span className="nl-stats-vs">{t("you")} / {t("avg")}</span>
+        <span className="nl-stats-vs">{head}</span>
       </div>
-      {m.stats.filter((r) => r.key !== "lvl").map((r) => (
-        <div key={r.key} className="nl-stats-row">
-          <span className="nl-stats-label">{r.label}</span>
-          <span className="nl-stats-val">
-            <b className={`nl-st-${r.tone}`}>{r.mineText}</b>
-            <span className="nl-stats-sep">/</span>
-            <span className="nl-stats-avg">{r.avgText}</span>
+      {rows.map((r) => (
+        <div key={r.key} className="nl-stats-row" data-stat={r.key}>
+          <span className="nl-stats-label">
+            {r.label}
+            {starred(r) && <span className="nl-stats-star">*</span>}
           </span>
+          {mode === "simple" ? (
+            <span className="nl-stats-val">
+              <b className={`nl-st-${r.avg ? r.tone : "even"}`}>{r.mine}</b>
+              <span className={`nl-stats-arrow nl-st-${r.tone}`} aria-hidden="true">
+                {!r.avg ? "" : r.tone === "up" ? "▲" : r.tone === "down" ? "▼" : "•"}
+              </span>
+            </span>
+          ) : (
+            <span className="nl-stats-val">
+              <b className={`nl-st-${r.avg ? r.tone : "even"}`}>{r.mine}</b>
+              <span className="nl-stats-sep">/</span>
+              <span className="nl-stats-avg">{r.avg ?? "–"}</span>
+              {mode === "detailed" && <span className={`nl-stats-diff nl-st-${r.tone}`}>{r.diff ?? ""}</span>}
+            </span>
+          )}
         </div>
       ))}
+      {note && <div className="nl-stats-note">{note}</div>}
       {buy && (
         <div className="nl-stats-row nl-stats-extra">
           <span className="nl-stats-label">{t("BUY")}</span>

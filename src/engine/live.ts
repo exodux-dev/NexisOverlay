@@ -14,7 +14,8 @@ interface LivePlayerRaw {
   position?: string;
   level: number;
   items: Array<{ itemID: number; displayName: string }>;
-  scores: { kills: number; deaths: number; assists: number; creepScore?: number };
+  /** `wardScore`: vision score. Read for you only (see parseLiveGame). */
+  scores: { kills: number; deaths: number; assists: number; creepScore?: number; wardScore?: number };
   isDead?: boolean;
   /** Seconds until respawn (Live Client API), while dead. */
   respawnTimer?: number;
@@ -106,6 +107,10 @@ export function parseLiveGame(raw: AllGameDataRaw, data: StaticData | null, meHi
   // Your level: the scoreboard list (allPlayers) can lag a level behind; activePlayer.level is
   // what the game shows on your portrait. Without this the HUD misses a freshly earned skill point.
   if (matched && typeof active.level === "number" && active.level > me.level && active.level <= 18) me.level = active.level;
+  // Your own vision score only (the HUD's vision/min). Other players' vision isn't on the in-game
+  // scoreboard, so it isn't kept.
+  const myWards = players[mapped.indexOf(me)]?.scores?.wardScore;
+  if (typeof myWards === "number" && Number.isFinite(myWards) && myWards >= 0) me.visionScore = myWards;
   const end = raw.events?.Events?.find((e) => e.EventName === "GameEnd");
   const tower = raw.events?.Events?.find((e) => e.EventName === "TurretKilled" && typeof e.EventTime === "number");
   const ab = active.abilities;

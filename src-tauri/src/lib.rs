@@ -11,6 +11,7 @@
 mod autostart;
 mod backoff;
 mod capture;
+mod capture_privacy;
 mod diag;
 mod discord;
 mod fullscreen;
@@ -777,6 +778,7 @@ fn save_settings(app: AppHandle, settings: Value, background: Option<bool>, merg
         *cur = next;
     }
     sync_hud_visibility(&app);
+    capture_privacy::apply(&app);
     let errors = apply_hotkeys(&app);
     let _ = app.emit("settings-changed", ());
     Ok(errors)
@@ -929,6 +931,7 @@ fn diagnostics(app: AppHandle) -> Value {
         "preview": HUD_PREVIEW.load(Ordering::Relaxed),
         "suspended": HUD_SUSPENDED.load(Ordering::Relaxed),
     });
+    v["capturePrivacy"] = json!(capture_privacy::status());
     v["augment"] = json!({
         "autoDetect": state.auto_detect(),
         "modeHasAugments": state.augments_possible(),
@@ -1220,6 +1223,8 @@ pub fn run() {
                 }
             }
             diag::init_file(&store::data_dir(&handle));
+            // Every window exists now (the HUD layer from tauri.conf, the main window above).
+            capture_privacy::apply(&handle);
             diag::info(
                 "app",
                 format!(

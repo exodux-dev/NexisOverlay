@@ -144,6 +144,8 @@ export interface PlayerState {
   dead?: boolean;
   /** Scoreboard minions + monsters killed, when the live game reports it. */
   creepScore?: number;
+  /** You only: your vision score (Live Client API `wardScore`), when the game reports it. */
+  visionScore?: number;
 }
 
 export interface GameSnapshot {
