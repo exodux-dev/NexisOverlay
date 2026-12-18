@@ -8,6 +8,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-18.1",
+    title: "Post-game stats, HUD stats options, fullscreen warning",
+    items: [
+      "Post-game: a Stats tab with every player's stats side by side, also on the match page in Profile.",
+      "HUD stats box: pick the stats, Simple / Standard / Detailed, and compare with your own champion average.",
+      "Nexis tells you when League is in fullscreen and how to switch to Borderless.",
+      "A tray menu with the HUD, layout editor, pages, update check and more.",
+      "Optional: hide Nexis from screen recordings and screenshots.",
+      "Press ? for a list of shortcuts; Nexis reopens where you left off.",
+      "Clearer offline and error messages, with Try again.",
+    ],
+  },
+  {
     id: "2026-12-17.1",
     title: "Champion pages, live tabs, loading screen tags",
     items: [
