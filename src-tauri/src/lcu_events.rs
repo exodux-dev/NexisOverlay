@@ -36,7 +36,7 @@ pub enum Topic {
     ChampSelectSession,
     /// Lobby changed (queue picked / left): refresh the client info.
     Lobby,
-    /// End-of-game stats arrived: refresh the client info.
+    /// End-of-game stats arrived (`data` = the eog-stats-block): forward it, refresh the client info.
     EndOfGame,
 }
 

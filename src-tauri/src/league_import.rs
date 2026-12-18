@@ -9,6 +9,7 @@
 //!   POST   /lol-perks/v1/pages
 //!   GET    /lol-summoner/v1/current-summoner
 //!   GET    /lol-match-history/v1/products/lol/current-summoner/matches   (History → Import past games)
+//!   GET    /lol-end-of-game/v1/eog-stats-block   (post-game Stats: everyone's end-of-game stats)
 //!   GET    /lol-item-sets/v1/item-sets/{summonerId}/sets
 //!   PUT    /lol-item-sets/v1/item-sets/{summonerId}/sets
 
@@ -367,4 +368,12 @@ pub async fn lcu_match_history(app: AppHandle, beg: u32, end: u32) -> Result<Val
     }
     let api = api(&app, true).await?;
     api.get(&format!("/lol-match-history/v1/products/lol/current-summoner/matches?begIndex={beg}&endIndex={end}")).await
+}
+
+/// The last game's end-of-game stats block, as the client's stats screen shows it (read-only).
+/// Used when the push event was missed (socket down); errors when the client has none.
+#[tauri::command]
+pub async fn lcu_eog_stats(app: AppHandle) -> Result<Value, String> {
+    let api = api(&app, false).await?;
+    api.get("/lol-end-of-game/v1/eog-stats-block").await
 }

@@ -14,6 +14,7 @@ import { clock, displayPatch } from "../ui/format";
 import { GameIcon } from "../ui/GameIcon";
 import { Icon } from "../ui/icons";
 import { ItemIcon } from "../ui/ItemIcon";
+import { EogStatsSection } from "./EogStats";
 import { GameTimelinePanel } from "./GameTimeline";
 import { AugChip, AwardBadges, champName, kdaText, modeLabel, resultWord, uiLocale } from "./profileParts";
 
@@ -177,6 +178,9 @@ export function ProfileMatch({ record: m, history, data, onBack, onSummary }: { 
         </div>
       ) : (
         <div className="pf-stats">
+          <Card title="All players" icon="enemies" className="pf-stat-players">
+            <EogStatsSection record={m} data={data} />
+          </Card>
           {groups.map((g) => (
             <Card key={g.id} title={tx(GROUP_LABEL[g.id])} className={`pf-stat-card pf-stat-${g.id}`}>
               <dl className="pf-stat-list">
@@ -189,7 +193,7 @@ export function ProfileMatch({ record: m, history, data, onBack, onSummary }: { 
               </dl>
             </Card>
           ))}
-          {!m.stats && <p className="hi-sub pf-stats-note">{tx("Damage, gold and vision come from the League client's end-of-game stats. They're filled in for games imported with Import past games.")}</p>}
+          {!m.stats && <p className="hi-sub pf-stats-note">{tx("Damage, gold and vision come from the League client's end-of-game stats. They're filled in when the client is open after the game, and for games imported with Import past games.")}</p>}
         </div>
       )}
     </div>

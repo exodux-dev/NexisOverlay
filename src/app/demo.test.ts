@@ -49,6 +49,10 @@ describe("demo stages' sample data", () => {
     expect(rec.id).toBe(demoKit.recordId);
     expect(rec.champion).toBe("Ahri");
     expect(rec.timeline?.samples.length).toBeGreaterThan(10);
+    // Everyone's end-of-game stats for the Stats tab: 10 players, you on the first team.
+    expect(rec.players).toHaveLength(10);
+    expect(rec.players?.filter((p) => p.me)).toEqual([expect.objectContaining({ ch: "Ahri", t: 100, k: rec.kills, d: rec.deaths, a: rec.assists })]);
+    expect(rec.players?.filter((p) => p.t === 100).reduce((n, p) => n + (p.k ?? 0), 0)).toBe(rec.teamKills);
   });
 
   it("the Stat Anvil offer has three cards", () => {

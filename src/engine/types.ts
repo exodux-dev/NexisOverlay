@@ -255,6 +255,44 @@ export interface MatchRecord {
   patch?: string;
   /** Kills by your whole team (you included), for kill participation; absent when unknown. */
   teamKills?: number;
-  /** End-of-game stats from the League client (damage, gold, vision…; client imports only). */
+  /** Your end-of-game stats from the League client (damage, gold, vision…): client imports, and
+   *  games recorded live once the client's end-of-game stats arrived. */
   stats?: Record<string, number>;
+  /** Everyone in the game with their end-of-game stats (League client's stats block), when known. */
+  players?: MatchPlayer[];
+}
+
+/**
+ * One player of a recorded game, from the League client's end-of-game stats (engine/eogStats.ts).
+ * Short keys: kept for every game in history.json. Stats the client didn't send are left out.
+ */
+export interface MatchPlayer {
+  /** Champion (DDragon id; the client's champion name when unknown). */
+  ch: string;
+  /** Riot ID game name (no tag), as the client showed it. */
+  n?: string;
+  /** Team: 100 / 200, or the duo's subteam in Arena. */
+  t: number;
+  /** You. */
+  me?: 1;
+  /** Arena placement of the duo (1 = first). */
+  pl?: number;
+  k?: number;
+  d?: number;
+  a?: number;
+  /** Damage to champions. */
+  dmg?: number;
+  taken?: number;
+  heal?: number;
+  /** Damage shielded on teammates. */
+  shield?: number;
+  gold?: number;
+  /** Minions + monsters. */
+  cs?: number;
+  vision?: number;
+  /** Seconds spent crowd-controlling others. */
+  cc?: number;
+  /** Largest multi-kill (2 = double … 5 = penta). */
+  multi?: number;
+  level?: number;
 }

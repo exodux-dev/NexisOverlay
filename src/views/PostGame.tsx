@@ -29,6 +29,7 @@ import { AwardBadges } from "./profileParts";
 import { ItemIcon } from "../ui/ItemIcon";
 import { Tip } from "../ui/Tip";
 import { useDialogFocus } from "../ui/useDialogFocus";
+import { EogStatsSection } from "./EogStats";
 import "./postgame.css";
 
 const SPLASH = "https://ddragon.leagueoflegends.com/cdn/img/champion/centered";
@@ -94,6 +95,7 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
   const demo = useApp((s) => s.demoStage === "postgame");
   const footNote = demo ? "Demo game: not saved to your match history." : "Saved to your match history on this PC.";
   const [splashOk, setSplashOk] = useState(true);
+  const [tab, setTab] = useState<"summary" | "stats">("summary");
   const closeBtn = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, { initial: closeBtn });
@@ -252,7 +254,18 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
           </div>
         </header>
 
-        <div className="pg-body">
+        <div className="pg-tabs" role="tablist" aria-label={tx("Post-game sections")}>
+          {(["summary", "stats"] as const).map((k) => (
+            <button key={k} type="button" role="tab" id={`pg-tab-${k}`} aria-controls={`pg-panel-${k}`} aria-selected={tab === k} className={`pg-tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>
+              {k === "summary" ? tx("Summary") : tx("Stats")}
+            </button>
+          ))}
+        </div>
+
+        <div className="pg-body pg-body-stats" id="pg-panel-stats" role="tabpanel" aria-labelledby="pg-tab-stats" hidden={tab !== "stats"}>
+          <EogStatsSection record={record} data={data} />
+        </div>
+        <div className="pg-body" id="pg-panel-summary" role="tabpanel" aria-labelledby="pg-tab-summary" hidden={tab !== "summary"}>
           <section className="pg-sec">
             <div className="pg-sec-head">
               <h3>{tx("Build check")}</h3>
