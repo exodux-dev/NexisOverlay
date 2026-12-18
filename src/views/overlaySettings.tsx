@@ -290,6 +290,20 @@ export function LevelArrowRow() {
   );
 }
 
+/** Leave Nexis out of screenshots and recordings (the backend applies it to every window). */
+export function HideFromCaptureRow() {
+  const on = useApp((st) => st.settings.hideFromCapture);
+  return (
+    <ToggleRow
+      checked={on}
+      onChange={(v) => update({ hideFromCapture: v })}
+      title="Hide Nexis from screen recordings and screenshots"
+      hint="Recorders, instant replay tools and screenshots can't capture the overlay then (that's the point). Needs Windows 10 2004 or newer."
+      tip="The HUD and the Nexis window stay on your screen; only captures leave them out, so your clips show just the game. Nexis's own screen reading keeps working. On older Windows nothing changes (Diagnostics shows why)."
+    />
+  );
+}
+
 export function LoadingTagsRow() {
   const on = useApp((st) => st.settings.loadingTags);
   return (

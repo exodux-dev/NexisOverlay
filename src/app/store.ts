@@ -216,6 +216,8 @@ export interface Settings {
   /** Transparent main window (the game shows through). Off = solid window: much cheaper to draw,
    *  so the mouse stays smooth over it. Takes effect after a restart. */
   seeThroughWindow: boolean;
+  /** Leave every Nexis window out of screenshots / recordings (Windows 10 2004+; off by default). */
+  hideFromCapture: boolean;
   autoDetectAugments: boolean; // OCR the augment cards automatically while in game
   badgeOffset: number; // extra vertical offset (fraction of screen) for the in-game tier badges
   /** Tier badges above the augment cards (default: clear of the reroll buttons) or below them. */
@@ -299,6 +301,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startGold: 1400,
   opacity: 0.72,
   seeThroughWindow: false,
+  hideFromCapture: false,
   autoDetectAugments: true,
   badgeOffset: 0,
   badgePlacement: "above",

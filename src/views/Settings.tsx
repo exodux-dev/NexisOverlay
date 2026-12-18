@@ -60,6 +60,7 @@ import {
   HudFadeRows,
   HudLookRows,
   HudToggleRow,
+  HideFromCaptureRow,
   HudStatsGroup,
   HudWidgetsGroup,
   LevelArrowRow,
@@ -578,6 +579,7 @@ function HudSection() {
         <PickReminderRow />
         <LevelArrowRow />
         <LoadingTagsRow />
+        <HideFromCaptureRow />
       </Group>
       <Advanced>
         <ToggleRow

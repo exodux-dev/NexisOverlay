@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, buildReport, clientEventsStatus, layerText, providerStatus, redact, scanLoopText, windowModeLevel } from "./diagnostics";
+import { ago, buildReport, capturePrivacyStatus, clientEventsStatus, layerText, providerStatus, redact, scanLoopText, windowModeLevel } from "./diagnostics";
 
 describe("diagnostics redaction", () => {
   it("strips Riot IDs, player names, user paths, ids and URL paths", () => {
@@ -122,5 +122,15 @@ describe("layerText", () => {
   it("falls back to the primary monitor without a game window", () => {
     expect(layerText({ gameWindow: null, layerArea: { x: 0, y: 0, w: 1920, h: 1080 } })).toBe("no game window, on the primary monitor (1920x1080 at 0,0)");
     expect(layerText({})).toBe("no game window");
+  });
+});
+
+describe("hidden from screen captures", () => {
+  it("shows off, on, and an unsupported Windows", () => {
+    expect(capturePrivacyStatus(undefined).level).toBe("off");
+    expect(capturePrivacyStatus({ requested: false, excluded: [] }).level).toBe("off");
+    expect(capturePrivacyStatus({ requested: true, supported: true, excluded: ["hud", "main"] })).toMatchObject({ level: "ok", value: "On: the HUD and the Nexis window are left out" });
+    const old = capturePrivacyStatus({ requested: true, supported: false, excluded: [], build: 18363, error: "needs Windows 10 2004 or newer (this is build 18363)" });
+    expect(old).toMatchObject({ level: "warn", value: "Not available on this Windows version" });
   });
 });

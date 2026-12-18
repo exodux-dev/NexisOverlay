@@ -939,4 +939,25 @@ export const DICT_BUILD: Record<string, [string, string]> = {
     "Tu puntuación de visión por minuto, comparada solo con tus propias partidas: la visión de los demás no está en el marcador",
     "Sua pontuação de visão por minuto, comparada só com suas próprias partidas: a visão dos outros não está no placar",
   ],
+  // Hide from screen captures
+  "Hide Nexis from screen recordings and screenshots": ["Ocultar Nexis en grabaciones y capturas de pantalla", "Ocultar o Nexis em gravações e capturas de tela"],
+  "Recorders, instant replay tools and screenshots can't capture the overlay then (that's the point). Needs Windows 10 2004 or newer.": [
+    "Así las grabadoras, las herramientas de repetición instantánea y las capturas no pueden captar el overlay (esa es la idea). Requiere Windows 10 2004 o posterior.",
+    "Assim gravadores, ferramentas de replay instantâneo e capturas de tela não conseguem captar o overlay (essa é a ideia). Requer Windows 10 2004 ou mais recente.",
+  ],
+  "The HUD and the Nexis window stay on your screen; only captures leave them out, so your clips show just the game. Nexis's own screen reading keeps working. On older Windows nothing changes (Diagnostics shows why).": [
+    "El HUD y la ventana de Nexis siguen en tu pantalla; solo las capturas los omiten, así tus clips muestran solo la partida. La lectura de pantalla de Nexis sigue funcionando. En versiones antiguas de Windows no cambia nada (Diagnóstico explica por qué).",
+    "O HUD e a janela do Nexis continuam na sua tela; só as capturas os deixam de fora, então seus clipes mostram só o jogo. A leitura de tela do Nexis continua funcionando. Em versões antigas do Windows nada muda (o Diagnóstico mostra por quê).",
+  ],
+  "Hidden from screen captures": ["Oculto en capturas de pantalla", "Oculto em capturas de tela"],
+  "Off: recordings and screenshots include Nexis": ["Desactivado: las grabaciones y capturas incluyen Nexis", "Desligado: gravações e capturas incluem o Nexis"],
+  "Not available on this Windows version": ["No disponible en esta versión de Windows", "Indisponível nesta versão do Windows"],
+  "Couldn't hide the windows": ["No se pudieron ocultar las ventanas", "Não foi possível ocultar as janelas"],
+  "Needs Windows 10 2004 or newer. Recordings and screenshots still include Nexis.": [
+    "Requiere Windows 10 2004 o posterior. Las grabaciones y capturas siguen incluyendo Nexis.",
+    "Requer Windows 10 2004 ou mais recente. Gravações e capturas ainda incluem o Nexis.",
+  ],
+  "On: the HUD and the Nexis window are left out": ["Activado: el HUD y la ventana de Nexis quedan fuera", "Ligado: o HUD e a janela do Nexis ficam de fora"],
+  "On: the HUD is left out": ["Activado: el HUD queda fuera", "Ligado: o HUD fica de fora"],
+  "On: the Nexis window is left out": ["Activado: la ventana de Nexis queda fuera", "Ligado: a janela do Nexis fica de fora"],
 };

@@ -22,7 +22,7 @@ import {
   type LeagueWindowMode,
   type ScanDebugPayload,
 } from "../bridge";
-import { ago, buildReport, clientEventsStatus, layerText, providerStatus, scanLoopText, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
+import { ago, buildReport, capturePrivacyStatus, clientEventsStatus, layerText, providerStatus, scanLoopText, windowModeLevel, type Level, type StatusRow } from "../app/diagnostics";
 import { AUGMENTS } from "../engine/augments";
 import { matchAugments, type OcrMatch } from "../engine/ocrMatch";
 import { Card, Empty } from "../ui/controls";
@@ -191,6 +191,9 @@ function useRows(diag: Diagnostics | null | undefined, mode: LeagueWindowMode | 
       hint: h.visible ? undefined : "Shown automatically in game (or while editing / previewing).",
     });
   }
+
+  // Hidden from screen captures (setting; Windows 10 2004+)
+  if (diag) rows.push(capturePrivacyStatus(diag.capturePrivacy));
 
   // Augment auto-detect
   const matched = (cards.length ? cards : (scan.matches ?? [])).map((c) => c.augment.name);
