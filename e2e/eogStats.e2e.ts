@@ -57,8 +57,24 @@ test("a recorded game gets everyone's end-of-game stats: post-game Stats tab and
   await expect(dialog.locator(".eog-empty")).toContainText("Waiting for the League client's end-of-game stats");
 
   await emit(page, "eog-stats", eogBlock());
+  // Your own stats come first, big, against your team, the enemies and everyone.
+  const dmg = dialog.locator('.eogf-card[data-focus="dmg"]');
+  await expect(dmg.locator(".eogf-value")).toHaveText("21,400");
+  // 2nd of 10 in damage (Jinx did more); teammates average 16,300, enemies 13,920.
+  await expect(dmg.locator(".eogf-rank")).toHaveText("2nd of 10");
+  await expect(dmg.locator(".eogf-vs")).toContainText("+31% vs your team");
+  await expect(dmg.locator(".eogf-vs")).toContainText("+54% vs enemies");
+  await expect(dmg).toHaveClass(/eogf-good/);
+  await expect(dialog.locator('.eogf-card[data-focus="kda"] .eogf-value')).toContainText("6.5");
+  await expect(dialog.locator('.eogf-card[data-focus="kda"] .eogf-sub')).toHaveText("4 / 2 / 9");
+  // Everyone's table stays out of the way until asked for (and that's remembered).
   const cols = dialog.locator(".eog-player");
+  await expect(cols).toHaveCount(0);
+  const toggle = dialog.getByRole("button", { name: "Show all players" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
   await expect(cols).toHaveCount(10);
+  await expect(dialog.getByRole("button", { name: "Hide all players" })).toHaveAttribute("aria-expanded", "true");
   const rec = await storeValue<{ players: Array<{ me?: number; n?: string }>; stats?: Record<string, number> }>(page, "(s) => s.history[0]");
   expect(rec.players).toHaveLength(10);
   expect(rec.players[0]).toMatchObject({ me: 1, n: "Player One" });
@@ -86,6 +102,8 @@ test("a recorded game gets everyone's end-of-game stats: post-game Stats tab and
   const match = page.locator(".pf-match");
   await match.getByRole("tab", { name: "Stats" }).click();
   const table = match.locator(".pf-stat-players");
+  // The match page leads with your stats too; the table is still shown (choice remembered).
+  await expect(table.locator('.eogf-card[data-focus="dmg"] .eogf-rank')).toHaveText("2nd of 10");
   await expect(table.locator(".eog-player")).toHaveCount(10);
   await expect(table.locator('[data-stat="cs"] td').first()).toHaveText("40");
   await expect(match.getByText("Damage to champions").last()).toBeVisible();
@@ -110,6 +128,11 @@ test("demo post-game: Stats tab at 820px wide scrolls inside its frame, stat nam
   await act(page, "setDemoStage", "postgame");
   const dialog = dialogOf(page);
   await dialog.getByRole("tab", { name: "Stats" }).click();
+  await expect(dialog.locator(".eogf-card").first()).toBeVisible();
+  // Your stats fit the dialog: no card spills sideways.
+  const body0 = dialog.locator(".pg-body-stats");
+  expect(await body0.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await dialog.getByRole("button", { name: "Show all players" }).click();
   await expect(dialog.locator(".eog-player")).toHaveCount(10);
   await expect(dialog.locator(".eog-team-mine")).toHaveText("Your team");
   await expect(dialog.locator('[data-stat="shield"]')).toHaveCount(1);
@@ -153,6 +176,13 @@ test("Arena: every duo by placement, yours first; in Spanish", async ({ start })
   await page.evaluate((r) => (window as unknown as { __nexis: { devHooks: { set: (p: unknown) => void } } }).__nexis.devHooks.set({ postGame: r }), arenaRecord());
   const dialog = dialogOf(page);
   await dialog.getByRole("tab", { name: "Estadísticas" }).click();
+  // Your duo's placement up top; your damage against your duo partner and the other duos.
+  await expect(dialog.locator(".eogf-place-val")).toHaveText("3.º de 8");
+  const dmg = dialog.locator('.eogf-card[data-focus="dmg"]');
+  await expect(dmg.locator(".eogf-rank")).toHaveText("16.º de 16");
+  await expect(dmg.locator(".eogf-vs")).toContainText("vs tu dúo");
+  await expect(dmg).toHaveClass(/eogf-bad/);
+  await dialog.getByRole("button", { name: "Mostrar todos los jugadores" }).click();
   await expect(dialog.locator(".eog-player")).toHaveCount(16);
   await expect(dialog.locator(".eog-team")).toHaveText(["Tu dúo · #3", "#1", "#2", "#4", "#5", "#6", "#7", "#8"]);
   await expect(dialog.locator('[data-stat="place"] th')).toHaveText("Posición");

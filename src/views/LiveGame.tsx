@@ -7,7 +7,7 @@
 // (The champ select demo stage adds controls to hover / lock in a sample pick: they only change
 // Nexis's own sample session, never the League client.)
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { tf, t as tx } from "../i18n";
 import { MODE_LABEL, actions, useApp, type ChampSelectState, type Derived } from "../app/store";
 import { analyzeComp, championDamage } from "../engine/comp";
@@ -249,8 +249,7 @@ function ChampSelectLive({ d, cs }: { d: Derived; cs: ChampSelectState }) {
   const hasBuild = !!mine || previewing;
   const [panel, setPanel] = useState<"build" | "picks">("build");
   const champ = d.baseChampion;
-  // A newly hovered / locked / previewed champion brings its build up.
-  useEffect(() => setPanel("build"), [champ?.id]);
+  // Picking or previewing a champion doesn't switch tabs: Pick options stays open once you chose it.
   const showBuild = hasBuild && panel === "build";
   const status = previewing && champ && mine && champ.id !== mine.id ? "Previewing" : cs.me ? "Your build" : cs.hover ? "Hovering" : previewing ? "Previewing" : "Pick a champion";
   return (

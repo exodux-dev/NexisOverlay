@@ -319,3 +319,110 @@ export function eogRows(players: MatchPlayer[]): EogRow[] {
   }
   return out;
 }
+
+// ------------------------------------------------------------------ your stats, compared
+
+export type FocusTone = "good" | "bad" | "even" | "neutral";
+
+export interface FocusStat {
+  key: string;
+  label: string;
+  kind: EogRowKind;
+  /** Your value. */
+  value: number;
+  /** Average of your teammates (your duo partner in Arena), you left out; undefined with no teammate value. */
+  team?: number;
+  /** Average of everyone on the other team(s). */
+  enemy?: number;
+  /** Your rank among everyone with this stat (1 = best; ties share a rank). */
+  rank: number;
+  /** How many players have this stat. */
+  of: number;
+  /** You vs your team's average, as a fraction (+0.34 = 34% more); undefined when that average is 0. */
+  vsTeam?: number;
+  /** You vs the enemy average, as a fraction. */
+  vsEnemy?: number;
+  /** Good / bad for you, from your rank in the game (damage taken is neither: tanks take more). */
+  tone: FocusTone;
+}
+
+export interface MyFocus {
+  me: MatchPlayer;
+  arena: boolean;
+  /** Arena: your duo's placement and how many duos there were. */
+  place?: number;
+  teams?: number;
+  stats: FocusStat[];
+}
+
+const FOCUS: Array<{ key: string; label: string; kind: EogRowKind; get: (p: MatchPlayer) => number | undefined; neutral?: boolean }> = [
+  { key: "kda", label: "KDA", kind: "kda", get: kdaRatio },
+  { key: "dmg", label: "Damage to champions", kind: "int", get: (p) => p.dmg },
+  { key: "taken", label: "Damage taken", kind: "int", get: (p) => p.taken, neutral: true },
+  {
+    key: "heal",
+    label: "Healing and shielding",
+    kind: "int",
+    get: (p) => (p.heal === undefined && p.shield === undefined ? undefined : (p.heal ?? 0) + (p.shield ?? 0)),
+  },
+  { key: "gold", label: "Gold earned", kind: "int", get: (p) => p.gold },
+  { key: "cs", label: "CS", kind: "int", get: (p) => p.cs },
+  { key: "vision", label: "Vision score", kind: "int", get: (p) => p.vision },
+  { key: "cc", label: "Time crowd-controlling others", kind: "time", get: (p) => p.cc },
+];
+
+const avg = (xs: number[]): number | undefined => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
+const vs = (v: number, base: number | undefined): number | undefined => (base === undefined || base <= 0 ? undefined : v / base - 1);
+
+/** Rank 1 = most (ties share the best rank). */
+export function rankOf(value: number, all: number[]): number {
+  return 1 + all.filter((v) => v > value + 1e-9).length;
+}
+
+/** Top third of the game is good, bottom third bad (a game of 2–3 players: best / worst only). */
+function toneOf(rank: number, of: number, tied: boolean): FocusTone {
+  if (tied || of < 2) return "even";
+  const third = Math.max(1, Math.floor(of / 3));
+  if (rank <= third) return "good";
+  if (rank > of - third) return "bad";
+  return "even";
+}
+
+/**
+ * Your key end-of-game stats, each against your team's average (teammates only), the enemy
+ * average and your rank among everyone. Undefined when you aren't in the list. A stat is left out
+ * when you don't have it, or when it's 0 for everyone (KDA always shows).
+ */
+export function myFocus(players: MatchPlayer[]): MyFocus | undefined {
+  const me = players.find((p) => p.me);
+  if (!me) return undefined;
+  const arena = players.some((p) => p.pl !== undefined) || new Set(players.map((p) => p.t)).size > 2;
+  const mates = players.filter((p) => p !== me && p.t === me.t);
+  const others = players.filter((p) => p.t !== me.t);
+  const stats: FocusStat[] = [];
+  for (const f of FOCUS) {
+    const value = f.get(me);
+    if (value === undefined) continue;
+    const all = players.map(f.get).filter((v): v is number => v !== undefined);
+    if (f.key !== "kda" && all.every((v) => v === 0)) continue;
+    const team = avg(mates.map(f.get).filter((v): v is number => v !== undefined));
+    const enemy = avg(others.map(f.get).filter((v): v is number => v !== undefined));
+    const rank = rankOf(value, all);
+    const tied = all.every((v) => Math.abs(v - value) < 1e-9);
+    stats.push({
+      key: f.key,
+      label: f.label,
+      kind: f.kind,
+      value,
+      ...(team !== undefined ? { team } : {}),
+      ...(enemy !== undefined ? { enemy } : {}),
+      rank,
+      of: all.length,
+      ...(vs(value, team) !== undefined ? { vsTeam: vs(value, team) } : {}),
+      ...(vs(value, enemy) !== undefined ? { vsEnemy: vs(value, enemy) } : {}),
+      tone: f.neutral ? "neutral" : toneOf(rank, all.length, tied),
+    });
+  }
+  const teams = arena ? new Set(players.map((p) => p.t)).size : undefined;
+  return { me, arena, ...(me.pl !== undefined ? { place: me.pl } : {}), ...(teams ? { teams } : {}), stats };
+}

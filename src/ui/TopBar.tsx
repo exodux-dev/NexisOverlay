@@ -152,6 +152,26 @@ function UpdatePill() {
   );
 }
 
+/** Your last recorded game's post-game summary (when it didn't open by itself, or was closed). */
+function LastGameButton() {
+  const has = useApp((s) => s.history.length > 0);
+  const open = useApp((s) => !!s.postGame);
+  if (!has) return null;
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-ghost tb-lastgame"
+      onClick={actions.openLastGame}
+      disabled={open}
+      title={tx("Last game stats")}
+      aria-label={tx("Last game stats")}
+    >
+      <Icon name="history" size={13} />
+      <span className="tb-lastgame-label">{tx("Last game")}</span>
+    </button>
+  );
+}
+
 /** During champ select: shrink back to the pick bar over the League client. */
 function PickBarButton() {
   const on = useApp((s) => !!s.champSelect && s.settings.autoShowChampSelect && !s.settings.champSelectFull);
@@ -209,6 +229,7 @@ export function TopBar({ derived }: { derived: Derived | null }) {
       {derived && <PlaystyleSelect />}
       <UpdatePill />
       <PickBarButton />
+      <LastGameButton />
       <WindowMenu />
       <span className="tb-hint" title={tx("Show / hide the overlay")}>
         <span className="tb-hint-label">{tx("Show / hide")}</span>

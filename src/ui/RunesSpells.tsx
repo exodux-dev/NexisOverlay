@@ -53,18 +53,21 @@ export function RunesSpells({
   data,
   choice,
   onChoose,
+  noRunes = false,
 }: {
   stats?: ChampionStats;
   data: StaticData;
   choice?: BuildChoice;
   onChoose?: (patch: Partial<BuildChoice>) => void;
+  /** Spells only (ARAM: Mayhem, where the build is about augments, not runes). */
+  noRunes?: boolean;
 }) {
   const pages = runeOptions(stats);
   const pairs = spellOptions(stats);
   const pagePick = resolveRuneChoice(pages.map(runeKey), choice?.rune);
   const pageIdx = pagePick >= 0 ? pagePick : pages.length ? 0 : -1;
   const pairIdx = choiceIndex(pairs.map(spellKey), choice?.spells);
-  const page = pages[pageIdx];
+  const page = noRunes ? undefined : pages[pageIdx];
   if (!page && !pairs.length) return null;
   const wrLabel = stats?.mode === "arena" ? "Top 4" : "WR";
 
@@ -78,7 +81,7 @@ export function RunesSpells({
   const canPick = !!onChoose;
 
   return (
-    <section className="rs-card" aria-label={tx("Runes and summoner spells")}>
+    <section className="rs-card" aria-label={tx(page ? "Runes and summoner spells" : "Summoner spells")}>
       {page && (
         <div className="rs-block">
           <div className="rs-head">

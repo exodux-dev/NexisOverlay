@@ -120,6 +120,31 @@
 /* Build embedded in the page: the page header already says whose build it is. */
 .view-build-embedded {
   animation: none;
+  /* Tighter than the Champions page: the whole build should fit without much scrolling. */
+  --d: 0.72;
+}
+.view-build-embedded .card {
+  padding: 10px 14px 12px;
+}
+.view-build-embedded .card-head {
+  margin-bottom: 8px;
+}
+.view-build-embedded .order-source {
+  margin: -4px 0 8px;
+}
+.view-build-embedded .order-arrow {
+  height: 44px;
+}
+.view-build-embedded .slot {
+  gap: 4px;
+}
+.view-build-embedded .slot-name {
+  -webkit-line-clamp: 1;
+  min-height: 1.25em;
+}
+.view-build-embedded .order-foot {
+  padding-top: 8px;
+  margin-top: 8px;
 }
 .view-enemies-embedded {
   animation: none;
