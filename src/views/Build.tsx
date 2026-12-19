@@ -30,8 +30,9 @@ import { ItemTooltip, WinRate } from "../ui/ItemIcon";
 import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
 import { ArenaPlacement } from "../ui/arenaText";
+import { AugmentTag, BuildNotes } from "../ui/AugmentNotes";
 
-const KIND_LABEL: Record<ItemRec["kind"], string> = { core: "Core", situational: "Situational", flex: "Flex", boots: "Boots" };
+const KIND_LABEL: Record<ItemRec["kind"], string> = { core: "Core", situational: "Situational", flex: "Flex", boots: "Boots", owned: "Owned" };
 /** Hover text for the build's source line (the "Using …" chip above names the source). */
 const SOURCE_TITLE: Record<BuildPlan["source"], string> = {
   stats: "Aggregated from the stats dataset (Riot API)",
@@ -97,15 +98,22 @@ export function BuildOrder({ plan, showCore = true }: { plan: BuildPlan; showCor
                         <Icon name="check" size={12} strokeWidth={3} />
                       </span>
                     )}
+                    {rec.augment && <AugmentTag augment={rec.augment} label={false} />}
                   </div>
                 </Tip>
                 <span className={`slot-name ${rec.item.name.split(" ").some((w) => w.length > 11) ? "slot-name-long" : ""}`}>{rec.item.name}</span>
-                <span className={`kind-badge kind-${rec.kind}`}>{tx(isNext ? "Next" : KIND_LABEL[rec.kind])}</span>
+                <span
+                  className={`kind-badge kind-${rec.augment && !isNext && !rec.owned ? "augment" : rec.kind}`}
+                  title={rec.kind === "owned" ? tx("You built this") : rec.augment ? `${tx("Augment")}: ${rec.augment}` : undefined}
+                >
+                  {tx(isNext ? "Next" : rec.augment && !rec.owned ? "Augment" : KIND_LABEL[rec.kind])}
+                </span>
               </li>
             </Fragment>
           );
         })}
       </ol>
+      <BuildNotes plan={plan} />
       {showCore && <CoreOptions plan={plan} onChoose={chooser(d)} top4={arena} />}
       <div className="order-foot">
         <span className="ps-chip">{tx(playstyleLabel(plan.playstyle))}</span>

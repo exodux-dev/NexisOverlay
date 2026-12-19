@@ -13,6 +13,7 @@ import { GameIcon } from "../ui/GameIcon";
 import { ItemTooltip } from "../ui/ItemIcon";
 import { Icon } from "../ui/icons";
 import { Tip } from "../ui/Tip";
+import { AugmentTag, QuestProgress } from "../ui/AugmentNotes";
 import "./shop.css";
 
 const TRACK: Record<"sr" | "other" | "arena", Array<{ phase: GamePhase; label: string }>> = {
@@ -74,7 +75,7 @@ function GoldChip({ shop, startGold, arena }: { shop: ShopAdvice; startGold: num
   );
 }
 
-function BuyRow({ b, item, best }: { b: ShopBuy; item?: Item; best: boolean }) {
+function BuyRow({ b, item, best, augment }: { b: ShopBuy; item?: Item; best: boolean; augment?: string }) {
   const discounted = !!item && b.cost < item.cost;
   return (
     <li className={`shop-buy ${best ? "is-best" : ""}`}>
@@ -84,7 +85,10 @@ function BuyRow({ b, item, best }: { b: ShopBuy; item?: Item; best: boolean }) {
         </span>
       </Tip>
       <span className="shop-buy-body">
-        <span className="shop-buy-name">{b.name}</span>
+        <span className="shop-buy-name">
+          {b.name}
+          {augment && <AugmentTag augment={augment} label={false} />}
+        </span>
         <span className="shop-buy-reason">{te(b.reason)}</span>
       </span>
       <span className="shop-buy-cost">
@@ -115,7 +119,10 @@ function SaveFor({ shop, plan, items }: { shop: ShopAdvice; plan?: BuildPlan; it
           </span>
         </Tip>
         <div className="shop-save-info">
-          <div className="shop-save-name">{s.name}</div>
+          <div className="shop-save-name">
+            {s.name}
+            {rec?.augment && <AugmentTag augment={rec.augment} />}
+          </div>
           <div className="shop-save-need">
             <strong className="tnum">{gold(s.need)}g</strong> {tx("more")}
             {item && <span className="dim tnum"> · {tf("{gold}g total", { gold: gold(cost) })}</span>}
@@ -167,7 +174,10 @@ function SaveFallback({ shop, plan, arena, items }: { shop: ShopAdvice; plan?: B
             </span>
           </Tip>
           <div className="shop-save-info">
-            <div className="shop-save-name">{it.name}</div>
+            <div className="shop-save-name">
+              {it.name}
+              {next.rec.augment && <AugmentTag augment={next.rec.augment} />}
+            </div>
             <div className="shop-save-need dim">
               <Icon name="coin" size={12} /> {gold(next.costLeft)}g · {tx("buy it in your first shop phase")}
             </div>
@@ -244,7 +254,13 @@ export function ShopCard({ d }: { d: Derived }) {
           {shop.buyNow.length ? (
             <ol className="shop-buys">
               {shop.buyNow.map((b, i) => (
-                <BuyRow key={`${b.itemId}-${i}`} b={b} item={items?.get(Number(b.itemId))} best={i === 0} />
+                <BuyRow
+                  key={`${b.itemId}-${i}`}
+                  b={b}
+                  item={items?.get(Number(b.itemId))}
+                  best={i === 0}
+                  augment={plan?.order.find((r) => String(r.item.id) === b.itemId && !r.owned)?.augment}
+                />
               ))}
             </ol>
           ) : (
@@ -279,6 +295,7 @@ export function ShopCard({ d }: { d: Derived }) {
           </div>
         )}
       </div>
+      {plan && <QuestProgress plan={plan} />}
     </Card>
   );
 }

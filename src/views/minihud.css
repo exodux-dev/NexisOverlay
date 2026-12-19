@@ -1470,3 +1470,59 @@ body.nl-editing .tip {
   letter-spacing: 0.01em;
   color: var(--nl-cream, #f0e6d2);
 }
+
+/* ------------------------------------------------------------- item augments */
+/* Items an augment put in the build: a small violet gem on the icon, and the augment under the next item. */
+.nl-aug-mark {
+  position: relative;
+}
+.nl-aug-mark::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: -0.18em;
+  top: -0.18em;
+  width: 0.5em;
+  height: 0.5em;
+  rotate: 45deg;
+  background: #b79cff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 0.4em rgba(183, 156, 255, 0.7);
+}
+.nl-iaug {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+  font-size: 0.72em;
+  font-weight: 600;
+  color: #c9b8ff;
+  white-space: nowrap;
+}
+.nl-iaug-gem {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  rotate: 45deg;
+  background: #b79cff;
+}
+.nl-iaug-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nl-iaug-count {
+  flex: none;
+  color: var(--nl-cream, #f0e6d2);
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.nl-stats-buy-wrap {
+  flex: none;
+  display: inline-flex;
+  align-self: center;
+}
+.nl-stats-quest .nl-iaug {
+  font-size: 0.85em;
+  justify-content: flex-end;
+  max-width: 11em;
+}
