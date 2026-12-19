@@ -65,10 +65,10 @@ function expectUnique(d: StaticData, items: Item[], label: string) {
 }
 
 describe("one item per unique passive", () => {
-  it("Last Whisper covers Lord Dominik's Regards and Mortal Reminder (curated), not Serylda's Grudge", () => {
+  it("Last Whisper covers Lord Dominik's Regards, Mortal Reminder and Serylda's Grudge", () => {
     expect(itemGroup(data, byName("Lord Dominik's Regards"))).toBe("lastWhisper");
     expect(itemGroup(data, byName("Mortal Reminder"))).toBe("lastWhisper");
-    expect(itemGroup(data, byName("Serylda's Grudge"))).toBeUndefined();
+    expect(itemGroup(data, byName("Serylda's Grudge"))).toBe("lastWhisper");
     expect(names(uniqueByGroup(data, [byName("Lord Dominik's Regards"), byName("Infinity Edge"), byName("Mortal Reminder")]))).toEqual([
       "Lord Dominik's Regards",
       "Infinity Edge",

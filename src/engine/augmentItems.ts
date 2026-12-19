@@ -156,12 +156,11 @@ const GROUP_COMPONENT: Array<[GroupKey, string]> = [
   ["blight", "Blighting Jewel"],
   ["quicksilver", "Quicksilver Sash"],
 ];
-// Groups named item by item. Last Whisper is curated rather than read from the recipe: Serylda's
-// Grudge is also built from Last Whisper, but its tooltip names no shared limit with Lord Dominik's
-// Regards / Mortal Reminder, and blocking a build players do make is worse than allowing it.
+// Groups named item by item (the item data names no shared limits). Last Whisper: the % armor
+// penetration items, one per build (Lord Dominik's Regards, Mortal Reminder, Serylda's Grudge).
 const NAMED_GROUPS: Array<[GroupKey, string[]]> = [
   ["lifeline", ["Sterak's Gage", "Maw of Malmortius", "Immortal Shieldbow"]],
-  ["lastWhisper", ["Lord Dominik's Regards", "Mortal Reminder"]],
+  ["lastWhisper", ["Lord Dominik's Regards", "Mortal Reminder", "Serylda's Grudge"]],
 ];
 const NAMED = new Map(NAMED_GROUPS.flatMap(([key, list]) => list.map((n) => [norm(n), key] as const)));
 
