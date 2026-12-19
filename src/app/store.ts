@@ -293,7 +293,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoShowChampSelect: true,
   startHidden: false,
   champSelectFull: false,
-  liveOrder: "players",
+  liveOrder: "build",
   autoHideInGame: true,
   showPostGame: true,
   loadingTags: true,
@@ -388,6 +388,11 @@ export function normalizeSettings(raw: Partial<Settings> | Record<string, unknow
     s.hud = lighter(s.hud);
     for (const k of Object.keys(s.hudByMode ?? {}) as GameModeKind[]) if (s.hudByMode[k]) s.hudByMode[k] = lighter(s.hudByMode[k]!);
   }
+  // The live game page opens on your build now: a stored "players" (the old default) moves once.
+  if (migrate && !(r as { liveV2?: boolean }).liveV2) {
+    (s as Settings & { liveV2?: boolean }).liveV2 = true;
+    s.liveOrder = "build";
+  }
   // The HUD moved to the middle of the right edge (clear of League's scoreboard and FPS counter):
   // a HUD still on the old top-right default, never dragged, moves once.
   if (migrate && !(r as { hudV6?: boolean }).hudV6) {
@@ -439,7 +444,7 @@ function finishNormalize(s: Settings): Settings {
   if (typeof s.streamerMode !== "boolean") s.streamerMode = false;
   if (typeof s.srRole !== "string") s.srRole = "";
   if (typeof s.alwaysOnTop !== "boolean") s.alwaysOnTop = false;
-  if (s.liveOrder !== "players" && s.liveOrder !== "build") s.liveOrder = "players";
+  if (s.liveOrder !== "players" && s.liveOrder !== "build") s.liveOrder = "build";
   if (!LANGUAGES.some((l) => l.value === s.language)) s.language = "en";
   {
     const d = s.discord as Partial<Settings["discord"]> | undefined;

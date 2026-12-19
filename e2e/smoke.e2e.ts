@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test";
 import { encodeBuild } from "../src/engine/shareCode";
-import { MIGRATED, act, champSelect, emit, expect, liveGame, storeValue, test } from "./support";
+import { MIGRATED, PLAYERS_FIRST, act, champSelect, emit, expect, liveGame, storeValue, test } from "./support";
 
 const tab = (page: Page, t: string) => page.locator(`[data-tab="${t}"]`);
 const MODE_NAMES: Record<string, string> = { auto: "Auto-detect", mayhem: "ARAM: Mayhem", aram: "ARAM", arena: "Arena", sr: "Summoner's Rift" };
@@ -31,9 +31,9 @@ test("champion search opens Build with build order, shop card and runes", async 
   await expect(page.locator(".order-card .order .slot-icon").first()).toBeVisible();
   await expect(page.locator(".order-source")).toContainText("HexMayhem");
   await expect(page.locator(".shop-card")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Runes and summoner spells" })).toBeVisible();
-  // HexMayhem has no runes: OP.GG's Mayhem rune pages fill them in.
-  await expect(page.getByRole("region", { name: "Runes and summoner spells" })).toContainText("Runes: OP.GG");
+  // ARAM: Mayhem shows summoner spells only, no runes.
+  await expect(page.getByRole("region", { name: "Summoner spells" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Runes and summoner spells" })).toHaveCount(0);
 });
 
 test("mode switch changes the stats provider", async ({ start }) => {
@@ -186,7 +186,7 @@ test("champ select: suggested picks until you hover, then the hovered champion's
 });
 
 test("the Live game entry goes away when champ select ends, and stays for the game", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
   await emit(page, "champ-select", champSelect);
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
@@ -220,6 +220,12 @@ test("pick helper: clicking another option previews its build until you go back"
   await page.getByRole("tab", { name: "Pick options" }).click();
   const helper = page.getByRole("region", { name: "Pick helper" });
   await helper.locator(".csh-src-bench").first().click();
+  // Pick options stays open (picking doesn't pull you to the build); the Build tab has the preview.
+  await expect(helper).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Pick options" })).toHaveAttribute("aria-selected", "true");
+  await emit(page, "champ-select", champSelect);
+  await expect(helper).toBeVisible();
+  await page.getByRole("tab", { name: "Build" }).click();
   const build = page.getByRole("region", { name: "Your build" });
   await expect(build).toContainText("Previewing");
   // The next champ-select update (same pick) keeps the preview.
@@ -263,7 +269,7 @@ test("pick bar over the client lists the best options and opens one", async ({ s
 
 test("live game shows the HUD mini panel and team power", async ({ start, context }) => {
   const game = liveGame();
-  const page = await start({ settings: { hud: { showPower: true, showFarm: true, showStats: true, showNextItem: true, compact: false, slim: false } } });
+  const page = await start({ settings: { ...PLAYERS_FIRST, hud: { showPower: true, showFarm: true, showStats: true, showNextItem: true, compact: false, slim: false } } });
   await emit(page, "live-game", game);
   // The Live game page: players first (both teams, their damage split), team power, then your build.
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
@@ -361,11 +367,14 @@ test("augment offers never switch tabs: the bar on other pages says cards are up
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
 });
 
-test("Live game order setting: build first puts your build above the players", async ({ start }) => {
-  const page = await start();
+test("Live game order setting: build first (the default) puts your build above the players", async ({ start }) => {
+  // An install still on the old default (players first) moves to build first once.
+  const page = await start({ settings: { liveOrder: "players" } });
   await tab(page, "settings").click();
   const order = page.getByRole("radiogroup", { name: "Live game order" });
-  await expect(order.getByRole("radio", { name: "Players first" })).toHaveAttribute("aria-checked", "true");
+  await expect(order.getByRole("radio", { name: "Build first" })).toHaveAttribute("aria-checked", "true");
+  await order.getByRole("radio", { name: "Players first" }).click();
+  expect(await storeValue<string>(page, "(s) => s.settings.liveOrder")).toBe("players");
   await order.getByRole("radio", { name: "Build first" }).click();
   expect(await storeValue<string>(page, "(s) => s.settings.liveOrder")).toBe("build");
   await emit(page, "live-game", liveGame());
@@ -628,7 +637,7 @@ test("SR roles: click two teammates to swap, Team power follows, Reset restores"
 });
 
 test("role editor is hidden outside Summoner's Rift", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   await emit(page, "live-game", liveGame());
   await expect(page.locator(".view-live .lt-game")).toBeVisible();
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
@@ -729,7 +738,7 @@ test("share a build code and import one", async ({ start, context }) => {
 });
 
 test("streamer mode hides player names on the Live game page", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   await emit(page, "live-game", liveGame());
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   const view = page.locator(".view-live");
@@ -1026,7 +1035,7 @@ test("hover text uses the styled tip, not the plain browser tooltip", async ({ s
 });
 
 test("loading screen shows a game plan on the Live game page", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   const game = liveGame();
   game.gameData.gameTime = 0;
   await emit(page, "live-game", game);
@@ -1121,7 +1130,7 @@ async function demoStage(page: Page, name: string) {
 }
 
 test("Demo menu: each stage of a game, through the real paths, and Off leaves nothing behind", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   const pill = page.locator(".nav-demo");
   await expect(pill).toHaveText("Demo");
   const view = page.locator(".view-live");
@@ -1285,7 +1294,7 @@ test("Demo menu works from the keyboard: arrows move, Enter picks, Esc closes", 
 });
 
 test("a real champ select or game ends the demo (and replaces its sample champ select)", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   const pill = page.locator(".nav-demo");
   await demoStage(page, "In game");
   await expect(page.locator(".view-live .lt-game")).toBeVisible();
@@ -1768,7 +1777,7 @@ test("History offers a link to your OP.GG profile once your Riot ID and region a
 });
 
 test("loading screen: scouting tags show under players on the Live page", async ({ start }) => {
-  const page = await start();
+  const page = await start({ settings: PLAYERS_FIRST });
   await emit(page, "live-game", liveGame());
   await expect(tab(page, "live")).toHaveAttribute("aria-current", "page");
   // A losing streak with lots of deaths on a champion the player hasn't played.

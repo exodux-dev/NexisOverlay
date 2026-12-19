@@ -48,7 +48,7 @@ export function chooser(d: Derived): ((patch: Partial<BuildChoice>) => void) | u
 }
 
 /** `showCore`: the core build options under the order (the Champions page lists them under Build types instead). */
-export function BuildOrder({ plan, showCore = true }: { plan: BuildPlan; showCore?: boolean }) {
+export function BuildOrder({ plan, showCore = true, compact = false }: { plan: BuildPlan; showCore?: boolean; compact?: boolean }) {
   const nextId = plan.next?.rec.item.id;
   const d = useDerived();
   const provider = d.statsProvider;
@@ -90,7 +90,7 @@ export function BuildOrder({ plan, showCore = true }: { plan: BuildPlan; showCor
               <li className={`slot ${rec.owned ? "slot-owned" : ""} ${isNext ? "slot-next" : ""}`}>
                 <Tip content={<ItemTooltip item={rec.item} rec={rec} />}>
                   <div className="slot-icon" tabIndex={0}>
-                    <GameIcon src={rec.item.icon} name={rec.item.name} size={56} />
+                    <GameIcon src={rec.item.icon} name={rec.item.name} size={compact ? 44 : 56} />
                     <span className="slot-num">{i + 1}</span>
                     {rec.owned && (
                       <span className="slot-check">
@@ -712,6 +712,10 @@ export function BuildView({ d, embedded = false }: { d: Derived; embedded?: bool
   // instead of a baseline build that would visibly reshuffle a moment later.
   const statsLoading = useApp((s) => (d.baseChampion && s.settings.webStats ? s.web.champions[webKey(d.gameMode, d.baseChampion.id, d.position)] === "loading" : false));
   const showSkeleton = statsLoading && (d.statsProvider === "none" || d.statsProvider === "personal");
+  // In a game past the opening buy (you bought something, or the clock is past the start), the
+  // starting items are history: the card goes. Champ select and the loading screen still show it.
+  const g = d.game;
+  const pastStart = embedded && !!g && !g.loading && (g.source === "live" || d.mode === "demo") && (g.gameTime > 90 || g.me.items.some((i) => i.id > 0));
   return (
     <div className={`view view-build ${embedded ? "view-build-embedded" : ""}`}>
       {d.baseChampion && (
@@ -738,13 +742,15 @@ export function BuildView({ d, embedded = false }: { d: Derived; embedded?: bool
         </div>
       ) : (
         <>
+          {/* In the live game page the build order leads (it's what you check most); the shop follows. */}
+          {embedded && <BuildOrder plan={plan} compact />}
           <ShopCard d={d} />
-          <BuildOrder plan={plan} />
+          {!embedded && <BuildOrder plan={plan} />}
           {plan.prismatic.length > 0 && <Prismatic plan={plan} />}
           {/* Runes and spells get the full width: pages, the selected page and spells side by side. */}
           {data && (
             <div className="rs-wide">
-              <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} />
+              <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} noRunes={d.gameMode === "mayhem"} />
             </div>
           )}
           <BalancedColumns>
@@ -752,7 +758,7 @@ export function BuildView({ d, embedded = false }: { d: Derived; embedded?: bool
             <MatchupsCard d={d} />
             <DuoCard d={d} />
             <Boots plan={plan} d={d} />
-            <Starter plan={plan} startGold={d.gameMode === "sr" ? 500 : startGold} d={d} />
+            {!pastStart && <Starter plan={plan} startGold={d.gameMode === "sr" ? 500 : startGold} d={d} />}
             <Swaps plan={plan} />
           </BalancedColumns>
         </>

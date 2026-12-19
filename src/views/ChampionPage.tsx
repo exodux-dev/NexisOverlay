@@ -304,7 +304,7 @@ function BuildSection({ d }: { d: Derived }) {
           </div>
           {data && (
             <div className="rs-wide">
-              <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} />
+              <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} noRunes={d.gameMode === "mayhem"} />
             </div>
           )}
           <SkillOrder d={d} spells={spells} />
