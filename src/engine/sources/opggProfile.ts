@@ -118,6 +118,12 @@ export interface RecentGame {
   opScoreRank?: number;
   /** ISO timestamp. */
   playedAt?: string;
+  /** Took first blood (League client history only; OP.GG has no first-blood data). */
+  firstBlood?: boolean;
+  /** Assisted on first blood (League client history only). */
+  firstBloodAssist?: boolean;
+  /** Game length in seconds (League client history only). */
+  durationSec?: number;
 }
 
 export interface ChampionRecord {
@@ -146,7 +152,10 @@ export interface PlayerProfile {
   updatedAt?: string;
   /** Latest match OP.GG knows about (ISO). */
   latestGameAt?: string;
-  source: "json" | "html";
+  /** "lcu": built from the League client's match history alone (OP.GG had nothing). */
+  source: "json" | "html" | "lcu";
+  /** Where `recent` came from: OP.GG (default) or the League client's match history. */
+  recentSource?: "opgg" | "lcu";
 }
 
 // ---------------------------------------------------------------- parsing helpers
@@ -569,7 +578,8 @@ export interface ScoutOptions {
   now?: number;
 }
 
-const isAram = (q?: string) => !!q && /ARAM/i.test(q);
+// ARAM Mayhem's game mode is "KIWI": it plays like ARAM (one lane, constant fights).
+const isAram = (q?: string) => !!q && /ARAM|KIWI/i.test(q);
 const isArena = (q?: string) => !!q && /ARENA|CHERRY/i.test(q);
 const DAY = 86_400_000;
 /** Deaths that make one game a "feeding" game. */
@@ -598,7 +608,8 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   // Thresholds are per game mode: ARAM games are bloodier than Summoner's Rift (more kills, deaths
   // and assists for everyone), so each threshold is shifted by the ARAM share of the sample. Arena
   // games (different scoring, 16 players) are left out. OP.GG has no first-blood, kill
-  // participation, damage, vision or game-length data, so there are no tags about those.
+  // participation, damage, vision or game-length data; first blood comes from the League client's
+  // history when it fills the recent games (no kill participation: it lists one player per game).
   const habits = games.filter((g) => !isArena(g.queue));
   const hn = habits.length;
   const hAram = hn ? habits.filter((g) => isAram(g.queue)).length / hn : 0;
@@ -642,6 +653,17 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
       lowImpact = true;
       add(68, "bad", "Low impact", `Ranked 9th or 10th by OP Score in ${bottom} of their last ${rn}${scope} games.`);
     }
+  }
+  // First blood: took it (the kill, not an assist) in 35%+ of 8+ games with first-blood data.
+  // With 10 players a typical player takes it in ~10% of games, so 35% is 3–4× the norm; 50%+
+  // reads as "usually". Only the League client's history has this (OP.GG doesn't).
+  const fb = habits.filter((g) => typeof g.firstBlood === "boolean");
+  if (fb.length >= 8) {
+    const took = fb.filter((g) => g.firstBlood).length;
+    const share = took / fb.length;
+    const detail = `Took first blood in ${took} of their last ${fb.length}${scope} games (about 1 in 10 is typical).`;
+    if (share >= 0.5) add(78, "warn", "Usually gets first blood", detail);
+    else if (share >= 0.35) add(70, "warn", "First blood often", detail);
   }
   // Fills: no role in 40%+ of 8+ Summoner's Rift games with a role, and 4+ different roles.
   if (modeAram !== true) {
@@ -770,7 +792,10 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   const now = opts.now ?? Date.now();
   if (!Number.isNaN(latest)) {
     const days = Math.floor((now - latest) / DAY);
-    if (days > 30) add(56, "warn", "Inactive", `Last game OP.GG knows of was ${days} days ago — may be rusty (or OP.GG is out of date).`);
+    if (days > 30) {
+      const detail = profile.recentSource === "lcu" ? `Last game in their match history was ${days} days ago — may be rusty.` : `Last game OP.GG knows of was ${days} days ago — may be rusty (or OP.GG is out of date).`;
+      add(56, "warn", "Inactive", detail);
+    }
   } else if (!all.length && !profile.ranks.length && !tc.length) {
     // OP.GG sometimes leaves the matches out (empty recentGames, no latest-game time) while the
     // rank and champion pool still come through: that's missing data, not an inactive player.

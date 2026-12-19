@@ -6,7 +6,8 @@ Nexis runs locally on your PC. This page says what it touches and how it is lock
 
 - **Riot Live Client Data API** (`https://127.0.0.1:2999`, read-only) for in-game data.
 - **League client API** (127.0.0.1, credentials from the client's lockfile/process): GET only for
-  champ select / game flow / region / your match history / the end-of-game stats. Writes happen
+  champ select / game flow / region / your match history / the end-of-game stats, and the
+  match history of the players in your game (the same list the client shows on their profile) for scouting. Writes happen
   only with *Import to League* turned on, and only to rune pages and item sets (named `Nexis: …`).
   There is no generic LCU passthrough.
 - **Screen capture + Windows OCR** of the augment region, only in augment modes while the game is in

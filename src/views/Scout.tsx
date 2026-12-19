@@ -79,7 +79,9 @@ function rankShort(r?: RankEntry): string {
   return `${t}${r.division ?? ""}${r.lp !== undefined ? ` · ${r.lp.toLocaleString("en-US")} LP` : ""}`;
 }
 
-function RankBadge({ rank, all, size = "md" }: { rank?: RankEntry; all: RankEntry[]; size?: "sm" | "md" }) {
+function RankBadge({ rank, all, size = "md", unknown }: { rank?: RankEntry; all: RankEntry[]; size?: "sm" | "md"; unknown?: boolean }) {
+  // Profile built from the League client's match history alone: the rank isn't known (not "Unranked").
+  if (unknown) return <span className={`sc-rank sc-rank-${size} sc-tier-unranked`}>—</span>;
   const tier = rank?.tier.toLowerCase() ?? "unranked";
   const badge = (
     <span className={`sc-rank sc-rank-${size} sc-tier-${tier}`} title={size === "sm" ? rankText(rank) : undefined}>
@@ -238,7 +240,7 @@ function PlayerCard({
           {player.isMe && <span className="sc-you">{tx("You")}</span>}
           {profile?.level !== undefined && <span className="sc-level">{tf("Lv {n}", { n: profile.level })}</span>}
           <span className="sc-head-gap" />
-          {profile && <RankBadge rank={profile.rank} all={profile.ranks} />}
+          {profile && <RankBadge rank={profile.rank} all={profile.ranks} unknown={profile.source === "lcu"} />}
         </header>
 
         {waiting ? (
@@ -382,7 +384,7 @@ export function ScoutStrip({ players, profiles, queue, max = 1, style }: { playe
               <span className="sc-dim sc-small sc-row-msg">{st === "private" ? tx("Profile is private") : tx("No OP.GG data")}</span>
             ) : (
               <>
-                <RankBadge rank={prof.rank} all={prof.ranks} size="sm" />
+                <RankBadge rank={prof.rank} all={prof.ranks} size="sm" unknown={prof.source === "lcu"} />
                 <span className={`sc-row-wr ${wrClass(s!.seasonWinRate)}`}>{s!.seasonWinRate !== undefined ? `${s!.seasonWinRate}%` : "—"}</span>
                 <Form profile={prof} max={5} size="sm" />
                 <span className="sc-row-tags">

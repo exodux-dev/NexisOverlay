@@ -189,6 +189,7 @@ src-tauri/src/      Rust backend (read-only towards the game)
   live.rs           Live Client Data API + League client polling
   lcu.rs            League client lockfile / champ-select session
   league_import.rs  opt-in rune page + item set import
+  lcu_scout.rs      players' recent games from the client's match history (scouting)
   capture.rs        augment-region screenshot + Windows OCR
   hud.rs, window.rs overlay windows, click-through HUD, placement
   store.rs          portable storage, caching, backups

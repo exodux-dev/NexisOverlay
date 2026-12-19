@@ -7,6 +7,7 @@
 //!   * persistence for settings / match history / caches   (store.rs)
 //!   * window management: interactive overlay + click-through HUD
 //!   * opt-in "Import to League": rune page / item set via the League *client* API (league_import.rs)
+//!   * read-only scouting from the client's match history (lcu_scout.rs)
 
 mod autostart;
 mod backoff;
@@ -21,6 +22,7 @@ mod hotkey_poll;
 mod hud;
 mod lcu;
 mod lcu_events;
+mod lcu_scout;
 mod lcu_ws;
 mod league_import;
 mod live;
@@ -1315,6 +1317,8 @@ pub fn run() {
             league_import::lcu_apply_item_set,
             league_import::lcu_match_history,
             league_import::lcu_eog_stats,
+            lcu_scout::lcu_puuid,
+            lcu_scout::lcu_player_history,
             discord::discord_set_activity,
             discord::discord_disconnect,
             diag::diag_note

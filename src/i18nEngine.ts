@@ -343,6 +343,13 @@ export const DICT_ENGINE: Record<string, [string, string]> = {
   "Averages {a} assists per game over their last {n} Summoner's Rift games.": ["Promedia {a} asistencias por partida en sus últimas {n} partidas de la Grieta del Invocador.", "Média de {a} assistências por partida nas últimas {n} partidas no Summoner's Rift."],
   "Ranked 1st by OP Score in {x} of their last {n} Summoner's Rift games.": ["1.º en OP Score en {x} de sus últimas {n} partidas de la Grieta del Invocador.", "1º em OP Score em {x} das últimas {n} partidas no Summoner's Rift."],
   "Ranked 9th or 10th by OP Score in {x} of their last {n} Summoner's Rift games.": ["9.º o 10.º en OP Score en {x} de sus últimas {n} partidas de la Grieta del Invocador.", "9º ou 10º em OP Score em {x} das últimas {n} partidas no Summoner's Rift."],
+  // First blood and activity from the League client's match history.
+  "Usually gets first blood": ["Suele hacer la primera sangre", "Costuma fazer o primeiro abate"],
+  "First blood often": ["Primera sangre a menudo", "Primeiro abate com frequência"],
+  "Took first blood in {x} of their last {n} games (about 1 in 10 is typical).": ["Hizo la primera sangre en {x} de sus últimas {n} partidas (lo normal es 1 de cada 10).", "Fez o primeiro abate em {x} das últimas {n} partidas (o normal é cerca de 1 em 10)."],
+  "Took first blood in {x} of their last {n} ARAM games (about 1 in 10 is typical).": ["Hizo la primera sangre en {x} de sus últimas {n} partidas de ARAM (lo normal es 1 de cada 10).", "Fez o primeiro abate em {x} das últimas {n} partidas de ARAM (o normal é cerca de 1 em 10)."],
+  "Took first blood in {x} of their last {n} Summoner's Rift games (about 1 in 10 is typical).": ["Hizo la primera sangre en {x} de sus últimas {n} partidas de la Grieta del Invocador (lo normal es 1 de cada 10).", "Fez o primeiro abate em {x} das últimas {n} partidas no Summoner's Rift (o normal é cerca de 1 em 10)."],
+  "Last game in their match history was {n} days ago — may be rusty.": ["Su última partida en el historial fue hace {n} días — puede estar oxidado.", "A última partida no histórico foi há {n} dias — pode estar enferrujado."],
   // ---------------------------------------------------------------- skill order notes (data/coachKb.ts)
   "Newer champion - order based on early consensus, double-check u.gg": ["Campeón reciente - orden según el consenso inicial, revísalo en u.gg", "Campeão recente - ordem pelo consenso inicial, confira no u.gg"],
   "AD on-hit: E still max - its on-hit scales with both AD and AP": ["AD on-hit: E sigue primero - su efecto al impactar escala con AD y AP", "AD on-hit: E ainda primeiro - o efeito ao acertar escala com AD e AP"],
