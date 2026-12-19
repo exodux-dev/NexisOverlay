@@ -123,3 +123,202 @@
   padding: 12px 0;
   font-size: 12.5px;
 }
+
+/* ------------------------------------------------------------------ your stats, compared */
+
+.eog-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.eogf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.eogf-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.eogf-who {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.eogf-who strong {
+  font-size: 15px;
+  font-weight: 750;
+}
+.eogf-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.eogf-place {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+  text-align: right;
+}
+.eogf-place-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.eogf-place-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.eogf-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.eogf-card {
+  --eogf-tone: var(--border-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--eogf-tone);
+  border-radius: var(--r-md);
+  background: var(--surface-deep);
+}
+.eogf-good {
+  --eogf-tone: var(--green);
+}
+.eogf-bad {
+  --eogf-tone: var(--red);
+}
+.eogf-neutral {
+  --eogf-tone: var(--accent);
+}
+.eogf-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.eogf-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-2);
+  line-height: 1.25;
+  min-width: 0;
+}
+.eogf-rank {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+  color: var(--eogf-tone);
+  background: color-mix(in srgb, var(--eogf-tone) 14%, transparent);
+}
+.eogf-even .eogf-rank {
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text-2) 10%, transparent);
+}
+.eogf-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.eogf-sub {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.eogf-vs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.eogf-diff {
+  white-space: nowrap;
+}
+.eogf-up {
+  color: var(--green);
+}
+.eogf-down {
+  color: var(--red);
+}
+.eogf-even,
+.eogf-plain {
+  color: var(--text-2);
+}
+.eogf-card.eogf-even {
+  color: inherit;
+}
+.eogf-bars {
+  display: grid;
+  gap: 3px;
+}
+.eogf-bar-row {
+  display: grid;
+  grid-template-columns: minmax(54px, auto) 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.eogf-bar-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 84px;
+}
+.eogf-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-2) 12%, transparent);
+  overflow: hidden;
+}
+.eogf-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-2) 45%, transparent);
+}
+.eogf-bar-me .eogf-bar i {
+  background: var(--accent);
+}
+.eogf-bar-me {
+  color: var(--text-2);
+  font-weight: 650;
+}
+.eogf-bar-val {
+  min-width: 42px;
+  text-align: right;
+}
+.eog-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

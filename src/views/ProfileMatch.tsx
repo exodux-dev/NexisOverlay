@@ -178,7 +178,7 @@ export function ProfileMatch({ record: m, history, data, onBack, onSummary }: { 
         </div>
       ) : (
         <div className="pf-stats">
-          <Card title="All players" icon="enemies" className="pf-stat-players">
+          <Card title="You vs everyone" icon="enemies" className="pf-stat-players">
             <EogStatsSection record={m} data={data} />
           </Card>
           {groups.map((g) => (

@@ -38,7 +38,7 @@ export const OVERLAYS: OverlayDef[] = [
   { id: "levelup", group: "game", title: "Level-up arrow", desc: "A glowing arrow on League's ability bar over the skill to level next.", icon: "chevronUp", customize: true, positions: true, section: "detection" },
   { id: "loadingtags", group: "game", title: "Loading screen tags", desc: "Each player's top scouting tags, like a loss streak or a first game on a champion, in the gap between the loading screen's two rows.", icon: "user", customize: true, positions: false, section: "overlay" },
   { id: "champselect", group: "client", title: "Champ select pick bar", desc: "A slim bar over the League client with your pick and better ones you can still get.", icon: "user", customize: true, positions: false, section: "general" },
-  { id: "postgame", group: "client", title: "Post-game summary", desc: "A short recap of your game when it ends: KDA, build and awards.", icon: "history", customize: false, positions: false, section: "general" },
+  { id: "postgame", group: "client", title: "Post-game summary", desc: "A short recap of your game when it ends: KDA, build and awards. Off: it no longer opens by itself; open it from Last game in the top bar.", icon: "history", customize: false, positions: false, section: "general" },
   { id: "discord", group: "client", title: "Discord status", desc: "Shows the champion and mode you're playing on your Discord profile.", icon: "play", customize: true, positions: false, section: "general" },
 ];
 

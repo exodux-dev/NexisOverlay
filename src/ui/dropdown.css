@@ -192,8 +192,24 @@
   gap: 6px;
   white-space: nowrap;
 }
+/* Last game: a small button that opens your last game's post-game summary. */
+.tb-lastgame {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 @media (max-width: 980px) {
   .tb-pickbar-label {
     display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .tb-lastgame-label {
+    display: none;
+  }
+  .tb-lastgame {
+    padding-inline: 7px;
   }
 }
