@@ -424,7 +424,7 @@ export function ChampSelectRow() {
 
 export function PostGameRow() {
   const on = useApp((st) => st.settings.showPostGame);
-  return <ToggleRow checked={on} onChange={(v) => update({ showPostGame: v })} title="Post-game summary" hint="Opens a short recap of your game when it ends" />;
+  return <ToggleRow checked={on} onChange={(v) => update({ showPostGame: v })} title="Open the post-game summary automatically" hint="When a game ends. Off: open it any time from Last game in the top bar." />;
 }
 
 /** Optional Discord status. Needs the user's own (free) Discord application ID. */

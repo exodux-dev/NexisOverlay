@@ -121,7 +121,10 @@ const DICT: Record<string, [string, string]> = {
     "Una barra fina sobre el cliente de League con tu pick y otros mejores que aún puedes conseguir.",
     "Uma barra fina sobre o cliente do League com seu pick e outros melhores que você ainda pode pegar.",
   ],
-  "A short recap of your game when it ends: KDA, build and awards.": ["Un breve resumen de tu partida al terminar: KDA, build y logros.", "Um resumo rápido da partida quando ela acaba: KDA, build e conquistas."],
+  "A short recap of your game when it ends: KDA, build and awards. Off: it no longer opens by itself; open it from Last game in the top bar.": [
+    "Un breve resumen de tu partida al terminar: KDA, build y logros. Desactivado: ya no se abre solo; ábrelo desde Última partida en la barra superior.",
+    "Um resumo rápido da partida quando ela acaba: KDA, build e conquistas. Desativado: não abre mais sozinho; abra em Última partida na barra superior.",
+  ],
   "Shows the champion and mode you're playing on your Discord profile.": ["Muestra en tu perfil de Discord el campeón y el modo que juegas.", "Mostra no seu perfil do Discord o campeão e o modo que você está jogando."],
   "Loading screen tags": ["Etiquetas en la pantalla de carga", "Etiquetas na tela de carregamento"],
   "Each player's top scouting tags, like a loss streak or a first game on a champion, in the gap between the loading screen's two rows.": [
@@ -384,7 +387,13 @@ const DICT: Record<string, [string, string]> = {
     "Inicia en silencio; ábrelo con el atajo, el icono de la bandeja o en la selección",
     "Inicia em silêncio; abra pelo atalho, pelo ícone da bandeja ou na seleção",
   ],
-  "Opens a short recap of your game when it ends": ["Abre un breve resumen al terminar la partida", "Abre um breve resumo quando a partida termina"],
+  "Open the post-game summary automatically": ["Abrir el resumen post-partida automáticamente", "Abrir o resumo pós-partida automaticamente"],
+  "When a game ends. Off: open it any time from Last game in the top bar.": [
+    "Al terminar una partida. Desactivado: ábrelo cuando quieras desde Última partida en la barra superior.",
+    "Quando uma partida termina. Desativado: abra quando quiser em Última partida na barra superior.",
+  ],
+  "Last game": ["Última partida", "Última partida"],
+  "Last game stats": ["Estadísticas de la última partida", "Estatísticas da última partida"],
   "Adds Nexis to your Windows startup apps (removed again when you turn this off)": [
     "Añade Nexis a las aplicaciones de inicio de Windows (se quita al desactivarlo)",
     "Adiciona o Nexis aos apps de inicialização do Windows (removido ao desativar)",

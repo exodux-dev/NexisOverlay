@@ -705,6 +705,13 @@ function syncHudMode() {
   const patch = hudSwap(state.settings, from, mode);
   if (patch) void actions.updateSettings(patch);
 }
+/** Your most recently played recorded game (imported games can be older than ones recorded live). */
+export function lastGame(history: MatchRecord[]): MatchRecord | undefined {
+  let best: MatchRecord | undefined;
+  for (const m of history) if (!best || m.date > best.date) best = m;
+  return best;
+}
+
 export function getState(): State {
   return state;
 }
@@ -1146,6 +1153,11 @@ export const actions = {
   toggleFavorite(id: string) {
     const favs = state.settings.favorites ?? [];
     return actions.updateSettings({ favorites: favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id] });
+  },
+  /** Open the post-game summary of your most recent recorded game (top bar → Last game). */
+  openLastGame() {
+    const rec = lastGame(state.history);
+    if (rec) set({ postGame: rec });
   },
   dismissPostGame() {
     // Closing the demo's summary ends the demo (there's nothing else on that stage).
