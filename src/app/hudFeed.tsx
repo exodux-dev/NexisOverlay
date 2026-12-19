@@ -6,7 +6,7 @@
 // window is often hidden in game and its timers are throttled then. Only the parts that changed are
 // sent; the layer asks for the whole view when it (re)loads or is shown again (`request-hud-view`).
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as bridge from "../bridge";
 import { rerollAdvice, type AugmentScore } from "../engine/augments";
 import { loadingTags as buildLoadingTags } from "../engine/loadingTags";
@@ -22,6 +22,23 @@ import { themeVars, useApp, useDerived, type Settings } from "./store";
 const MEANINGFUL_BUY = 800;
 const NO_TAGS: LayerView["loadingTags"] = [];
 
+/**
+ * Whether this (main) window is on screen. The desktop app tells a hidden window's WebView2 it's
+ * hidden (lib.rs `suspend_webview`), so `document.visibilityState` follows the overlay opening and
+ * closing. In a browser tab (tests, dev) the main window never sits over the game: always false.
+ */
+function useMainShown(): boolean {
+  const read = () => bridge.isTauri && document.visibilityState === "visible";
+  const [shown, setShown] = useState(read);
+  useEffect(() => {
+    const on = () => setShown(read());
+    document.addEventListener("visibilitychange", on);
+    on();
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  return shown;
+}
+
 /** The layer's view of the current state (the same rules the layer used to apply itself). */
 export function useLayerView(): LayerView {
   const derived = useDerived();
@@ -36,6 +53,8 @@ export function useLayerView(): LayerView {
   const myAugments = useApp((s) => s.myAugments);
   const demoStage = useApp((s) => s.demoStage);
   const profiles = useApp((s) => s.scout.profiles);
+  const teamOrder = useApp((s) => s.teamOrder);
+  const mainShown = useMainShown();
   // The layout editor's sample follows the stats box options (only the rows switched on).
   const bench = useMemo(() => hudOf(settings).bench, [settings]);
   const benchKey = JSON.stringify(bench);
@@ -82,11 +101,12 @@ export function useLayerView(): LayerView {
     gameTime: game ? game.gameTime : 0,
   });
 
-  // The loading screen's scouting tags (the demo's loading stage counts too).
+  // The loading screen's scouting tags (the demo's loading stage counts too). Not while the overlay
+  // is open over the game: they'd be drawn on top of it.
   const loadingGame = live?.loading ? live : demo && demoStage === "loading" ? derived.game : null;
   const loadingTags = useMemo(
-    () => (settings.loadingTags && loadingGame ? buildLoadingTags(loadingGame, profiles) : NO_TAGS),
-    [settings.loadingTags, loadingGame, profiles],
+    () => (settings.loadingTags && loadingGame && !mainShown ? buildLoadingTags(loadingGame, profiles, teamOrder) : NO_TAGS),
+    [settings.loadingTags, loadingGame, profiles, teamOrder, mainShown],
   );
 
   return {

@@ -547,6 +547,9 @@ export interface State {
   demoStage: DemoStage | null;
   explore: Explore;
   champSelect: ChampSelectState | null;
+  /** Your team's champions in champ select's order (its last poll), kept into the loading screen,
+   *  which lays your team's cards out in that order. */
+  teamOrder: string[];
   history: MatchRecord[];
   stats: StatsDataset | null;
   statsStatus: "none" | "loading" | "ok" | "error";
@@ -634,6 +637,7 @@ let state: State = {
   demoStage: null,
   explore: { champion: "", enemies: [], source: "detected" },
   champSelect: null,
+  teamOrder: [],
   history: [],
   stats: null,
   statsStatus: "none",
@@ -2130,6 +2134,10 @@ function onChampSelect(raw: ChampSelectRaw | null, demo = false) {
   const prevMe = state.champSelect?.me?.id;
   const prevHover = state.champSelect?.hover?.id;
   set({ champSelect: cs });
+  if (cs?.mates?.length && cs.mates.every((m) => m.champion)) {
+    const order = cs.mates.map((m) => m.champion!.id);
+    if (order.join() !== state.teamOrder.join()) set({ teamOrder: order });
+  }
   // Champ select opens the Live game page (not from Settings or Overlays, mid-change). When nothing is on any
   // more (a dodge), App leaves that page for Home; a game starting keeps it.
   if (fresh && currentView === "main" && !keepsTab(state.tab)) set({ tab: "live" });

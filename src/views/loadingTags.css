@@ -29,10 +29,12 @@
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--tg) 75%, #fff);
-  background: color-mix(in srgb, var(--tg) 20%, rgba(8, 10, 16, 0.86));
-  border: 1px solid color-mix(in srgb, var(--tg) 55%, transparent);
-  box-shadow: 0 0.15em 0.6em rgba(0, 0, 0, 0.55);
+  color: color-mix(in srgb, var(--tg) 70%, #fff);
+  /* Near-black so it reads over bright splash art. */
+  background: color-mix(in srgb, var(--tg) 12%, rgba(3, 4, 8, 0.96));
+  border: 1px solid color-mix(in srgb, var(--tg) 70%, transparent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0.2em 0.8em rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
 }
 .nl-lt-good {
   --tg: #34d399;

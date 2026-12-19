@@ -244,7 +244,7 @@ pub async fn run(app: AppHandle) {
             last_seen = Instant::now();
         }
 
-        let wait = poll_interval(in_game, last_seen.elapsed());
+        let wait = poll_interval(in_game || was_emitting, last_seen.elapsed());
         if in_game_now {
             watch_active_player(&app, &client, &mut last_emitted, wait).await;
         } else {

@@ -58,6 +58,18 @@ describe("loadingTags", () => {
     expect(out[0].tags.length).toBeGreaterThan(0);
     expect(out[0].tags.length).toBeLessThanOrEqual(2);
   });
+  it("lays your team out in champ select's order when it has all five", () => {
+    const profiles = { "Ahri#X": streak(), "Darius#X": streak(), "Zed#X": streak() };
+    // The loading screen shows your team as champ select had it: Darius first, Ahri last.
+    const order = ["Darius", "Jinx", "Lux", "Leona", "Ahri"];
+    expect(loadingTags(game(), profiles, order).map((p) => [p.row, p.col])).toEqual([
+      ["top", 0],
+      ["top", 4],
+      ["bottom", 0],
+    ]);
+    // A stale or partial order (another game's champions): the game's own order.
+    expect(loadingTags(game(), profiles, ["Garen", "Jinx", "Lux", "Leona", "Ahri"]).map((p) => p.col)).toEqual([2, 4, 0]);
+  });
   it("draws nothing off the loading screen, in Arena, or without profiles", () => {
     const profiles = { "Ahri#X": streak() };
     expect(loadingTags(game({ loading: false }), profiles)).toEqual([]);
