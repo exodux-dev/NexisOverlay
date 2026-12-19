@@ -1431,6 +1431,8 @@ const DICT: Record<string, [string, string]> = {
   "Loading {n} of {total} profiles…": ["Cargando {n} de {total} perfiles…", "Carregando {n} de {total} perfis…"],
   "{n} players": ["{n} jugadores", "{n} jogadores"],
   "Data: OP.GG": ["Datos: OP.GG", "Dados: OP.GG"],
+  "Data: OP.GG + League client": ["Datos: OP.GG + cliente de League", "Dados: OP.GG + cliente do League"],
+  "No player data": ["Sin datos del jugador", "Sem dados do jogador"],
   "Dies a lot": ["Muere mucho", "Morre muito"],
   "Dies often": ["Muere a menudo", "Morre com frequência"],
   "Plays safe": ["Juega seguro", "Joga seguro"],

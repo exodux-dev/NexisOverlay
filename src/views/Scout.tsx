@@ -15,6 +15,7 @@ import {
   type ScoutTag,
 } from "../engine/sources/opggProfile";
 import { useApp } from "../app/store";
+import { isTauri } from "../bridge";
 import { GameIcon } from "../ui/GameIcon";
 import { PickingIcon } from "../ui/PickingIcon";
 import { Icon } from "../ui/icons";
@@ -250,7 +251,7 @@ function PlayerCard({
         ) : !profile ? (
           <div className="sc-nodata">
             <Icon name="info" size={13} />
-            {state === "private" ? tx("Profile is private") : tx("No OP.GG data")}
+            {state === "private" ? tx("Profile is private") : tx(isTauri ? "No player data" : "No OP.GG data")}
             <span className="sc-dim">· {player.championName}</span>
           </div>
         ) : (
@@ -351,7 +352,7 @@ export function ScoutPanel({ players, profiles, region, status, queue }: PanelPr
         </h2>
         {region && <span className="sc-chip">{region.toUpperCase()}</span>}
         <span className="sc-status">{status ?? (loading ? tf("Loading {n} of {total} profiles…", { n: loading, total: players.length }) : tf("{n} players", { n: players.length }))}</span>
-        <span className="sc-source">{tx("Data: OP.GG")}</span>
+        <span className="sc-source">{tx(isTauri ? "Data: OP.GG + League client" : "Data: OP.GG")}</span>
       </header>
       <div className="sc-cols">
         {column(tx("Your team"), "ally", ally)}
@@ -381,7 +382,7 @@ export function ScoutStrip({ players, profiles, queue, max = 1, style }: { playe
             {st === "loading" || st === undefined ? (
               <span className="sc-skel-bar sc-row-skel" />
             ) : !prof ? (
-              <span className="sc-dim sc-small sc-row-msg">{st === "private" ? tx("Profile is private") : tx("No OP.GG data")}</span>
+              <span className="sc-dim sc-small sc-row-msg">{st === "private" ? tx("Profile is private") : tx(isTauri ? "No player data" : "No OP.GG data")}</span>
             ) : (
               <>
                 <RankBadge rank={prof.rank} all={prof.ranks} size="sm" unknown={prof.source === "lcu"} />
