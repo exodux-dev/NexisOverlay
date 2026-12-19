@@ -64,6 +64,8 @@ export interface UiPlace {
   champSection?: ChampSection;
   profileTab?: string;
   settingsSection?: string;
+  /** Post-game / match Stats: everyone's table shown under your stats. */
+  eogShowAll?: boolean;
 }
 const UI_STORE = "ui.json";
 /** Pages reopened at startup (the Live game page needs a game, so it never is). */
@@ -83,6 +85,7 @@ export function cleanUiPlace(raw: unknown): UiPlace {
   if (CHAMP_SECTIONS.includes(r.champSection as ChampSection)) out.champSection = r.champSection as ChampSection;
   if (typeof r.profileTab === "string" && r.profileTab.length < 32) out.profileTab = r.profileTab;
   if (typeof r.settingsSection === "string" && r.settingsSection.length < 32) out.settingsSection = r.settingsSection;
+  if (typeof r.eogShowAll === "boolean") out.eogShowAll = r.eogShowAll;
   return out;
 }
 
@@ -577,6 +580,8 @@ export interface State {
   profileTab?: string;
   /** Last section opened in Settings (remembered in ui.json). */
   settingsSection?: string;
+  /** End-of-game Stats: everyone's stats shown under yours (remembered in ui.json). */
+  eogShowAll: boolean;
   /** Online, or offline: the network is down or the last fetches never reached their site. */
   net: "online" | "offline";
   /** Last role from champ select (used to pick the right OP.GG build on Summoner's Rift). */
@@ -643,6 +648,7 @@ let state: State = {
   update: null,
   fullscreenExclusive: false,
   postGame: null,
+  eogShowAll: false,
   intel: [],
   tierLists: {},
   myAugments: [],
@@ -1168,6 +1174,10 @@ export const actions = {
   setSettingsSection(section: string) {
     set({ settingsSection: section });
     rememberPlace({ settingsSection: section });
+  },
+  setEogShowAll(on: boolean) {
+    set({ eogShowAll: on });
+    rememberPlace({ eogShowAll: on });
   },
   /** Try the stats sites again (the offline note's "Try again", or the network coming back). */
   retryNetwork() {
@@ -2343,11 +2353,11 @@ async function restorePlace() {
   } catch {
     uiPlace = {};
   }
-  const { tab, champSection, profileTab, settingsSection } = uiPlace;
+  const { tab, champSection, profileTab, settingsSection, eogShowAll } = uiPlace;
   // Something may have opened a page already (champ select, a deep link): keep it.
   const restoreTab = tab && state.tab === "home" ? tab : undefined;
   tabRestored = !!restoreTab && restoreTab !== "home";
-  set({ ...(restoreTab ? { tab: restoreTab } : {}), champSection, profileTab, settingsSection });
+  set({ ...(restoreTab ? { tab: restoreTab } : {}), champSection, profileTab, settingsSection, eogShowAll: !!eogShowAll });
 }
 
 /** The League client is past champ select, loading or running the game. */

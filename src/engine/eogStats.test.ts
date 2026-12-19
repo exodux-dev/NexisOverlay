@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eogRecordIndex, eogRows, normalizePlayers, orderPlayers, parseEogBlock, teamsOf, withEog } from "./eogStats";
+import { eogRecordIndex, eogRows, myFocus, normalizePlayers, orderPlayers, parseEogBlock, rankOf, teamsOf, withEog } from "./eogStats";
 import { parseHistoryImport, withValidTimeline } from "./history";
 import type { Champion, MatchPlayer, MatchRecord } from "./types";
 
@@ -240,5 +240,58 @@ describe("stored players", () => {
     const players: MatchPlayer[] = [{ ch: "Ahri", n: "Player One", t: 100, me: 1, k: 1, d: 2, a: 3, dmg: 100 }];
     const { records } = parseHistoryImport([{ ...rec(), players }]);
     expect(records[0].players).toEqual(players);
+  });
+});
+
+describe("myFocus: your stats against your team and the enemies", () => {
+  const P = (o: Partial<MatchPlayer> & { t: number }): MatchPlayer => ({ ch: "Ahri", ...o });
+  const game: MatchPlayer[] = [
+    P({ t: 100, me: 1, k: 10, d: 2, a: 10, dmg: 30_000, taken: 10_000, gold: 12_000, heal: 1000, shield: 500, cs: 60, vision: 0, cc: 20 }),
+    P({ t: 100, k: 2, d: 5, a: 8, dmg: 20_000, taken: 30_000, gold: 9000, heal: 3000, cs: 40, vision: 0, cc: 40 }),
+    P({ t: 100, k: 3, d: 4, a: 9, dmg: 25_000, taken: 20_000, gold: 10_000, heal: 0, cs: 50, vision: 0, cc: 10 }),
+    P({ t: 200, k: 6, d: 6, a: 4, dmg: 15_000, taken: 25_000, gold: 11_000, heal: 2000, cs: 30, vision: 0, cc: 5 }),
+    P({ t: 200, k: 1, d: 7, a: 2, dmg: 10_000, taken: 15_000, gold: 8000, heal: 500, cs: 20, vision: 0, cc: 0 }),
+  ];
+
+  it("averages your teammates (not you) and the enemies; ranks you among everyone", () => {
+    const f = myFocus(game)!;
+    expect(f.arena).toBe(false);
+    const dmg = f.stats.find((s) => s.key === "dmg")!;
+    expect(dmg).toMatchObject({ value: 30_000, team: 22_500, enemy: 12_500, rank: 1, of: 5, tone: "good" });
+    expect(dmg.vsTeam).toBeCloseTo(30_000 / 22_500 - 1);
+    expect(dmg.vsEnemy).toBeCloseTo(1.4);
+    // KDA = (K + A) / D.
+    expect(f.stats.find((s) => s.key === "kda")!.value).toBe(10);
+    // Healing and shielding together.
+    expect(f.stats.find((s) => s.key === "heal")).toMatchObject({ value: 1500, rank: 3, tone: "even" });
+    // Damage taken is neither good nor bad.
+    expect(f.stats.find((s) => s.key === "taken")).toMatchObject({ rank: 5, tone: "neutral" });
+    // Vision 0 for everyone: left out.
+    expect(f.stats.some((s) => s.key === "vision")).toBe(false);
+    // Second of five: in the middle.
+    expect(f.stats.find((s) => s.key === "cc")).toMatchObject({ rank: 2, tone: "even" });
+    // Last of five: bad.
+    const low = myFocus(game.map((p, i) => ({ ...p, me: i === 4 ? 1 : undefined })))!;
+    expect(low.stats.find((s) => s.key === "dmg")).toMatchObject({ rank: 5, tone: "bad" });
+    expect(low.stats.find((s) => s.key === "dmg")!.vsTeam).toBeLessThan(0);
+  });
+
+  it("ties share the best rank; a lone value is even", () => {
+    expect(rankOf(5, [5, 5, 3])).toBe(1);
+    expect(rankOf(3, [5, 5, 3])).toBe(3);
+    const f = myFocus([P({ t: 1, me: 1, gold: 100 }), P({ t: 2, gold: 100 })])!;
+    expect(f.stats.find((s) => s.key === "gold")).toMatchObject({ rank: 1, of: 2, tone: "even" });
+    expect(f.stats.find((s) => s.key === "gold")!.vsTeam).toBeUndefined();
+  });
+
+  it("Arena: your duo partner is the team, every other duo the enemies; placement kept", () => {
+    const players = [P({ t: 1, me: 1, pl: 3, dmg: 9000 }), P({ t: 1, pl: 3, dmg: 6000 }), P({ t: 2, pl: 1, dmg: 12_000 }), P({ t: 2, pl: 1, dmg: 3000 }), P({ t: 3, pl: 2, dmg: 6000 }), P({ t: 3, pl: 2, dmg: 6000 })];
+    const f = myFocus(players)!;
+    expect(f).toMatchObject({ arena: true, place: 3, teams: 3 });
+    expect(f.stats.find((s) => s.key === "dmg")).toMatchObject({ team: 6000, enemy: 6750, rank: 2, of: 6 });
+  });
+
+  it("no you in the list: nothing to focus on", () => {
+    expect(myFocus([P({ t: 1, k: 1 })])).toBeUndefined();
   });
 });
