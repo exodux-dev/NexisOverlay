@@ -8,6 +8,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-19.1",
+    title: "Builds that follow your game, crash recovery, your post-game stats",
+    items: [
+      "Builds count the items you actually built and plan around item augments, with quest progress.",
+      "Builds never suggest two items with the same unique passive, like LDR and Mortal Reminder.",
+      "After a crash, Nexis asks whether to recover your game: same game only.",
+      "Post-game: your stats first, compared with your team and the enemies; a Last game button in the top bar.",
+      "Scouting tags from players' match history, like Usually gets first blood and Feeding lately.",
+      "Pick bar opens at bar size; loading screen tags line up and hide while the overlay is open.",
+      "Live game: your build first and tighter; no runes in ARAM: Mayhem.",
+    ],
+  },
+  {
     id: "2026-12-18.1",
     title: "Post-game stats, HUD stats options, fullscreen warning",
     items: [
