@@ -155,13 +155,14 @@ export function PostGameSummary({ record, onClose, onOpenHistory }: Props) {
         variant,
         variantIsDefault,
         mode,
+        augments: record.augments,
       });
     } catch {
       return undefined;
     } finally {
       setItemMap(prev);
     }
-  }, [data, champion, champ, threat, settings.playstyle, settings.startGold, stats, variant, mode]);
+  }, [data, champion, champ, threat, settings.playstyle, settings.startGold, stats, variant, mode, record.augments]);
 
   const builtNames = useMemo(() => new Set(record.items.map((id) => norm(data?.items.get(id)?.name))), [record.items, data]);
   const isBuilt = (r: ItemRec) => record.items.includes(r.item.id) || builtNames.has(norm(r.item.name));

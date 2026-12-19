@@ -985,11 +985,13 @@ function useDerivedCompute(modeOverride?: GameModeKind): Derived {
       variantIsDefault,
       mode: gameMode,
       choice,
+      // Item quests, granted items and item re-weighting from the augments you took.
+      augments: myAugments,
     });
     // Only the parts of `game` it reads (live snapshots share unchanged parts, see liveStable.ts):
     // a poll where only the clock moved doesn't rebuild the plan.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, champion, game?.me, game?.gold, game?.source, threat, settings.playstyle, settings.startGold, championStats, statsSource, sourceHistory, variant, variantIsDefault, gameMode, choice]);
+  }, [data, champion, game?.me, game?.gold, game?.source, threat, settings.playstyle, settings.startGold, championStats, statsSource, sourceHistory, variant, variantIsDefault, gameMode, choice, myAugments]);
 
   // Build-change intel: announce when the enemy team's items change your situational recommendations.
   useEffect(() => {

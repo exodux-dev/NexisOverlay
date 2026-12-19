@@ -375,4 +375,42 @@ export const DICT_ENGINE: Record<string, [string, string]> = {
   "Situational stat": ["Estadística situacional", "Atributo situacional"],
   "Both resists – tanky against any damage": ["Ambas resistencias: aguantas cualquier daño", "Ambas as resistências: aguenta qualquer dano"],
   "Little value for {champ}": ["Poco valor para {champ}", "Pouco valor para {champ}"],
+
+  // ---------------------------------------------------------------- items you built, item augments (engine/build.ts, engine/augmentItems.ts)
+  "You built this": ["Lo compraste tú", "Você já comprou este"],
+  "{augment} quest: build it for {*reward}": ["Misión de {augment}: cómpralo para obtener {*reward}", "Missão de {augment}: compre para ganhar {*reward}"],
+  "{augment} upgrades this item": ["{augment} mejora este objeto", "{augment} melhora este item"],
+  "{augment} gave you {item}": ["{augment} te dio {item}", "{augment} te deu {item}"],
+  "Skipped {item}: you built {owned} (same {group} passive)": [
+    "Se omite {item}: ya compraste {owned} (misma pasiva {group})",
+    "{item} fica de fora: você já comprou {owned} (mesma passiva {group})",
+  ],
+  "Apex Inventor: items with an active come back much faster": ["Apex Inventor: los objetos con activa se recargan mucho antes", "Apex Inventor: itens com ativa recarregam bem mais rápido"],
+  "Forged By The Master: this item's damage is 45% stronger": ["Forged By The Master: el daño de este objeto es un 45% mayor", "Forged By The Master: o dano deste item é 45% maior"],
+  "Vulnerability: this item's burn can critically strike": ["Vulnerability: la quemadura de este objeto puede ser crítica", "Vulnerability: a queimadura deste item pode ser crítica"],
+  "No Mana, No Problem: the mana on this item becomes Ability Power": [
+    "No Mana, No Problem: el maná de este objeto se convierte en poder de habilidad",
+    "No Mana, No Problem: a mana deste item vira poder de habilidade",
+  ],
+  "Overflow: more max mana makes your abilities stronger": ["Overflow: más maná máximo hace más fuertes tus habilidades", "Overflow: mais mana máxima deixa suas habilidades mais fortes"],
+  "Mind to Matter: half of this item's mana becomes health": ["Mind to Matter: la mitad del maná de este objeto se convierte en vida", "Mind to Matter: metade da mana deste item vira vida"],
+  "Ethereal Weapon: your abilities apply this item's on-hit effect": [
+    "Ethereal Weapon: tus habilidades aplican el efecto al impactar de este objeto",
+    "Ethereal Weapon: suas habilidades aplicam o efeito ao acertar deste item",
+  ],
+  "Dual Wield: your extra bolt applies this item's on-hit effect": [
+    "Dual Wield: tu proyectil extra aplica el efecto al impactar de este objeto",
+    "Dual Wield: seu projétil extra aplica o efeito ao acertar deste item",
+  ],
+  "Weapon of Destiny: your first legendary item gains stats with every takedown": [
+    "Weapon of Destiny: tu primer objeto legendario gana estadísticas con cada asesinato o asistencia",
+    "Weapon of Destiny: seu primeiro item lendário ganha atributos a cada abate",
+  ],
+  "King Me: take the enemy transport with a legendary item to upgrade it": [
+    "King Me: toma el transporte enemigo con un objeto legendario para mejorarlo",
+    "King Me: tome o transporte inimigo com um item lendário para melhorá-lo",
+  ],
+  "A free Tiamat after each Hydra": ["Un Tiamat gratis después de cada Hydra", "Um Tiamat grátis depois de cada Hydra"],
+  "Reach 300 Heartsteel stacks": ["Llega a 300 cargas de Heartsteel", "Chegue a 300 acúmulos de Heartsteel"],
+  "Heartsteel stacks ×3": ["Cargas de Heartsteel ×3", "Acúmulos de Heartsteel ×3"],
 };
