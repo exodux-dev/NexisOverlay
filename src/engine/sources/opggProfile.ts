@@ -697,6 +697,21 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
     const g = tc[0].wins + tc[0].losses;
     otp = { name: tc[0].name, key: tc[0].key, detail: `${tc[0].name} is ${Math.round((g / tcTotal) * 100)}% of their most-played games (${g} games, ${tc[0].winRate}% WR)` };
   }
+  // Season champion pool (OP.GG's most-played list; still served when the recent games aren't).
+  // Needs 40+ games over the listed champions. Many champions: 6+ listed and none above 25% of the
+  // listed games. Small pool: 5+ listed (so it isn't just a short list) and the top
+  // 3 make 75%+ of the listed games (and it isn't already a one-trick).
+  if (tcTotal >= 40 && !otp) {
+    const share = (c: ChampionRecord) => (c.wins + c.losses) / tcTotal;
+    const byShare = tc.slice().sort((a, b) => share(b) - share(a));
+    const top3 = byShare.slice(0, 3);
+    const top3Share = top3.reduce((t, c) => t + share(c), 0);
+    if (tc.length >= 6 && share(byShare[0]) < 0.25) {
+      add(36, "info", "Plays many champions", `${tc.length} champions in their ${tcTotal} most-played games, none above ${Math.round(share(byShare[0]) * 100)}%.`);
+    } else if (tc.length >= 5 && top3Share >= 0.75) {
+      add(40, "info", "Small pool", `${Math.round(top3Share * 100)}% of their ${tcTotal} most-played games are on ${top3.map((c) => c.name).join(", ")}.`);
+    }
+  }
   const onOtp = !!(otp && playingChampion && sameChamp({ key: otp.key, name: otp.name }, playingChampion));
   if (otp) {
     if (!playingChampion || onOtp) add(75, onOtp ? "warn" : "info", "One-trick", `${otp.detail}.`);
@@ -741,6 +756,13 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   } else if (r && rg >= 50 && r.winRate <= 44) {
     add(42, "bad", "Low win rate", `${r.winRate}% in ${rg} ${r.queue === "FLEXRANKED" ? "Flex" : "Solo/Duo"} games this season.`);
   }
+  // No ranked record to go on (unranked, or a small ranked sample): the season win rate over
+  // their most-played champions (50+ games) instead.
+  if (rg < 50 && tcTotal >= 50) {
+    const wr = Math.round((tc.reduce((t, c) => t + c.wins, 0) / tcTotal) * 100);
+    if (wr >= 58) add(47, "good", "High win rate", `${wr}% over ${tcTotal} games on their most-played champions this season.`);
+    else if (wr <= 43) add(41, "bad", "Low win rate", `${wr}% over ${tcTotal} games on their most-played champions this season.`);
+  }
   if (profile.level !== undefined && profile.level < 30) add(46, "info", "New account", `Summoner level ${profile.level}.`);
 
   // ---- activity
@@ -749,7 +771,9 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   if (!Number.isNaN(latest)) {
     const days = Math.floor((now - latest) / DAY);
     if (days > 30) add(56, "warn", "Inactive", `Last game OP.GG knows of was ${days} days ago — may be rusty (or OP.GG is out of date).`);
-  } else if (!all.length) {
+  } else if (!all.length && !profile.ranks.length && !tc.length) {
+    // OP.GG sometimes leaves the matches out (empty recentGames, no latest-game time) while the
+    // rank and champion pool still come through: that's missing data, not an inactive player.
     add(30, "info", "No recent games", "OP.GG has no recent matches for this player.");
   }
 

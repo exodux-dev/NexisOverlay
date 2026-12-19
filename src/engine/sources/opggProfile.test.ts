@@ -366,4 +366,35 @@ describe("scoutTags: habits over every recent game", () => {
     expect(te("Ranked 9th or 10th by OP Score in 5 of their last 10 Summoner's Rift games.")).toBe("9º ou 10º em OP Score em 5 das últimas 10 partidas no Summoner's Rift.");
     expect(te("No main role: 5 different roles in their last 10 games.")).toBe("Sem função principal: 5 funções diferentes nas últimas 10 partidas.");
   });
+
+  it("season champion pool when OP.GG serves no recent games", () => {
+    const champ = (name: string, w: number, l: number) => ({ name, key: name.toLowerCase(), wins: w, losses: l, winRate: Math.round((w / (w + l)) * 100) });
+    const noGames = { freshness: { summonerUpdatedAt: day(0), latestGamePlayedAt: null }, rank: { entries: [] } };
+    const many = profile([], { ...noGames, recentChampions: ["Ahri", "Syndra", "Orianna", "Viktor", "Azir", "Zed", "Lux"].map((c) => champ(c, 6, 5)) });
+    expect(find(many, "Plays many champions")?.detail).toBe("7 champions in their 77 most-played games, none above 14%.");
+    const small = profile([], { ...noGames, recentChampions: [champ("Ahri", 15, 10), champ("Syndra", 10, 10), champ("Orianna", 10, 5), champ("Lux", 3, 3), champ("Zed", 3, 3)] });
+    expect(find(small, "Small pool")?.detail).toBe("83% of their 72 most-played games are on Ahri, Syndra, Orianna.");
+    // Only 3 champions listed: could just be a short list, so no "Small pool".
+    expect(find(profile([], { ...noGames, recentChampions: [champ("Ahri", 15, 10), champ("Syndra", 10, 10), champ("Orianna", 10, 5)] }), "Small pool")).toBeUndefined();
+    // Unranked: season win rate over the champion pool.
+    const winning = profile([], { ...noGames, recentChampions: [champ("Ahri", 30, 15), champ("Syndra", 10, 5)] });
+    expect(find(winning, "High win rate")?.detail).toBe("67% over 60 games on their most-played champions this season.");
+    // A big ranked record already covers it.
+    const ranked = profile([], { ...noGames, rank: { entries: [{ queueType: "SOLORANKED", tier: "gold 1", wins: 40, losses: 40, winRate: 50 }] }, recentChampions: [champ("Ahri", 30, 15), champ("Syndra", 10, 5)] });
+    expect(find(ranked, "High win rate")).toBeUndefined();
+  });
+  it("no 'No recent games' when OP.GG only left the matches out", () => {
+    const noGames = { freshness: { summonerUpdatedAt: day(0), latestGamePlayedAt: null } };
+    expect(labels(profile([], noGames))).not.toContain("No recent games");
+    expect(labels(profile([], { ...noGames, rank: { entries: [] } }))).not.toContain("No recent games");
+    expect(labels(profile([], { ...noGames, recentChampions: [] }))).not.toContain("No recent games");
+    expect(labels(profile([], { ...noGames, rank: { entries: [] }, recentChampions: [] }))).toEqual(["No recent games"]);
+  });
+  it("translates the champion pool tags", () => {
+    setLanguage("es");
+    expect(te("Plays many champions")).toBe("Juega muchos campeones");
+    expect(te("85% of their 72 most-played games are on Ahri, Syndra, Orianna.")).toBe("El 85% de sus 72 partidas más jugadas son con Ahri, Syndra, Orianna.");
+    setLanguage("pt");
+    expect(te("67% over 60 games on their most-played champions this season.")).toBe("67% em 60 partidas com os campeões mais jogados nesta temporada.");
+  });
 });
