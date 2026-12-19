@@ -6,8 +6,9 @@
 //   next buy    = first unowned item, accounting for components you already hold
 
 import { ARCHETYPE_BUILDS, CHAMPION_BUILDS, COUNTER_ITEMS, FAMILY, type BootsName, type Counter, type Family } from "../data/itemKb";
-import { findItem, getItemMap, isArenaPrismaticId, itemMapFor, onMap, setItemMap } from "./staticData";
-import { clamp, smoothedWinRate } from "./text";
+import { builtFrom, fitsFamily, GROUP_LABEL, itemGroup, resolveAugmentItems, type AugmentPlanNote, type GroupKey } from "./augmentItems";
+import { DD, findItem, getItemMap, isArenaPrismaticId, itemMapFor, onMap, setItemMap } from "./staticData";
+import { clamp, norm, smoothedWinRate } from "./text";
 import type { ThreatReport } from "./threat";
 import type { BuildVariant } from "./variants";
 import { itemsKey, resolveChoice, starterKey, topOptions, type BuildChoice } from "./options";
@@ -23,7 +24,8 @@ export interface WinInfo {
 
 export interface ItemRec {
   item: Item;
-  kind: "core" | "situational" | "flex" | "boots";
+  /** "owned": a completed item you built that isn't part of the plan (it still takes its slot). */
+  kind: "core" | "situational" | "flex" | "boots" | "owned";
   reasons: string[];
   owned: boolean;
   /** Gold already invested through components in your inventory. */
@@ -31,6 +33,8 @@ export interface ItemRec {
   urgency?: number; // situational only, 0..1
   counter?: Counter;
   winRate?: WinInfo;
+  /** The augment that put this item in the build (quest item, upgraded item, favoured item). */
+  augment?: string;
 }
 
 export interface NextBuy {
@@ -104,6 +108,10 @@ export interface BuildPlan {
   bootsOptions: BootsOption[];
   /** Index into `bootsOptions` the user picked explicitly (-1 = automatic boots). */
   bootsIndex: number;
+  /** What your item-related augments change: quest progress, granted items, notes. */
+  augments: AugmentPlanNote[];
+  /** Planned items left out because an item you built already has the same unique passive. */
+  dropped: Array<{ item: Item; because: Item; reason: string }>;
 }
 
 export interface BuildContext {
@@ -128,6 +136,8 @@ export interface BuildContext {
   mode?: string;
   /** User's picks among the plan's rune / spells / core / starter / boots options (option keys; see engine/options). */
   choice?: BuildChoice;
+  /** Augments you took this game (names as in augments.json): item quests, granted items, re-weighting. */
+  augments?: readonly string[];
 }
 
 const isArena = (ctx: BuildContext) => ctx.mode === "arena" || (ctx.mode === undefined && ctx.stats?.mode === "arena");
@@ -499,23 +509,76 @@ function prismaticPicks(ctx: BuildContext, mk: (item: Item) => ItemRec): ItemRec
     .map((x) => mk(x.it));
 }
 
+/** A completed item that takes a build slot: not consumables, trinkets or recipe-less starters. */
+function isBuildSlot(it: Item): boolean {
+  if (it.tags.includes("Consumable") || it.tags.includes("Trinket")) return false;
+  // Starter items (Guardian's Horn, Doran's…) have no recipe; Arena Prismatic items do take a slot.
+  return isPrismatic(it) || (it.completed && it.from.length > 0);
+}
+
+/** A stand-in for an inventory item Data Dragon doesn't list (e.g. a Mayhem quest reward). */
+function pseudoItem(data: StaticData, id: number, name: string): Item {
+  return {
+    id,
+    name,
+    cost: 0,
+    icon: `${DD}/cdn/${data.version}/img/item/${id}.png`,
+    from: [],
+    into: [],
+    tags: [],
+    stats: {},
+    aram: true,
+    sr: true,
+    completed: true,
+    plaintext: "",
+    statLines: [],
+    effects: [],
+  };
+}
+
 function planBuild(ctx: BuildContext): BuildPlan {
   const { data, champion, threat, me } = ctx;
   const arena = isArena(ctx);
   const family = FAMILY[champion.archetype];
-  const inventory = (me?.items ?? []).map((i) => i.id);
+  const inventoryItems = me?.items ?? [];
+  const inventory = inventoryItems.map((i) => i.id);
   const { style, reason: playstyleReason } = resolvePlaystyle(ctx.playstyle, me, champion);
+
+  // Transformed items (Seraph's Embrace from Archangel's Staff…): you own the item they came from.
+  const ownedIds = new Set(inventory);
+  for (const id of inventory) {
+    const it = data.items.get(id);
+    if (it && !it.completed) for (const c of it.from) if (data.items.get(c)?.completed) ownedIds.add(c);
+  }
+
+  // ---- item augments: granted components count as held (unless already in your inventory or used up)
+  const aug = resolveAugmentItems(data, champion, ctx.augments);
+  const held = [...inventory];
+  const granted: Array<{ augment: string; item: Item }> = [];
+  for (const g of aug.grants) {
+    const used = inventory.some((id) => {
+      const it = data.items.get(id);
+      return !!it && builtFrom(data, it, g.item.name);
+    });
+    if (!inventory.includes(g.item.id) && !used) held.push(g.item.id);
+    granted.push(g);
+  }
+  const ownsNamed = (name: string) => inventoryItems.some((i) => norm(i.name) === norm(name) || norm(data.items.get(i.id)?.name ?? "") === norm(name));
+  const quests = aug.quests.map((q) => ({ ...q, done: q.rewardIsItem && ownsNamed(q.reward) }));
 
   const defMult = { aggressive: 0.75, balanced: 1, safe: 1.3, frontline: 1.15 }[style];
   const offMult = { aggressive: 1.15, balanced: 1, safe: 0.9, frontline: 0.95 }[style];
 
-  const { core, flex, source, label, coreOptions, coreIndex } = baseBuild(ctx);
+  const base = baseBuild(ctx);
+  const { source, label, coreOptions, coreIndex } = base;
+  let core = base.core;
+  let flex = base.flex;
   const mk = (item: Item, kind: ItemRec["kind"], reasons: string[]): ItemRec => ({
     item,
     kind,
     reasons,
-    owned: inventory.includes(item.id),
-    invested: inventory.includes(item.id) ? item.cost : investedGold(data, item, inventory),
+    owned: ownedIds.has(item.id),
+    invested: ownedIds.has(item.id) ? item.cost : investedGold(data, item, held),
     winRate: winInfo(ctx, item.id),
   });
 
@@ -541,10 +604,48 @@ function planBuild(ctx: BuildContext): BuildPlan {
   }
   const situational = [...byItem.values()].sort((a, b) => b.urgency! - a.urgency!);
 
+  // ---- item augments: upgraded items and quest items join the core
+  const pushedBy = new Map<number, { augment: string; reason: string }>();
+  for (const u of aug.upgrades) {
+    const pool = [...core, ...flex, ...situational.map((s) => s.item)];
+    const pick = u.items.find((it) => pool.some((p) => p.id === it.id)) ?? u.items.find((it) => !isPrismatic(it) && fitsFamily(it, family));
+    if (!pick || pushedBy.has(pick.id)) continue;
+    pushedBy.set(pick.id, { augment: u.augment, reason: `${u.augment} upgrades this item` });
+    if (!core.some((c) => c.id === pick.id)) core = [...core.slice(0, 1), pick, ...core.slice(1)];
+  }
+  const questIds = new Set<number>();
+  const questItems: Item[] = [];
+  for (const q of quests) {
+    if (q.done) continue;
+    for (const it of q.items) {
+      if (questIds.has(it.id)) continue;
+      questIds.add(it.id);
+      questItems.push(it);
+      pushedBy.set(it.id, { augment: q.augment, reason: `${q.augment} quest: build it for ${q.reward}` });
+    }
+  }
+  if (questItems.length) {
+    // Owned first, then the cheapest to finish (granted components make some much cheaper).
+    const left = (it: Item) => (ownedIds.has(it.id) ? -1 : it.cost - investedGold(data, it, held));
+    const ordered = [...questItems].sort((a, b) => left(a) - left(b));
+    core = [...ordered, ...core.filter((c) => !questIds.has(c.id))];
+  }
+  if (aug.favours.length) {
+    // Modest re-weighting: each matching augment moves a late-slot item up three places.
+    const bonus = (it: Item) => aug.favours.filter((f) => f.test(it)).length;
+    flex = flex.map((it, i) => ({ it, s: i - 3 * bonus(it) })).sort((a, b) => a.s - b.s).map((x) => x.it);
+  }
+  flex = flex.filter((f) => !core.some((c) => c.id === f.id));
+
   // ---- assemble order: core, urgent counters, then flex
   // Keep the core identity of the build: at most one counter jumps ahead of the 3rd core
   // item, and at most two counters take build slots (the rest stay as listed options).
-  const chosen: ItemRec[] = core.map((it, i) => mk(it, "core", [i === 0 ? "First item — core power spike" : "Core item"]));
+  const chosen: ItemRec[] = core.map((it, i) => {
+    const pushed = pushedBy.get(it.id);
+    const rec = mk(it, "core", pushed ? [pushed.reason] : [i === 0 ? "First item — core power spike" : "Core item"]);
+    if (pushed) rec.augment = pushed.augment;
+    return rec;
+  });
   let inserted = 0;
   for (const s of situational) {
     const inCore = chosen.find((c) => c.item.id === s.item.id);
@@ -557,12 +658,54 @@ function planBuild(ctx: BuildContext): BuildPlan {
     else chosen.push({ ...s });
     inserted++;
   }
+  const planned = new Set(chosen.slice(0, 5).map((c) => c.item.id));
   for (const f of flex) {
-    if (chosen.length >= 5) break;
-    if (!chosen.some((c) => c.item.id === f.id)) chosen.push(mk(f, "flex", ["Strong late-game slot"]));
+    if (chosen.some((c) => c.item.id === f.id)) continue;
+    const rec = mk(f, "flex", ["Strong late-game slot"]);
+    if (chosen.length < 5) planned.add(f.id);
+    if (aug.favours.some((x) => x.test(f))) rec.augment = aug.favours.find((x) => x.test(f))!.augment;
+    chosen.push(rec);
   }
-  // Already-owned completed items that aren't in the plan stay where the player put them.
-  const finalItems = chosen.slice(0, 5);
+
+  // ---- what you built: every completed item takes its slot, in inventory order, planned or not.
+  const ownedBuild: Item[] = [];
+  for (const p of inventoryItems) {
+    const it = data.items.get(p.id);
+    if (it) {
+      if (isBuildSlot(it) && !it.tags.includes("Boots")) ownedBuild.push(it);
+      continue;
+    }
+    // A quest reward Data Dragon doesn't list (Void Immolation…) still takes a slot.
+    if (quests.some((q) => q.done && q.rewardIsItem && norm(q.reward) === norm(p.name))) ownedBuild.push(pseudoItem(data, p.id, p.name));
+  }
+  const ownedRecs: ItemRec[] = ownedBuild.map((it) => {
+    const rec = planned.has(it.id) ? chosen.find((c) => c.item.id === it.id) : undefined;
+    if (rec) return { ...rec, owned: true, invested: it.cost, reasons: [...rec.reasons] };
+    const off = mk(it, "owned", ["You built this"]);
+    off.owned = true;
+    off.invested = it.cost;
+    return off;
+  });
+  const ownedGroups = new Map<GroupKey, Item>();
+  for (const it of ownedBuild) {
+    const g = itemGroup(data, it);
+    if (g && !ownedGroups.has(g)) ownedGroups.set(g, it);
+  }
+  const dropped: BuildPlan["dropped"] = [];
+  const rest: ItemRec[] = [];
+  for (const r of chosen) {
+    if (r.owned || ownedBuild.some((o) => o.id === r.item.id)) continue;
+    const g = itemGroup(data, r.item);
+    const because = g && !aug.allows.has(g) ? ownedGroups.get(g) : undefined;
+    if (g && because) {
+      if (planned.has(r.item.id)) dropped.push({ item: r.item, because, reason: `Skipped ${r.item.name}: you built ${because.name} (same ${GROUP_LABEL[g]} passive)` });
+      continue;
+    }
+    rest.push(r);
+  }
+  // Quest items keep their slot even when what you built fills most of the inventory.
+  const restOrdered = [...rest.filter((r) => questIds.has(r.item.id)), ...rest.filter((r) => !questIds.has(r.item.id))];
+  const finalItems = [...ownedRecs, ...restOrdered].slice(0, Math.max(5, ownedRecs.length));
 
   // ---- boots
   const bootsOptions = bootsOptionsFor(ctx);
@@ -585,7 +728,36 @@ function planBuild(ctx: BuildContext): BuildPlan {
     ? mk(bootsItem, "boots", [ownedBoots && ownedBoots.id !== bootsPick.boots?.id ? "Your current boots" : bootsPick.reason])
     : undefined;
 
-  const order = boots ? [finalItems[0], boots, ...finalItems.slice(1)].filter(Boolean) : finalItems;
+  // Six slots: with six completed items that aren't boots, there's no room left for boots.
+  const order = boots && finalItems.length < 6 ? [finalItems[0], boots, ...finalItems.slice(1)].filter(Boolean) : finalItems;
+
+  // ---- item augments: reasons on the items they touch, and the notes the UI shows
+  const items = order.filter((r) => r.kind !== "boots");
+  for (const r of items) {
+    for (const f of aug.favours) if (f.test(r.item) && !r.reasons.includes(f.reason)) r.reasons.push(f.reason);
+    for (const g of granted) if (builtFrom(data, r.item, g.item.name) && !r.owned) r.reasons.push(`${g.augment} gave you ${g.item.name}`);
+  }
+  const firstItem = items[0];
+  if (firstItem) for (const n of aug.notes) firstItem.reasons.push(n.reason);
+  const augments: AugmentPlanNote[] = [
+    ...quests.map(
+      (q): AugmentPlanNote => ({
+        augment: q.augment,
+        kind: "quest",
+        quest: [...q.items.map((it) => ({ name: it.name, item: it, owned: q.done || ownedIds.has(it.id) })), ...q.missing.map((name) => ({ name, owned: q.done }))],
+        reward: q.reward,
+        done: q.done,
+        ...(q.hint ? { hint: q.hint } : {}),
+      }),
+    ),
+    ...granted.map((g): AugmentPlanNote => ({ augment: g.augment, kind: "grant", item: g.item, text: `${g.augment} gave you ${g.item.name}` })),
+    ...aug.upgrades.flatMap((u): AugmentPlanNote[] => {
+      const it = u.items.find((x) => pushedBy.get(x.id)?.augment === u.augment);
+      return it ? [{ augment: u.augment, kind: "upgrade", item: it, text: `${u.augment} upgrades this item` }] : [];
+    }),
+    ...aug.favours.map((f): AugmentPlanNote => ({ augment: f.augment, kind: "favour", text: f.reason })),
+    ...aug.notes.map((n): AugmentPlanNote => ({ augment: n.augment, kind: "note", text: n.reason })),
+  ];
 
   // ---- next buy
   // Arena hands out gold per round: without a live gold value there's nothing to compare against.
@@ -600,7 +772,7 @@ function planBuild(ctx: BuildContext): BuildPlan {
     const affordable = gold >= costLeft;
     next = { rec: target, costLeft, missingGold: Math.max(0, Math.ceil(costLeft - gold)), affordable };
     if (!affordable) {
-      const comp = componentsWithin(data, target.item, gold, inventory)[0];
+      const comp = componentsWithin(data, target.item, gold, held)[0];
       if (comp) next.component = comp;
     }
   }
@@ -610,7 +782,7 @@ function planBuild(ctx: BuildContext): BuildPlan {
   const ownedCompleted = inventory.map((id) => data.items.get(id)).filter((x): x is Item => !!x && x.completed && !x.tags.includes("Boots"));
   if (ownedCompleted.length >= 5) {
     const plannedIds = new Set(order.map((o) => o.item.id));
-    const sellable = ownedCompleted.filter((i) => !plannedIds.has(i.id) || order.find((o) => o.item.id === i.id)?.kind === "flex");
+    const sellable = ownedCompleted.filter((i) => !plannedIds.has(i.id) || ["flex", "owned"].includes(order.find((o) => o.item.id === i.id)?.kind ?? ""));
     for (const s of situational.filter((s) => !s.owned && s.urgency! >= 0.6)) {
       const sell = sellable.shift();
       if (!sell) break;
@@ -642,7 +814,7 @@ function planBuild(ctx: BuildContext): BuildPlan {
     starter = (top?.items ?? []).map((id) => data.items.get(id)).filter((x): x is Item => onMap(x));
     if (starter.length) starterSource = "stats";
   } else {
-    starter = order[0] ? componentsWithin(data, order[0].item, startGold - 0) : [];
+    starter = order[0] ? componentsWithin(data, order[0].item, startGold - 0, held.slice(inventory.length)) : [];
     if (starter.length) starterSource = "gold";
   }
   const prismatic = prismaticPicks(ctx, (it) => mk(it, "flex", ["Prismatic item — from Prismatic anvils / augments, not the gold shop"]));
@@ -675,6 +847,8 @@ function planBuild(ctx: BuildContext): BuildPlan {
     starterPicked,
     bootsOptions,
     bootsIndex,
+    augments,
+    dropped,
   };
 }
 
