@@ -247,3 +247,8 @@
   background: var(--panel-3);
   color: var(--text);
 }
+
+/* App.tsx MiniFit: the bar laid out at its own scale, filling the window. */
+.mini-fit {
+  overflow: hidden;
+}

@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useEffect, useState, type ComponentType } from "react";
+import { Suspense, lazy, memo, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useDiscordStatus } from "./app/discordStatus";
 import { setLanguage, t } from "./i18n";
 import { actions, getState, liveTabAvailable, tabIsRestored, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
@@ -194,6 +194,32 @@ function useMiniMode(): boolean {
   return mini;
 }
 
+/** The pick bar's designed height (logical px); the window can be smaller or larger. */
+const MINI_BASE_H = 120;
+/** Narrowest layout the bar's contents fit (your pick + a few options). */
+const MINI_MIN_LAYOUT_W = 460;
+
+/**
+ * Scales the pick bar with its window: drag a corner and the icons and text grow with it, instead
+ * of the bar keeping its size in a sea of empty space. The scale follows the height; the layout
+ * gets whatever width is left at that scale (never narrower than its minimum).
+ */
+function MiniFit({ children }: { children: ReactNode }) {
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+  useEffect(() => {
+    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", on);
+    on();
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  const scale = Math.max(0.5, Math.min(size.h / MINI_BASE_H, size.w / MINI_MIN_LAYOUT_W));
+  return (
+    <div className="mini-fit" style={{ width: size.w / scale, height: size.h / scale, zoom: scale }}>
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   const status = useApp((s) => s.status);
   const tab = useApp((s) => s.tab);
@@ -223,7 +249,9 @@ export default function App() {
   if (mini)
     return (
       <div className="shell shell-mini">
-        <ChampSelectMini d={ready ? derived : null} />
+        <MiniFit>
+          <ChampSelectMini d={ready ? derived : null} />
+        </MiniFit>
       </div>
     );
   return (

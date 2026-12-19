@@ -232,6 +232,8 @@ const MINI_FILE: &str = "window-mini.json";
 pub const MINI_SIZE: (f64, f64) = (680.0, 120.0);
 /// Never narrower than this (logical px), even over a small client.
 const MINI_MIN_W: f64 = 460.0;
+/// The smallest the pick bar can be dragged to (logical px); its contents scale with the window.
+const MINI_FLOOR: (f64, f64) = (300.0, 60.0);
 /// Where the bar's center sits, as a fraction of the client's height from its top. ARAM / Mayhem
 /// champ select keeps the bench at the top and the pick cards in the middle; the lower center
 /// (between the chat on the left and the buttons on the right) is free.
@@ -294,7 +296,12 @@ pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
     if on {
         save_now(app);
         MINI.store(true, Ordering::Relaxed);
-        let _ = w.set_min_size(None::<tauri::Size>);
+        // A maximized window ignores set_size, and on Windows clearing the minimum (None) can leave
+        // the full window's 820×560 floor in place: set an explicit small one so the bar is bar-sized.
+        if w.is_maximized().unwrap_or(false) {
+            let _ = w.unmaximize();
+        }
+        let _ = w.set_min_size(Some(tauri::Size::Logical(tauri::LogicalSize::new(MINI_FLOOR.0, MINI_FLOOR.1))));
         let list = screens(w);
         let preferred = league_screen(&list).unwrap_or(0);
         let p = league_client_rect().and_then(|r| anchor_to_client(r, &list)).or_else(|| {
