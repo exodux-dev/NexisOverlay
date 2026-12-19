@@ -99,8 +99,13 @@ export interface HudModel {
     missingGold: number;
     component?: HudItem;
     goldUnknown?: boolean;
+    /** The augment that put this item in the build (quest / upgrade / favoured item). */
+    augment?: string;
   };
-  path: Array<{ item: HudItem; owned: boolean; next: boolean }>;
+  /** `augment`: put in the build by an augment; `built`: an item you built that isn't in the plan. */
+  path: Array<{ item: HudItem; owned: boolean; next: boolean; augment?: boolean; built?: boolean }>;
+  /** An item quest from your augments (Icathia's Fall, Ultra Hydra…): quest items owned / needed. */
+  quest?: { augment: string; have: number; total: number; done: boolean; reward: string };
   skill?: {
     max: Basic[];
     start: Basic[];
@@ -768,7 +773,7 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
   if (c)
     return (
       <div className="nl-next">
-        <div className="nl-icon-wrap">
+        <div className={`nl-icon-wrap ${next.augment ? "nl-aug-mark" : ""}`} title={next.augment}>
           <Icon src={next.item.icon} name={next.item.name} />
         </div>
         <span className={`nl-gold-pill ${next.affordable ? "nl-ok" : ""}`}>
@@ -795,7 +800,20 @@ function ShopWidget({ m, c }: { m: HudModel; c: boolean }) {
               ? t("Next shop round")
               : tf("{gold}g missing", { gold: next.missingGold.toLocaleString("en-US") })}
         </div>
+        {next.augment && <AugmentLine augment={next.augment} quest={m.quest} />}
       </div>
+    </div>
+  );
+}
+
+/** Under the next item: the augment that put it there, with the quest's progress when it's a quest item. */
+function AugmentLine({ augment, quest }: { augment: string; quest?: HudModel["quest"] }) {
+  const q = quest && quest.augment === augment ? quest : undefined;
+  return (
+    <div className="nl-iaug" title={q ? `${q.augment} → ${te(q.reward)}` : augment}>
+      <span className="nl-iaug-gem" aria-hidden="true" />
+      <span className="nl-iaug-name">{augment}</span>
+      {q && <span className="nl-iaug-count">{tf("quest {have}/{total}", { have: q.have, total: q.total })}</span>}
     </div>
   );
 }
@@ -816,8 +834,8 @@ function PathWidget({ m, c }: { m: HudModel; c: boolean }) {
         {m.path.map((p, i) => (
           <div
             key={`${p.item.id}-${i}`}
-            className={`nl-slot ${p.owned ? "nl-owned" : ""} ${p.next ? "nl-is-next" : ""}`}
-            title={p.item.name}
+            className={`nl-slot ${p.owned ? "nl-owned" : ""} ${p.next ? "nl-is-next" : ""} ${p.augment ? "nl-aug-mark" : ""}`}
+            title={p.built ? `${p.item.name} · ${t("You built this")}` : p.item.name}
           >
             <Icon src={p.item.icon} name={p.item.name} />
             {p.owned && <Check />}
@@ -1003,8 +1021,10 @@ function StatsWidget({ m, bench = BENCH_DEFAULTS }: { m: HudModel; bench?: HudBe
   // you can buy it, else the gold still missing. A shop buy only when there's no item to aim for.
   const n = m.next;
   const buy = m.canShop === false ? undefined : n
-    ? { name: n.item.name, icon: n.item.icon, cost: n.affordable || n.goldUnknown ? fmtGold(n.costLeft) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable }
+    ? { name: n.item.name, icon: n.item.icon, cost: n.affordable || n.goldUnknown ? fmtGold(n.costLeft) : `−${fmtGold(n.missingGold)}`, affordable: n.affordable, augment: n.augment }
     : m.shop?.buyNow[0];
+  const augment = buy && "augment" in buy ? buy.augment : undefined;
+  const quest = augment && m.quest?.augment === augment ? m.quest : undefined;
   const lvl = m.skill?.pending && m.skill.levelUp ? m.skill.levelUp : undefined;
   const rows = m.stats.filter((r) => bench[r.key] !== false);
   const mode = bench.mode;
@@ -1052,9 +1072,22 @@ function StatsWidget({ m, bench = BENCH_DEFAULTS }: { m: HudModel; bench?: HudBe
         <div className="nl-stats-row nl-stats-extra">
           <span className="nl-stats-label">{t("BUY")}</span>
           <span className="nl-stats-buy">
-            <Icon src={buy.icon} name={buy.name} className="nl-stats-buy-icon" />
+            <span className={`nl-stats-buy-wrap ${augment ? "nl-aug-mark" : ""}`} title={augment}>
+              <Icon src={buy.icon} name={buy.name} className="nl-stats-buy-icon" />
+            </span>
             <span className="nl-stats-buy-name">{buy.name}</span>
             <b className={buy.affordable ? "nl-st-up" : "nl-stats-avg"}>{buy.cost}</b>
+          </span>
+        </div>
+      )}
+      {quest && (
+        <div className="nl-stats-row nl-stats-extra nl-stats-quest" title={`${quest.augment} → ${te(quest.reward)}`}>
+          <span className="nl-stats-label">{t("QUEST")}</span>
+          <span className="nl-iaug">
+            <span className="nl-iaug-name">{quest.augment}</span>
+            <span className="nl-iaug-count">
+              {quest.have}/{quest.total}
+            </span>
           </span>
         </div>
       )}

@@ -10,6 +10,7 @@ import { liveStats } from "../engine/liveStats";
 import { findItem } from "../engine/staticData";
 import { nextStackGoal } from "../data/stackGoals";
 import type { StaticData } from "../engine/types";
+import type { BuildPlan } from "../engine/build";
 import { damageSplit, nextSkill, pendingPoints, powerOf, shopOf } from "./hudLogic";
 import { hudItem, sampleModel, type HudModel } from "./MiniHud";
 import { BENCH_DEFAULTS, normalizeBench, type HudBench } from "./hudSettings";
@@ -126,13 +127,17 @@ export function useHudModel(): HudModel {
             missingGold: plan.next.missingGold,
             ...(plan.next.component ? { component: hudItem(plan.next.component) } : {}),
             ...(plan.next.goldUnknown ? { goldUnknown: true } : {}),
+            ...(plan.next.rec.augment ? { augment: plan.next.rec.augment } : {}),
           }
         : undefined,
       path: (plan?.order ?? []).slice(0, 6).map((r) => ({
         item: hudItem(r.item),
         owned: r.owned,
         next: r.item.id === nextId && !r.owned,
+        ...(r.augment ? { augment: true } : {}),
+        ...(r.kind === "owned" ? { built: true } : {}),
       })),
+      quest: questOf(plan),
       skill: skillPlan
         ? {
             max: skillPlan.max as Basic[],
@@ -187,6 +192,15 @@ export function useHudModel(): HudModel {
     stack,
     game?.apheliosMain,
   ]);
+}
+
+/** The item quest to show on the HUD: the one the next item belongs to, else the first unfinished one. */
+function questOf(plan: BuildPlan | undefined): HudModel["quest"] {
+  const quests = (plan?.augments ?? []).filter((a) => a.kind === "quest" && a.quest?.length);
+  const q = quests.find((x) => x.augment === plan?.next?.rec.augment) ?? quests.find((x) => !x.done) ?? quests[0];
+  if (!q) return undefined;
+  const items = q.quest!;
+  return { augment: q.augment, have: items.filter((i) => i.owned).length, total: items.length, done: !!q.done, reward: q.reward ?? "" };
 }
 
 /** Sample content with real item / champion pictures (Settings preview, layout editor). */

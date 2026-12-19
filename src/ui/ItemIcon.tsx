@@ -9,8 +9,9 @@ import { gold } from "./format";
 import { GameIcon } from "./GameIcon";
 import { Icon } from "./icons";
 import { Tip } from "./Tip";
+import { AugmentTag } from "./AugmentNotes";
 
-const KIND_LABEL: Record<ItemRec["kind"], string> = { core: "Core", situational: "Situational", flex: "Flex", boots: "Boots" };
+const KIND_LABEL: Record<ItemRec["kind"], string> = { core: "Core", situational: "Situational", flex: "Flex", boots: "Boots", owned: "Owned" };
 
 export function WinRate({ wr }: { wr?: WinInfo }) {
   if (!wr) return null;
@@ -78,9 +79,14 @@ export function ItemTooltip({ item, rec, note, fallbackName }: { item?: Item; re
       {rec && (
         <div className="tt-rec">
           <div className={`tt-kind kind-${rec.kind}`}>
-            Why: {KIND_LABEL[rec.kind]}
-            {rec.owned ? " · Owned" : ""}
+            {tx("Why")}: {tx(KIND_LABEL[rec.kind])}
+            {rec.owned && rec.kind !== "owned" ? ` · ${tx("Owned")}` : ""}
           </div>
+          {rec.augment && (
+            <div className="tt-aug">
+              <AugmentTag augment={rec.augment} /> {rec.augment}
+            </div>
+          )}
           <ul className="tt-list">
             {rec.reasons.map((r, i) => (
               <li key={i}>{te(r)}</li>

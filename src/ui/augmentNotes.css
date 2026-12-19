@@ -1,0 +1,130 @@
+/* Item augments / items you built: the "Augment" tag, quest progress and skipped-item lines. */
+.aug-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: var(--ap-text);
+  background: color-mix(in srgb, var(--ap-text) 16%, transparent);
+  white-space: nowrap;
+}
+.aug-tag-dot {
+  padding: 2px;
+  border-radius: 50%;
+}
+.aug-notes {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.aug-note {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-2);
+}
+.aug-note > svg {
+  flex: none;
+  align-self: center;
+  color: var(--muted);
+}
+.aug-note-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aug-note-text strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.aug-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--ap-text);
+  background: color-mix(in srgb, var(--ap-text) 14%, transparent);
+  white-space: nowrap;
+}
+.aug-q svg {
+  vertical-align: -1px;
+  color: var(--green);
+}
+.aug-q.is-owned {
+  color: var(--muted);
+}
+.aug-q.is-next {
+  color: var(--text);
+  font-weight: 650;
+}
+.aug-q.is-missing {
+  color: var(--faint);
+}
+.aug-reward {
+  color: var(--ap-text);
+  font-weight: 650;
+}
+.aug-hint {
+  color: var(--muted);
+}
+.aug-drop {
+  color: var(--muted);
+}
+/* Build order: the slot's augment marker sits on the icon's top-right corner. */
+.slot-icon > .aug-tag-dot {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  border: 1px solid var(--border-2, var(--border));
+  background: var(--surface-2, var(--panel-2));
+}
+.kind-augment {
+  color: var(--ap-text);
+  background: color-mix(in srgb, var(--ap-text) 14%, transparent);
+}
+.kind-owned {
+  color: var(--muted);
+  background: var(--panel-2);
+}
+.order-notes {
+  margin-top: 12px;
+}
+.tt-aug {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 2px 0 4px;
+  color: var(--text-2);
+}
+/* Shop card: the augment tag next to the item you save for, quest progress under the columns. */
+.shop-save-name .aug-tag {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.shop-card .aug-notes {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.shop-buy-name .aug-tag {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
