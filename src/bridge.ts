@@ -140,6 +140,8 @@ interface LcuMock {
   applyItemSet?: (args: { championKey: number; title: string; blocksJson: string }) => void | Promise<void>;
   matchHistory?: (args: { beg: number; end: number }) => unknown;
   eogStats?: () => unknown;
+  puuid?: (args: { riotId: string }) => string | Promise<string>;
+  playerHistory?: (args: { puuid: string; count: number }) => unknown;
 }
 const lcuMock = (): LcuMock | undefined => (typeof window !== "undefined" ? (window as { __NEXIS_LCU__?: LcuMock }).__NEXIS_LCU__ : undefined);
 const NEEDS_DESKTOP = "Importing to League needs the Nexis desktop app.";
@@ -155,6 +157,27 @@ export async function lcuMatchHistory(beg: number, end: number): Promise<unknown
   const mock = lcuMock()?.matchHistory;
   if (!mock) throw new Error("Importing past games needs the Nexis desktop app.");
   return mock({ beg, end });
+}
+
+/** Whether the League client's player lookups can be used (desktop app, or a browser test stand-in). */
+export function lcuScoutAvailable(): boolean {
+  return isTauri || !!(lcuMock()?.puuid && lcuMock()?.playerHistory);
+}
+
+/** A player's puuid from their Riot ID ("Name#TAG"), via the League client (read-only). */
+export async function lcuPuuid(riotId: string): Promise<string> {
+  if (isTauri) return tauriInvoke<string>("lcu_puuid", { riotId });
+  const mock = lcuMock()?.puuid;
+  if (!mock) throw new Error(NEEDS_DESKTOP);
+  return mock({ riotId });
+}
+
+/** A player's recent games from the League client's match history (raw JSON, ≤ 20, read-only). */
+export async function lcuPlayerHistory(puuid: string, count: number): Promise<unknown> {
+  if (isTauri) return tauriInvoke<unknown>("lcu_player_history", { puuid, count });
+  const mock = lcuMock()?.playerHistory;
+  if (!mock) throw new Error(NEEDS_DESKTOP);
+  return mock({ puuid, count });
 }
 
 /** The last game's end-of-game stats block from the League client (raw JSON, read-only). */

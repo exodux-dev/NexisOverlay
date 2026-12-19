@@ -1067,6 +1067,56 @@ test("champ select scouts teammates when their names are visible", async ({ star
   await expect(page.locator(".cs-scout-hidden")).toContainText("hides teammate names");
 });
 
+test("scouting fills recent games from the League client's match history when OP.GG has none", async ({ start, context }) => {
+  await context.addInitScript(() => {
+    const ids: Record<string, string> = { "Powder#NA1": "00000000-0000-0000-0000-000000000001", "Dawnbringer#NA1": "00000000-0000-0000-0000-000000000002" };
+    const game = (i: number) => ({
+      gameId: 100 + i,
+      gameCreation: Date.now() - (i + 1) * 3_600_000,
+      gameDuration: 1100,
+      gameMode: "ARAM",
+      queueId: 450,
+      participants: [{ championId: 222, stats: { win: i % 2 === 1, kills: 6, deaths: 5, assists: 9, firstBloodKill: i < 6 } }],
+    });
+    const calls: string[] = [];
+    (window as unknown as { __lcuCalls: string[] }).__lcuCalls = calls;
+    (window as unknown as { __NEXIS_LCU__: unknown }).__NEXIS_LCU__ = {
+      puuid: ({ riotId }: { riotId: string }) => {
+        calls.push(`puuid ${riotId}`);
+        if (!ids[riotId]) throw new Error("player not found");
+        return ids[riotId];
+      },
+      playerHistory: ({ puuid, count }: { puuid: string; count: number }) => {
+        calls.push(`history ${puuid} ${count}`);
+        // The second player's history is hidden.
+        if (puuid.endsWith("2")) throw new Error("The League client refused the request (not authorised).");
+        return { puuid, games: { games: Array.from({ length: 10 }, (_, i) => game(i)) } };
+      },
+    };
+  });
+  const page = await start({ settings: { champSelectFull: true } });
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "ARAM", queueId: 450, platformId: "NA1" });
+  const named = {
+    ...champSelect,
+    myTeam: champSelect.myTeam.map((m, i) => ({ ...m, gameName: ["Me", "Powder", "Dawnbringer", "LadyOfLight", "Noxus Hand"][i], tagLine: "NA1", nameVisibilityType: "VISIBLE" })),
+  };
+  await emit(page, "champ-select", named);
+  type P = { recent: Array<{ firstBlood?: boolean }>; recentSource?: string; source: string } | string;
+  await expect.poll(() => storeValue<P>(page, '(s) => s.scout.profiles["Powder#NA1"]')).toMatchObject({ source: "lcu", recentSource: "lcu" });
+  const powder = await storeValue<{ recent: Array<{ firstBlood?: boolean }> }>(page, '(s) => s.scout.profiles["Powder#NA1"]');
+  expect(powder.recent).toHaveLength(10);
+  // Hidden history / unknown player: no profile, no error shown.
+  await expect.poll(() => storeValue<P>(page, '(s) => s.scout.profiles["Dawnbringer#NA1"]')).toBe("error");
+  await expect.poll(() => storeValue<P>(page, '(s) => s.scout.profiles["LadyOfLight#NA1"]')).toBe("error");
+  await expect(page.locator(".toast, [role=alert]").filter({ hasText: /League client|not found/ })).toHaveCount(0);
+  // Rank unknown from the client's history (not "Unranked"); the first-blood tag shows.
+  const card = page.locator(".view-live .sc-row, .view-live .sc-card").filter({ hasText: "Powder" }).first();
+  await expect(card).toContainText("Usually gets first blood");
+  await expect(card).not.toContainText("Unranked");
+  const calls = await page.evaluate(() => (window as unknown as { __lcuCalls: string[] }).__lcuCalls);
+  expect(calls).toContain("history 00000000-0000-0000-0000-000000000001 20");
+});
+
 test("champ select lists your best picks from your own games", async ({ start }) => {
   const page = await start({ settings: { champSelectFull: true } });
   const rec = (champion: string, result: string, i: number) => ({ id: `yp-${champion}-${i}`, date: "2026-11-20T21:05:00Z", champion, result, kills: 5, deaths: 3, assists: 9, durationSec: 1100, items: [], augments: [], enemies: [], gameMode: "ARAM" });

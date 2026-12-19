@@ -201,7 +201,7 @@ fn import_settings(state: &AppState) -> (bool, bool) {
 
 /// Authenticated LCU access: credentials found by the champ-select watcher, else a fresh lookup.
 /// `discover` = look the client up now if the watcher hasn't found it (may spawn PowerShell).
-async fn api(app: &AppHandle, discover: bool) -> Result<lcu::LcuApi, String> {
+pub(crate) async fn api(app: &AppHandle, discover: bool) -> Result<lcu::LcuApi, String> {
     let state = app.state::<AppState>();
     let cached = state.lcu_creds.lock().ok().and_then(|c| c.clone());
     let creds = match cached {
