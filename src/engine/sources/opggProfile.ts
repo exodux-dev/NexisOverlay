@@ -570,7 +570,11 @@ export interface ScoutOptions {
 }
 
 const isAram = (q?: string) => !!q && /ARAM/i.test(q);
+const isArena = (q?: string) => !!q && /ARENA|CHERRY/i.test(q);
 const DAY = 86_400_000;
+/** Deaths that make one game a "feeding" game. */
+const FEED_DEATHS_SR = 10;
+const FEED_DEATHS_ARAM = 14;
 
 /**
  * Quick, honest scouting tags from the profile. Only states what the data supports: e.g. we
@@ -590,6 +594,64 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   const n = games.length;
   const s = summarizeProfile({ ...profile, recent: games }, playingChampion);
 
+  // ---- play-style habits over every recent game (not just this champion)
+  // Thresholds are per game mode: ARAM games are bloodier than Summoner's Rift (more kills, deaths
+  // and assists for everyone), so each threshold is shifted by the ARAM share of the sample. Arena
+  // games (different scoring, 16 players) are left out. OP.GG has no first-blood, kill
+  // participation, damage, vision or game-length data, so there are no tags about those.
+  const habits = games.filter((g) => !isArena(g.queue));
+  const hn = habits.length;
+  const hAram = hn ? habits.filter((g) => isAram(g.queue)).length / hn : 0;
+  // Feeding lately: the newest 3+ games in a row all with 10+ deaths (14+ in ARAM), while the
+  // overall average isn't already "Dies a lot" (that tag says it better).
+  let run = 0;
+  for (const g of habits) {
+    if (g.deaths < (isAram(g.queue) ? FEED_DEATHS_ARAM : FEED_DEATHS_SR)) break;
+    run++;
+  }
+  const avgDeaths = hn ? habits.reduce((t, g) => t + g.deaths, 0) / hn : 0;
+  const feeding = run >= 3 && avgDeaths < 8 + 3 * hAram;
+  if (feeding) {
+    const list = habits.slice(0, run).map((g) => g.deaths).join(", ");
+    add(86, "bad", "Feeding lately", `Deaths in their last ${run}${scope} games: ${list}.`);
+  }
+  if (hn >= 6) {
+    const avgK = round1(habits.reduce((t, g) => t + g.kills, 0) / hn);
+    const avgA = round1(habits.reduce((t, g) => t + g.assists, 0) / hn);
+    // Kill-hungry: 8.5+ kills a game on the Rift (12.5+ in ARAM).
+    if (avgK >= 8.5 + 4 * hAram) add(64, "warn", "Kill-hungry", `Averages ${avgK} kills per game over their last ${hn}${scope} games.`);
+    // Playmaker: 10+ assists a game on the Rift (22+ in ARAM) — not for support mains, where
+    // that's just the role.
+    if (s.mainRole !== "SUPPORT" && avgA >= 10 + 12 * hAram) add(38, "info", "Playmaker", `Averages ${avgA} assists per game over their last ${hn}${scope} games.`);
+  }
+  // OP Score rank within the game (1 = best of the 10). Needs 5+ games with a rank. Often MVP:
+  // #1 in 4+ of them and 40%+ (chance would be 10%). Low impact: 9th/10th in 40%+ (4+ games); only when the
+  // ranks clearly go past 5, so a per-team 1–5 scale can never read as "bottom of the lobby".
+  const ranked = habits.filter((g) => typeof g.opScoreRank === "number" && g.opScoreRank > 0);
+  const rn = ranked.length;
+  let mvp = false;
+  let lowImpact = false;
+  if (rn >= 5) {
+    const top = ranked.filter((g) => g.opScoreRank === 1).length;
+    const bottom = ranked.filter((g) => g.opScoreRank! >= 9).length;
+    const tenScale = ranked.some((g) => g.opScoreRank! > 5);
+    if (top >= 4 && top / rn >= 0.4) {
+      mvp = true;
+      add(74, "good", "Often MVP", `Ranked 1st by OP Score in ${top} of their last ${rn}${scope} games.`);
+    } else if (tenScale && bottom >= 4 && bottom / rn >= 0.4) {
+      lowImpact = true;
+      add(68, "bad", "Low impact", `Ranked 9th or 10th by OP Score in ${bottom} of their last ${rn}${scope} games.`);
+    }
+  }
+  // Fills: no role in 40%+ of 8+ Summoner's Rift games with a role, and 4+ different roles.
+  if (modeAram !== true) {
+    const pos = habits.filter((g) => g.position && !isAram(g.queue)).map((g) => g.position!.replace("BOTTOM", "ADC").replace("UTILITY", "SUPPORT"));
+    const pc = new Map<string, number>();
+    for (const p of pos) pc.set(p, (pc.get(p) ?? 0) + 1);
+    const most = Math.max(0, ...pc.values());
+    if (pos.length >= 8 && pc.size >= 4 && most / pos.length < 0.4) add(34, "info", "Fills", `No main role: ${pc.size} different roles in their last ${pos.length} games.`);
+  }
+
   // ---- deaths / KDA
   if (n >= 4 && s.avg) {
     const aramShare = games.filter((g) => isAram(g.queue)).length / n;
@@ -597,7 +659,7 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
     const d = s.avg.deaths;
     const detail = `Averages ${d} deaths per game over their last ${n}${scope} games (${s.avg.kills}/${d}/${s.avg.assists}).`;
     if (d >= 8 + bump) add(90, "bad", "Dies a lot", detail);
-    else if (d >= 6 + bump) add(60, "warn", "Dies often", detail);
+    else if (d >= 6 + bump && !feeding) add(60, "warn", "Dies often", detail);
     else if (d <= 3.5 + bump * 0.8 && s.avg.kda >= 3) add(45, "good", "Plays safe", detail);
     if (s.avg.kda >= 4.5) add(55, "good", "High KDA", `${s.avg.kda} KDA over their last ${n}${scope} games.`);
     else if (s.avg.kda < 1.6 && d < 8 + bump) add(50, "warn", "Low KDA", `${s.avg.kda} KDA over their last ${n}${scope} games.`);
@@ -635,6 +697,21 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
     const g = tc[0].wins + tc[0].losses;
     otp = { name: tc[0].name, key: tc[0].key, detail: `${tc[0].name} is ${Math.round((g / tcTotal) * 100)}% of their most-played games (${g} games, ${tc[0].winRate}% WR)` };
   }
+  // Season champion pool (OP.GG's most-played list; still served when the recent games aren't).
+  // Needs 40+ games over the listed champions. Many champions: 6+ listed and none above 25% of the
+  // listed games. Small pool: 5+ listed (so it isn't just a short list) and the top
+  // 3 make 75%+ of the listed games (and it isn't already a one-trick).
+  if (tcTotal >= 40 && !otp) {
+    const share = (c: ChampionRecord) => (c.wins + c.losses) / tcTotal;
+    const byShare = tc.slice().sort((a, b) => share(b) - share(a));
+    const top3 = byShare.slice(0, 3);
+    const top3Share = top3.reduce((t, c) => t + share(c), 0);
+    if (tc.length >= 6 && share(byShare[0]) < 0.25) {
+      add(36, "info", "Plays many champions", `${tc.length} champions in their ${tcTotal} most-played games, none above ${Math.round(share(byShare[0]) * 100)}%.`);
+    } else if (tc.length >= 5 && top3Share >= 0.75) {
+      add(40, "info", "Small pool", `${Math.round(top3Share * 100)}% of their ${tcTotal} most-played games are on ${top3.map((c) => c.name).join(", ")}.`);
+    }
+  }
   const onOtp = !!(otp && playingChampion && sameChamp({ key: otp.key, name: otp.name }, playingChampion));
   if (otp) {
     if (!playingChampion || onOtp) add(75, onOtp ? "warn" : "info", "One-trick", `${otp.detail}.`);
@@ -664,8 +741,8 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
 
   // ---- OP score
   if (s.avgOpScore !== undefined && n >= 5) {
-    if (s.avgOpScore >= 7) add(50, "good", "High OP Score", `Average OP Score ${s.avgOpScore} over their last ${n}${scope} games.`);
-    else if (s.avgOpScore <= 4.5) add(40, "warn", "Low OP Score", `Average OP Score ${s.avgOpScore} over their last ${n}${scope} games.`);
+    if (s.avgOpScore >= 7 && !mvp) add(50, "good", "High OP Score", `Average OP Score ${s.avgOpScore} over their last ${n}${scope} games.`);
+    else if (s.avgOpScore <= 4.5 && !lowImpact) add(40, "warn", "Low OP Score", `Average OP Score ${s.avgOpScore} over their last ${n}${scope} games.`);
   }
 
   // ---- ranked record & account
@@ -679,6 +756,13 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   } else if (r && rg >= 50 && r.winRate <= 44) {
     add(42, "bad", "Low win rate", `${r.winRate}% in ${rg} ${r.queue === "FLEXRANKED" ? "Flex" : "Solo/Duo"} games this season.`);
   }
+  // No ranked record to go on (unranked, or a small ranked sample): the season win rate over
+  // their most-played champions (50+ games) instead.
+  if (rg < 50 && tcTotal >= 50) {
+    const wr = Math.round((tc.reduce((t, c) => t + c.wins, 0) / tcTotal) * 100);
+    if (wr >= 58) add(47, "good", "High win rate", `${wr}% over ${tcTotal} games on their most-played champions this season.`);
+    else if (wr <= 43) add(41, "bad", "Low win rate", `${wr}% over ${tcTotal} games on their most-played champions this season.`);
+  }
   if (profile.level !== undefined && profile.level < 30) add(46, "info", "New account", `Summoner level ${profile.level}.`);
 
   // ---- activity
@@ -687,7 +771,9 @@ export function scoutTags(profile: PlayerProfile, playingChampion?: { id: string
   if (!Number.isNaN(latest)) {
     const days = Math.floor((now - latest) / DAY);
     if (days > 30) add(56, "warn", "Inactive", `Last game OP.GG knows of was ${days} days ago — may be rusty (or OP.GG is out of date).`);
-  } else if (!all.length) {
+  } else if (!all.length && !profile.ranks.length && !tc.length) {
+    // OP.GG sometimes leaves the matches out (empty recentGames, no latest-game time) while the
+    // rank and champion pool still come through: that's missing data, not an inactive player.
     add(30, "info", "No recent games", "OP.GG has no recent matches for this player.");
   }
 
