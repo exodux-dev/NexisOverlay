@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLanguage } from "../../i18n";
+import { te } from "../../i18nText";
 import {
   championExperience,
   loadProfile,
@@ -37,7 +39,7 @@ function game({ r, c, k, d, a, ...rest }: G, i: number) {
     kda: `${((k + a) / Math.max(1, d)).toFixed(2)}:1`,
     cs: 180,
     opScore: rest.opScore ?? 6,
-    opScoreRank: 4,
+    opScoreRank: rest.opScoreRank ?? 4,
     arenaPlacement: null,
   };
 }
@@ -296,5 +298,72 @@ describe("scoutTags", () => {
   it("returns nothing alarming for an empty profile", () => {
     const p = profile([], { freshness: {}, rank: { entries: [] }, recentChampions: [] });
     expect(labels(p, { id: "Ahri", name: "Ahri" })).toEqual(["No recent games"]);
+  });
+});
+
+describe("scoutTags: habits over every recent game", () => {
+  afterEach(() => setLanguage("en"));
+  const ten = (f: (i: number) => Partial<G>): G[] => Array.from({ length: 10 }, (_, i) => ({ r: i % 2 ? "WIN" : "LOSE", c: `C${i}`, k: 5, d: 4, a: 6, ...f(i) }) as G);
+  const find = (p: PlayerProfile, label: string, queue = "SOLORANKED", champ?: { id: string; name: string }) => scoutTags(p, champ, queue, { now: NOW }).find((t) => t.label === label);
+
+  it("feeding lately: 3+ newest games with 10+ deaths, ranked near the top", () => {
+    const p = profile(ten((i) => ({ d: i < 3 ? 12 : 5 })));
+    const tags = scoutTags(p, { id: "Ahri", name: "Ahri" }, "SOLORANKED", { now: NOW });
+    expect(tags.slice(0, 2).map((t) => t.label)).toContain("Feeding lately");
+    expect(tags.find((t) => t.label === "Feeding lately")).toMatchObject({ tone: "bad", detail: "Deaths in their last 3 games: 12, 12, 12." });
+    // Average 7.1 would be "Dies often" — the streak says it better.
+    expect(tags.map((t) => t.label)).not.toContain("Dies often");
+    // Only 2 in a row: no tag.
+    expect(find(profile(ten((i) => ({ d: i < 2 ? 12 : 5 }))), "Feeding lately")).toBeUndefined();
+    // Dying a lot every game is "Dies a lot", not a streak.
+    expect(labels(profile(ten(() => ({ d: 11 }))), undefined, "SOLORANKED")).toEqual(expect.arrayContaining(["Dies a lot"]));
+    expect(labels(profile(ten(() => ({ d: 11 }))), undefined, "SOLORANKED")).not.toContain("Feeding lately");
+  });
+  it("feeding lately uses the ARAM scale for ARAM games", () => {
+    const aram = (d: (i: number) => number) => profile(ten((i) => ({ d: d(i), k: 9, a: 20, queue: "ARAM" })));
+    expect(find(aram((i) => (i < 3 ? 12 : 8)), "Feeding lately", "ARAM")).toBeUndefined();
+    expect(find(aram((i) => (i < 3 ? 15 : 8)), "Feeding lately", "ARAM")?.detail).toBe("Deaths in their last 3 games: 15, 15, 15.");
+    // Mixed queues: the ARAM games are picked out and named.
+    const mixed = profile([...ten((i) => ({ d: i < 3 ? 15 : 8, k: 9, a: 20, queue: "ARAM" })), ...ten(() => ({ d: 3 }))]);
+    expect(find(mixed, "Feeding lately", "ARAM")?.detail).toBe("Deaths in their last 3 ARAM games: 15, 15, 15.");
+  });
+  it("kill-hungry, per mode", () => {
+    expect(find(profile(ten(() => ({ k: 10 }))), "Kill-hungry")).toMatchObject({ tone: "warn", detail: "Averages 10 kills per game over their last 10 games." });
+    expect(find(profile(ten(() => ({ k: 10, d: 9, a: 20, queue: "ARAM" }))), "Kill-hungry", "ARAM")).toBeUndefined();
+    expect(find(profile(ten(() => ({ k: 13, d: 9, a: 20, queue: "ARAM" }))), "Kill-hungry", "ARAM")).toBeDefined();
+    // Arena games don't count.
+    expect(find(profile(ten(() => ({ k: 12, queue: "ARENA" }))), "Kill-hungry", "CHERRY")).toBeUndefined();
+  });
+  it("playmaker, but not for support mains", () => {
+    expect(find(profile(ten(() => ({ a: 12 }))), "Playmaker")?.detail).toBe("Averages 12 assists per game over their last 10 games.");
+    expect(find(profile(ten(() => ({ a: 14, position: "SUPPORT" }))), "Playmaker")).toBeUndefined();
+  });
+  it("often MVP / low impact from the OP Score rank in the game", () => {
+    const mvp = profile(ten((i) => ({ opScoreRank: i < 5 ? 1 : 6, opScore: 7.8 })));
+    const tags = scoutTags(mvp, undefined, "SOLORANKED", { now: NOW }).map((t) => t.label);
+    expect(tags).toContain("Often MVP");
+    expect(tags).not.toContain("High OP Score");
+    expect(find(mvp, "Often MVP")?.detail).toBe("Ranked 1st by OP Score in 5 of their last 10 games.");
+    expect(find(profile(ten((i) => ({ opScoreRank: i < 3 ? 1 : 6 }))), "Often MVP")).toBeUndefined();
+    const low = profile(ten((i) => ({ opScoreRank: i < 5 ? 10 : 7, opScore: 4 })));
+    expect(find(low, "Low impact")).toMatchObject({ tone: "bad", detail: "Ranked 9th or 10th by OP Score in 5 of their last 10 games." });
+    expect(scoutTags(low, undefined, "SOLORANKED", { now: NOW }).map((t) => t.label)).not.toContain("Low OP Score");
+  });
+  it("fills: no main role over 8+ Rift games", () => {
+    const roles = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"];
+    const p = profile(ten((i) => ({ position: roles[i % 5] })));
+    expect(find(p, "Fills")?.detail).toBe("No main role: 5 different roles in their last 10 games.");
+    expect(find(p, "Fills", "ARAM")).toBeUndefined();
+    expect(find(profile(ten((i) => ({ position: i < 5 ? "MID" : roles[i % 5] }))), "Fills")).toBeUndefined();
+  });
+  it("translates the new tags and details", () => {
+    setLanguage("es");
+    expect(te("Feeding lately")).toBe("Feedeando últimamente");
+    expect(te("Deaths in their last 3 ARAM games: 15, 15, 15.")).toBe("Muertes en sus últimas 3 partidas de ARAM: 15, 15, 15.");
+    expect(te("Averages 10 kills per game over their last 10 games.")).toBe("Promedia 10 asesinatos por partida en sus últimas 10 partidas.");
+    setLanguage("pt");
+    expect(te("Often MVP")).toBe("Costuma ser MVP");
+    expect(te("Ranked 9th or 10th by OP Score in 5 of their last 10 Summoner's Rift games.")).toBe("9º ou 10º em OP Score em 5 das últimas 10 partidas no Summoner's Rift.");
+    expect(te("No main role: 5 different roles in their last 10 games.")).toBe("Sem função principal: 5 funções diferentes nas últimas 10 partidas.");
   });
 });
