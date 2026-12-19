@@ -6,7 +6,7 @@
 //   next buy    = first unowned item, accounting for components you already hold
 
 import { ARCHETYPE_BUILDS, CHAMPION_BUILDS, COUNTER_ITEMS, FAMILY, type BootsName, type Counter, type Family } from "../data/itemKb";
-import { builtFrom, fitsFamily, GROUP_LABEL, itemGroup, resolveAugmentItems, type AugmentPlanNote, type GroupKey } from "./augmentItems";
+import { builtFrom, fitsFamily, GROUP_LABEL, itemGroup, resolveAugmentItems, uniqueByGroup, type AugmentPlanNote, type GroupKey } from "./augmentItems";
 import { DD, findItem, getItemMap, isArenaPrismaticId, itemMapFor, onMap, setItemMap } from "./staticData";
 import { clamp, norm, smoothedWinRate } from "./text";
 import type { ThreatReport } from "./threat";
@@ -169,14 +169,6 @@ function resolve(data: StaticData, names: string[]): Item[] {
     if (it && !out.some((o) => o.id === it.id)) out.push(it);
   }
   return out;
-}
-
-function firstResolvable(data: StaticData, names: string[] | undefined): Item | undefined {
-  for (const n of names ?? []) {
-    const it = findItem(data, n);
-    if (it && !isPrismatic(it)) return it;
-  }
-  return undefined;
 }
 
 function names(list: string[], n = 3): string {
@@ -368,8 +360,15 @@ export function coreBuildOptions(ctx: BuildContext): CoreOption[] {
   const { data, stats } = ctx;
   if (!(ctx.variantIsDefault ?? true) || !stats?.builds?.length) return [];
   const overall = stats.wins / Math.max(1, stats.games);
+  // One item per unique passive (League won't sell a second): the later one gives way to the
+  // build's next item (LDR + Mortal Reminder → LDR + the 4th item).
+  const allows = resolveAugmentItems(data, ctx.champion, ctx.augments).allows;
   const resolveItems = (ids: number[]) =>
-    ids.map((id) => data.items.get(id)).filter((x): x is Item => onMap(x) && !x.tags.includes("Boots") && !isPrismatic(x)).slice(0, 3);
+    uniqueByGroup(
+      data,
+      ids.map((id) => data.items.get(id)).filter((x): x is Item => onMap(x) && !x.tags.includes("Boots") && !isPrismatic(x)),
+      allows,
+    ).slice(0, 3);
   // Builds people actually play (≥1% of the champion's games, min 15), deduplicated by their items.
   const seen = new Set<string>();
   const played = stats.builds
@@ -431,7 +430,11 @@ function baseBuild(ctx: BuildContext): { core: Item[]; flex: Item[]; source: Bui
     const src = stats?.source === "hexmayhem" ? "HexMayhem" : stats?.source === "opgg" ? "OP.GG" : stats?.source === "riot" ? "Your dataset" : "Stats";
     label = picked ? `Your core build pick · ${rate}` : `${src} most played build · ${rate}`;
   } else if (isDefault && stats?.bestBuild && stats.bestBuild.length >= 2) {
-    const items = stats.bestBuild.map((id) => data.items.get(id)).filter((x): x is Item => onMap(x) && !x.tags.includes("Boots") && !isPrismatic(x));
+    const items = uniqueByGroup(
+      data,
+      stats.bestBuild.map((id) => data.items.get(id)).filter((x): x is Item => onMap(x) && !x.tags.includes("Boots") && !isPrismatic(x)),
+      resolveAugmentItems(data, champion, ctx.augments).allows,
+    );
     if (items.length >= 2) {
       core = [...items, ...core.filter((c) => !items.some((i) => i.id === c.id))].slice(0, 3);
       source = "stats";
@@ -473,6 +476,9 @@ function baseBuild(ctx: BuildContext): { core: Item[]; flex: Item[]; source: Bui
       }
     }
   }
+  // One item per unique passive in the core (template / override / backfill); the late slots
+  // skip conflicting items when the order is assembled.
+  core = uniqueByGroup(data, core, resolveAugmentItems(data, champion, ctx.augments).allows);
   flex = flex.filter((f) => !core.some((c) => c.id === f.id) && !isPrismatic(f));
   // Auto core that isn't an option's "best" pick: mark the option it matches, if any.
   if (coreIndex < 0) {
@@ -582,32 +588,41 @@ function planBuild(ctx: BuildContext): BuildPlan {
     winRate: winInfo(ctx, item.id),
   });
 
-  // ---- situational
-  const need = needs(threat, champion);
-  const byItem = new Map<number, ItemRec>();
-  for (const counter of Object.keys(need) as Counter[]) {
-    const { v, why } = need[counter];
-    const urgency = clamp(v * (DEFENSIVE.includes(counter) ? defMult : offMult));
-    if (urgency < 0.3) continue;
-    const item = firstResolvable(data, COUNTER_ITEMS[counter][family]);
-    if (!item) continue;
-    const existing = byItem.get(item.id);
-    if (existing) {
-      existing.urgency = clamp(Math.max(existing.urgency!, urgency) + 0.15 * Math.min(existing.urgency!, urgency));
-      existing.reasons.push(why);
+  // ---- what you built: every completed item takes its slot, in inventory order, planned or not.
+  const ownedBuild: Item[] = [];
+  for (const p of inventoryItems) {
+    const it = data.items.get(p.id);
+    if (it) {
+      if (isBuildSlot(it) && !it.tags.includes("Boots")) ownedBuild.push(it);
       continue;
     }
-    const rec = mk(item, "situational", [why]);
-    rec.urgency = urgency;
-    rec.counter = counter;
-    byItem.set(item.id, rec);
+    // A quest reward Data Dragon doesn't list (Void Immolation…) still takes a slot.
+    if (quests.some((q) => q.done && q.rewardIsItem && norm(q.reward) === norm(p.name))) ownedBuild.push(pseudoItem(data, p.id, p.name));
   }
-  const situational = [...byItem.values()].sort((a, b) => b.urgency! - a.urgency!);
+  // League sells one item per unique passive (Hydra, Last Whisper…): what you built holds its group.
+  const ownedGroups = new Map<GroupKey, Item>();
+  for (const it of ownedBuild) {
+    const g = itemGroup(data, it);
+    if (g && !ownedGroups.has(g)) ownedGroups.set(g, it);
+  }
+  /** The unique-passive group `it` is limited by (undefined: no limit, or an augment wants several). */
+  const limitOf = (it: Item): GroupKey | undefined => {
+    const g = itemGroup(data, it);
+    return g && !aug.allows.has(g) ? g : undefined;
+  };
+
+  // ---- situational counters, most urgent first
+  const need = needs(threat, champion);
+  const counters = (Object.keys(need) as Counter[])
+    .map((counter) => ({ counter, why: need[counter].why, urgency: clamp(need[counter].v * (DEFENSIVE.includes(counter) ? defMult : offMult)) }))
+    .filter((c) => c.urgency >= 0.3)
+    .sort((a, b) => b.urgency - a.urgency);
+  const counterItems = (counter: Counter) => resolve(data, COUNTER_ITEMS[counter][family] ?? []).filter((it) => !isPrismatic(it));
 
   // ---- item augments: upgraded items and quest items join the core
   const pushedBy = new Map<number, { augment: string; reason: string }>();
   for (const u of aug.upgrades) {
-    const pool = [...core, ...flex, ...situational.map((s) => s.item)];
+    const pool = [...core, ...flex, ...counters.flatMap((c) => counterItems(c.counter).slice(0, 1))];
     const pick = u.items.find((it) => pool.some((p) => p.id === it.id)) ?? u.items.find((it) => !isPrismatic(it) && fitsFamily(it, family));
     if (!pick || pushedBy.has(pick.id)) continue;
     pushedBy.set(pick.id, { augment: u.augment, reason: `${u.augment} upgrades this item` });
@@ -630,12 +645,74 @@ function planBuild(ctx: BuildContext): BuildPlan {
     const ordered = [...questItems].sort((a, b) => left(a) - left(b));
     core = [...ordered, ...core.filter((c) => !questIds.has(c.id))];
   }
+  {
+    // One item per unique passive: an item an augment asks for wins its group, then build order.
+    const byPriority = [...core.filter((c) => pushedBy.has(c.id)), ...core.filter((c) => !pushedBy.has(c.id))];
+    const keep = new Set(uniqueByGroup(data, byPriority, aug.allows).map((c) => c.id));
+    core = core.filter((c) => keep.has(c.id));
+  }
   if (aug.favours.length) {
     // Modest re-weighting: each matching augment moves a late-slot item up three places.
     const bonus = (it: Item) => aug.favours.filter((f) => f.test(it)).length;
     flex = flex.map((it, i) => ({ it, s: i - 3 * bonus(it) })).sort((a, b) => a.s - b.s).map((x) => x.it);
   }
   flex = flex.filter((f) => !core.some((c) => c.id === f.id));
+
+  // Each counter takes its first item that doesn't share a unique passive with what you built, the
+  // core or a more urgent counter. An urgent counter whose item shares the passive of a planned core
+  // item (Mortal Reminder vs healers, LDR planned) may take that item's slot instead (`replaces`).
+  const coreGroups = new Map<GroupKey, Item>();
+  for (const c of core) {
+    const g = limitOf(c);
+    if (g && !coreGroups.has(g)) coreGroups.set(g, c);
+  }
+  const byItem = new Map<number, ItemRec>();
+  const sitGroups = new Map<GroupKey, number>();
+  const replaces = new Map<number, Item>();
+  /** Counters whose item is blocked only by an item you built (a late-game swap can replace it). */
+  const blockedByOwned: Array<{ rec: ItemRec; sell: Item }> = [];
+  for (const { counter, why, urgency } of counters) {
+    const options = counterItems(counter);
+    let placed = false;
+    for (const item of options) {
+      const existing = byItem.get(item.id);
+      if (existing) {
+        existing.urgency = clamp(Math.max(existing.urgency!, urgency) + 0.15 * Math.min(existing.urgency!, urgency));
+        existing.reasons.push(why);
+        placed = true;
+        break;
+      }
+      const g = limitOf(item);
+      const owner = g && ownedGroups.get(g);
+      const coreItem = g && coreGroups.get(g);
+      const sit = g && sitGroups.get(g);
+      if ((owner && owner.id !== item.id) || (sit !== undefined && sit !== item.id)) continue;
+      if (coreItem && coreItem.id !== item.id) {
+        // Only an urgent counter (one that would take a build slot) may replace a core item, and
+        // never an item an augment put there.
+        if (urgency < 0.55 || pushedBy.has(coreItem.id) || replaces.size > 0) continue;
+        replaces.set(item.id, coreItem);
+      }
+      const rec = mk(item, "situational", [why]);
+      rec.urgency = urgency;
+      rec.counter = counter;
+      byItem.set(item.id, rec);
+      if (g) sitGroups.set(g, item.id);
+      placed = true;
+      break;
+    }
+    if (placed) continue;
+    const first = options[0];
+    const g = first && limitOf(first);
+    const owner = g && ownedGroups.get(g);
+    if (first && owner && owner.id !== first.id && !ownedIds.has(first.id)) {
+      const rec = mk(first, "situational", [why]);
+      rec.urgency = urgency;
+      rec.counter = counter;
+      blockedByOwned.push({ rec, sell: owner });
+    }
+  }
+  let situational = [...byItem.values()].sort((a, b) => b.urgency! - a.urgency!);
 
   // ---- assemble order: core, urgent counters, then flex
   // Keep the core identity of the build: at most one counter jumps ahead of the 3rd core
@@ -647,6 +724,7 @@ function planBuild(ctx: BuildContext): BuildPlan {
     return rec;
   });
   let inserted = 0;
+  const replaced = new Set<number>();
   for (const s of situational) {
     const inCore = chosen.find((c) => c.item.id === s.item.id);
     if (inCore) {
@@ -654,30 +732,37 @@ function planBuild(ctx: BuildContext): BuildPlan {
       continue;
     }
     if (inserted >= 2 || s.urgency! < 0.55) continue;
-    if (inserted === 0 && s.urgency! >= 0.8 && chosen.length >= 2) chosen.splice(2, 0, { ...s });
+    const old = replaces.get(s.item.id);
+    if (old) {
+      // Same unique passive as a core item: take its slot rather than add a second one.
+      const at = chosen.findIndex((c) => c.item.id === old.id);
+      if (at < 0) continue;
+      chosen[at] = { ...s, reasons: [`Replaces ${old.name}: same ${GROUP_LABEL[limitOf(old)!]} passive`, ...s.reasons] };
+      replaced.add(s.item.id);
+    } else if (inserted === 0 && s.urgency! >= 0.8 && chosen.length >= 2) chosen.splice(2, 0, { ...s });
     else chosen.push({ ...s });
     inserted++;
+  }
+  // A replacement that didn't make it into the build would sit next to the core item it shares a passive with.
+  situational = situational.filter((s) => !replaces.has(s.item.id) || replaced.has(s.item.id));
+  const chosenGroups = new Set<GroupKey>();
+  for (const c of chosen) {
+    const g = limitOf(c.item);
+    if (g) chosenGroups.add(g);
   }
   const planned = new Set(chosen.slice(0, 5).map((c) => c.item.id));
   for (const f of flex) {
     if (chosen.some((c) => c.item.id === f.id)) continue;
+    // Late slots skip an item that shares a unique passive with one already in the build.
+    const g = limitOf(f);
+    if (g && chosenGroups.has(g)) continue;
+    if (g) chosenGroups.add(g);
     const rec = mk(f, "flex", ["Strong late-game slot"]);
     if (chosen.length < 5) planned.add(f.id);
     if (aug.favours.some((x) => x.test(f))) rec.augment = aug.favours.find((x) => x.test(f))!.augment;
     chosen.push(rec);
   }
 
-  // ---- what you built: every completed item takes its slot, in inventory order, planned or not.
-  const ownedBuild: Item[] = [];
-  for (const p of inventoryItems) {
-    const it = data.items.get(p.id);
-    if (it) {
-      if (isBuildSlot(it) && !it.tags.includes("Boots")) ownedBuild.push(it);
-      continue;
-    }
-    // A quest reward Data Dragon doesn't list (Void Immolation…) still takes a slot.
-    if (quests.some((q) => q.done && q.rewardIsItem && norm(q.reward) === norm(p.name))) ownedBuild.push(pseudoItem(data, p.id, p.name));
-  }
   const ownedRecs: ItemRec[] = ownedBuild.map((it) => {
     const rec = planned.has(it.id) ? chosen.find((c) => c.item.id === it.id) : undefined;
     if (rec) return { ...rec, owned: true, invested: it.cost, reasons: [...rec.reasons] };
@@ -686,21 +771,19 @@ function planBuild(ctx: BuildContext): BuildPlan {
     off.invested = it.cost;
     return off;
   });
-  const ownedGroups = new Map<GroupKey, Item>();
-  for (const it of ownedBuild) {
-    const g = itemGroup(data, it);
-    if (g && !ownedGroups.has(g)) ownedGroups.set(g, it);
-  }
   const dropped: BuildPlan["dropped"] = [];
   const rest: ItemRec[] = [];
+  const restGroups = new Set<GroupKey>();
   for (const r of chosen) {
     if (r.owned || ownedBuild.some((o) => o.id === r.item.id)) continue;
-    const g = itemGroup(data, r.item);
-    const because = g && !aug.allows.has(g) ? ownedGroups.get(g) : undefined;
+    const g = limitOf(r.item);
+    const because = g ? ownedGroups.get(g) : undefined;
     if (g && because) {
       if (planned.has(r.item.id)) dropped.push({ item: r.item, because, reason: `Skipped ${r.item.name}: you built ${because.name} (same ${GROUP_LABEL[g]} passive)` });
       continue;
     }
+    if (g && restGroups.has(g)) continue;
+    if (g) restGroups.add(g);
     rest.push(r);
   }
   // Quest items keep their slot even when what you built fills most of the inventory.
@@ -782,7 +865,17 @@ function planBuild(ctx: BuildContext): BuildPlan {
   const ownedCompleted = inventory.map((id) => data.items.get(id)).filter((x): x is Item => !!x && x.completed && !x.tags.includes("Boots"));
   if (ownedCompleted.length >= 5) {
     const plannedIds = new Set(order.map((o) => o.item.id));
-    const sellable = ownedCompleted.filter((i) => !plannedIds.has(i.id) || ["flex", "owned"].includes(order.find((o) => o.item.id === i.id)?.kind ?? ""));
+    // An urgent counter that shares a unique passive with an item you built can only replace that
+    // item (sell Lord Dominik's Regards for Mortal Reminder), never sit next to it.
+    const sold = new Set<number>();
+    for (const b of blockedByOwned.filter((b) => b.rec.urgency! >= 0.6)) {
+      if (sold.has(b.sell.id) || swaps.some((x) => x.buy.item.id === b.rec.item.id)) continue;
+      sold.add(b.sell.id);
+      swaps.push({ sell: b.sell, buy: { ...b.rec, reasons: [`Replaces ${b.sell.name}: same ${GROUP_LABEL[limitOf(b.sell)!]} passive`, ...b.rec.reasons] } });
+    }
+    const sellable = ownedCompleted.filter(
+      (i) => !sold.has(i.id) && (!plannedIds.has(i.id) || ["flex", "owned"].includes(order.find((o) => o.item.id === i.id)?.kind ?? "")),
+    );
     for (const s of situational.filter((s) => !s.owned && s.urgency! >= 0.6)) {
       const sell = sellable.shift();
       if (!sell) break;

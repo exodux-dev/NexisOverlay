@@ -410,6 +410,7 @@ export const DICT_ENGINE: Record<string, [string, string]> = {
     "King Me: toma el transporte enemigo con un objeto legendario para mejorarlo",
     "King Me: tome o transporte inimigo com um item lendário para melhorá-lo",
   ],
+  "Replaces {item}: same {group} passive": ["Sustituye a {item}: misma pasiva {group}", "Substitui {item}: mesma passiva {group}"],
   "A free Tiamat after each Hydra": ["Un Tiamat gratis después de cada Hydra", "Um Tiamat grátis depois de cada Hydra"],
   "Reach 300 Heartsteel stacks": ["Llega a 300 cargas de Heartsteel", "Chegue a 300 acúmulos de Heartsteel"],
   "Heartsteel stacks ×3": ["Cargas de Heartsteel ×3", "Acúmulos de Heartsteel ×3"],

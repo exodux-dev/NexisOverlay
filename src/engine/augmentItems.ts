@@ -147,22 +147,45 @@ export const GROUP_LABEL: Record<GroupKey, string> = {
   lifeline: "Lifeline",
 };
 
+// Groups read from the recipe: every completed item built from the component shares the passive.
 const GROUP_COMPONENT: Array<[GroupKey, string]> = [
   ["hydra", "Tiamat"],
   ["spellblade", "Sheen"],
   ["immolate", "Bami's Cinder"],
-  ["lastWhisper", "Last Whisper"],
   ["manaflow", "Tear of the Goddess"],
   ["blight", "Blighting Jewel"],
   ["quicksilver", "Quicksilver Sash"],
 ];
-const LIFELINE = ["Sterak's Gage", "Maw of Malmortius", "Immortal Shieldbow"].map(norm);
+// Groups named item by item. Last Whisper is curated rather than read from the recipe: Serylda's
+// Grudge is also built from Last Whisper, but its tooltip names no shared limit with Lord Dominik's
+// Regards / Mortal Reminder, and blocking a build players do make is worse than allowing it.
+const NAMED_GROUPS: Array<[GroupKey, string[]]> = [
+  ["lifeline", ["Sterak's Gage", "Maw of Malmortius", "Immortal Shieldbow"]],
+  ["lastWhisper", ["Lord Dominik's Regards", "Mortal Reminder"]],
+];
+const NAMED = new Map(NAMED_GROUPS.flatMap(([key, list]) => list.map((n) => [norm(n), key] as const)));
 
-/** The unique-passive group a completed item belongs to (only one item of a group is worth building). */
+/** The unique-passive group a completed item belongs to (League sells you only one item of a group). */
 export function itemGroup(data: StaticData, item: Item): GroupKey | undefined {
-  if (LIFELINE.includes(norm(item.name))) return "lifeline";
+  const named = NAMED.get(norm(item.name));
+  if (named) return named;
   for (const [key, comp] of GROUP_COMPONENT) if (builtFrom(data, item, comp)) return key;
   return undefined;
+}
+
+/**
+ * Drop items that share a unique passive with an earlier one (or with `taken`), keeping the first.
+ * Groups in `allows` (an augment wants several, e.g. Ultra Hydra) are never limited.
+ */
+export function uniqueByGroup(data: StaticData, items: readonly Item[], allows: ReadonlySet<GroupKey> = new Set(), taken: Iterable<GroupKey> = []): Item[] {
+  const seen = new Set(taken);
+  return items.filter((it) => {
+    const g = itemGroup(data, it);
+    if (!g || allows.has(g)) return true;
+    if (seen.has(g)) return false;
+    seen.add(g);
+    return true;
+  });
 }
 
 // ------------------------------------------------------------------ champion fit
