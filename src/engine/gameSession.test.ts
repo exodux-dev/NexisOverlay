@@ -47,6 +47,15 @@ describe("game session: same game only", () => {
     expect(sessionMatches(s, sessionIdentity(PLAYERS, "KIWI", 90, rematch), rematch)).toBe(false);
   });
 
+  it("drops the same game on another champion", () => {
+    const s = saved({ champion: "Ahri" });
+    const later = T0 + 120_000;
+    const live = sessionIdentity(PLAYERS, "KIWI", 720, later);
+    expect(sessionMatches(s, live, later, "Ahri")).toBe(true);
+    expect(sessionMatches(s, live, later, "Lux")).toBe(false);
+    expect(normalizeSession(JSON.parse(JSON.stringify(s)))?.champion).toBe("Ahri");
+  });
+
   it("drops a save that is too old, from the future or from another version", () => {
     const old = T0 + SESSION_MAX_AGE_MS + 1;
     expect(sessionMatches(saved(), sessionIdentity(PLAYERS, "KIWI", 600 + (old - T0) / 1000, old), old)).toBe(false);

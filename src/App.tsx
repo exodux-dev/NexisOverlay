@@ -26,6 +26,7 @@ import { EnemiesView } from "./views/Enemies";
 import { HomeView } from "./views/Home";
 import { LiveGameBanner } from "./ui/LiveGameBanner";
 import { FullscreenNotice } from "./ui/FullscreenNotice";
+import { RecoveryPrompt } from "./ui/RecoveryPrompt";
 import { useTrayLabels } from "./app/tray";
 import { BackToTop } from "./ui/BackToTop";
 import { openProfileMatch } from "./views/profileNav";
@@ -273,6 +274,7 @@ export default function App() {
               </ErrorBoundary>
             </main>
             <LiveGameBanner />
+            <RecoveryPrompt />
             <BackToTop page={tab} />
           </div>
         </div>

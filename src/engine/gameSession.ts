@@ -44,6 +44,8 @@ export interface SavedSession extends GameIdentity {
   /** Build reminders already shown this game (so they don't pop up again). */
   toasted: string[];
   timeline: TimelineRecorder | null;
+  /** Your champion (id), shown when asking whether to recover; must match the live game's. */
+  champion?: string;
 }
 
 /** FNV-1a 32-bit (two seeds) → hex: tells games apart without keeping anyone's Riot ID. */
@@ -69,7 +71,8 @@ export function sessionIdentity(playersKey: string, mode: string, gameTime: numb
  * start (within `START_TOLERANCE_MS`), game time not gone backwards, and saved at most
  * `SESSION_MAX_AGE_MS` ago.
  */
-export function sessionMatches(saved: SavedSession, live: GameIdentity, now = Date.now()): boolean {
+export function sessionMatches(saved: SavedSession, live: GameIdentity, now = Date.now(), champion?: string): boolean {
+  if (saved.champion && champion && saved.champion !== champion) return false;
   if (saved.v !== SESSION_VERSION) return false;
   if (now - saved.savedAt > SESSION_MAX_AGE_MS || saved.savedAt > now + 60_000) return false;
   if (saved.key !== live.key || saved.mode !== live.mode) return false;
@@ -113,6 +116,7 @@ export function normalizeSession(raw: unknown): SavedSession | undefined {
     intel,
     toasted: strs(o.toasted, 200),
     timeline: recorderOf(o.timeline),
+    ...(typeof o.champion === "string" && o.champion.length < 40 ? { champion: o.champion } : {}),
   };
 }
 

@@ -575,6 +575,8 @@ export interface State {
   update: UpdateInfo | null;
   /** League runs in exclusive fullscreen: overlays can't draw over it (backend check). */
   fullscreenExclusive: boolean;
+  /** A saved game from before Nexis restarted, waiting for you to recover it or start fresh. */
+  recovery: { champion: string; mode: string; augments: string[]; gameTime: number } | null;
   /** Champion tier lists per mode (HexMayhem / OP.GG). */
   tierLists: Partial<Record<GameModeKind, TierListState>>;
   /** Role shown on the Summoner's Rift tier list (defaults to your champ-select role). */
@@ -657,6 +659,7 @@ let state: State = {
   scout: { profiles: {} },
   update: null,
   fullscreenExclusive: false,
+  recovery: null,
   postGame: null,
   eogShowAll: false,
   intel: [],
@@ -1169,6 +1172,14 @@ export const actions = {
     return actions.updateSettings({ favorites: favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id] });
   },
   /** Open the post-game summary of your most recent recorded game (top bar → Last game). */
+  /** Crash recovery: bring back the saved game's picks (asked first, see `state.recovery`). */
+  recoverGame() {
+    applyRecovery();
+  },
+  /** Crash recovery: don't bring the saved game back; start this game's picks fresh. */
+  discardRecovery() {
+    discardRecovery();
+  },
   openLastGame() {
     const rec = lastGame(state.history);
     if (rec) set({ postGame: rec });
@@ -1727,13 +1738,14 @@ function currentSession(now = Date.now()): SavedSession | null {
     intel: state.intel,
     toasted: [...toastedBuild],
     timeline: timelineRec,
+    champion: snap.me.champion?.id ?? snap.me.championName,
   };
 }
 
 /** Something of the session changed: save it within `SESSION_SAVE_MS` (never more often). */
 function noteSessionChange() {
   // Not until a saved session was restored or turned down (it would be overwritten by an empty one).
-  if (currentView !== "main" || !started || savedSession || sessionTimer || !state.live || state.demoStage) return;
+  if (currentView !== "main" || !started || savedSession || pendingRecovery || sessionTimer || !state.live || state.demoStage) return;
   sessionTimer = setTimeout(() => {
     sessionTimer = undefined;
     const s = currentSession();
@@ -1751,6 +1763,8 @@ function clearSession() {
   if (sessionTimer) clearTimeout(sessionTimer);
   sessionTimer = undefined;
   savedSession = null;
+  pendingRecovery = null;
+  if (state.recovery) set({ recovery: null });
   if (sessionSig === "cleared") return;
   sessionSig = "cleared";
   void bridge.saveStore(SESSION_STORE, null).catch(() => {});
@@ -1765,16 +1779,37 @@ async function loadSession() {
   }
 }
 
-/** The first in-game snapshot after a start: restore the saved session if it is this game, else drop it. */
+/** A saved session of this very game, waiting for your answer (see `state.recovery`). */
+let pendingRecovery: SavedSession | null = null;
+
+/**
+ * The first in-game snapshot after a start: when the saved session is this same game (same
+ * players, mode, start time and champion) and has something in it, ask before recovering it;
+ * anything else is dropped without asking. Nothing is restored until you say so.
+ */
 function restoreSession(snap: GameSnapshot, key: string) {
   const saved = savedSession;
   savedSession = null;
   if (!saved) return;
-  if (!sessionMatches(saved, sessionIdentity(key, snap.gameMode, snap.gameTime))) {
-    bridge.diagNote("ui", "saved game session is for another game: discarded");
+  const champion = snap.me.champion?.id ?? snap.me.championName;
+  if (!sessionMatches(saved, sessionIdentity(key, snap.gameMode, snap.gameTime), Date.now(), champion) || !sessionHasPicks(saved)) {
+    bridge.diagNote("ui", "saved game session is for another game or empty: discarded");
     clearSession();
     return;
   }
+  pendingRecovery = saved;
+  set({ recovery: { champion, mode: snap.gameMode, augments: saved.myAugments, gameTime: saved.gameTime } });
+  bridge.diagNote("ui", "saved game session matches this game: asking to recover it");
+  // Ask where you'll see it: the overlay comes up once with the question.
+  void bridge.showOverlay();
+}
+
+/** You chose to recover the saved game: bring back its augments, offer, intel and timeline. */
+function applyRecovery() {
+  const saved = pendingRecovery;
+  pendingRecovery = null;
+  set({ recovery: null });
+  if (!saved || !state.live || state.live.ended) return;
   const myAugments = [...saved.myAugments, ...state.myAugments.filter((a) => !saved.myAugments.includes(a))].slice(-6);
   if (saved.timeline && !timelineRec) timelineRec = saved.timeline;
   for (const id of saved.toasted) toastedBuild.add(id);
@@ -1784,8 +1819,14 @@ function restoreSession(snap: GameSnapshot, key: string) {
     ...(s.offered.length ? {} : { offered: saved.offered, offeredSource: saved.offeredSource }),
     intel: s.intel.length ? appendIntel(saved.intel, s.intel) : saved.intel,
   }));
-  bridge.diagNote("ui", `restored this game's session (${myAugments.length} augment${myAugments.length === 1 ? "" : "s"})`);
-  if (sessionHasPicks(saved)) toast("Restored this game's augments and picks", "good", { id: "session-restore" });
+  bridge.diagNote("ui", `recovered this game's session (${myAugments.length} augment${myAugments.length === 1 ? "" : "s"})`);
+  toast("Recovered this game's augments and picks", "good", { id: "session-restore" });
+  noteSessionChange();
+}
+
+/** You chose to start fresh: the saved game is deleted and this game saves from now on. */
+function discardRecovery() {
+  clearSession();
   noteSessionChange();
 }
 
