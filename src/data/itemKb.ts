@@ -66,7 +66,7 @@ export const ARCHETYPE_BUILDS: Record<Archetype, { core: string[]; flex: string[
 export const CHAMPION_BUILDS: Record<string, { core: string[]; flex?: string[] }> = {
   Ezreal: { core: ["Trinity Force", "Manamune", "Serylda's Grudge"], flex: ["Blade of the Ruined King", "Lord Dominik's Regards", "Bloodthirster"] },
   Jax: { core: ["Blade of the Ruined King", "Trinity Force", "Sterak's Gage"] },
-  Gangplank: { core: ["Trinity Force", "Essence Reaver", "Infinity Edge"] },
+  Gangplank: { core: ["Trinity Force", "Navori Flickerblade", "Infinity Edge"] }, // Essence Reaver shares Spellblade with Trinity Force
   Kaisa: { core: ["Kraken Slayer", "Guinsoo's Rageblade", "Nashor's Tooth"] },
   Shyvana: { core: ["Nashor's Tooth", "Riftmaker", "Liandry's Torment"] },
   Jayce: { core: ["Youmuu's Ghostblade", "Hubris", "Serylda's Grudge"] },
