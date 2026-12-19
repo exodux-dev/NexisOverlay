@@ -32,6 +32,7 @@ import { decodeBuild } from "../engine/shareCode";
 import { pickUpdate, shownUpdate, type ReleaseLite, type UpdateOffer } from "../engine/update";
 import { fetchClientGames, parseClientHistory, sameGame } from "../engine/clientHistory";
 import { eogRecordIndex, parseEogBlock, withEog, type EogGame } from "../engine/eogStats";
+import { normalizeSession, sessionHasPicks, sessionIdentity, sessionMatches, sessionSignature, SESSION_VERSION, type SavedSession } from "../engine/gameSession";
 import { defaultWebSource, fallbackNotice, resolveSource, selectedSource, sourcesForMode, type DataSourceId, type SourceResolution } from "../engine/dataSource";
 import { parseLiveGame, type AllGameDataRaw } from "../engine/live";
 import { stabilizeSnapshot } from "../engine/liveStable";
@@ -676,8 +677,10 @@ function syncAugmentMode() {
   }
 }
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
-  state = { ...state, ...(typeof patch === "function" ? patch(state) : patch) };
+  const p = typeof patch === "function" ? patch(state) : patch;
+  state = { ...state, ...p };
   listeners.forEach((l) => l());
+  if ("myAugments" in p || "offered" in p || "intel" in p) noteSessionChange();
   syncAugmentMode();
   syncHudMode();
 }
@@ -1653,6 +1656,8 @@ function onLiveGame(raw: AllGameDataRaw) {
     // The main window owns your augments (the HUD layer draws them from its view, app/hudFeed.tsx).
     set({ ...(currentView === "main" ? { myAugments: parked } : {}), offered: [], scan: { status: "idle" }, intel: [] });
   }
+  // Nexis restarted mid-game (it or the PC crashed): bring back this game's picks, if it's the same game.
+  if (savedSession && currentView === "main" && !snap.loading && !snap.ended) restoreSession(snap, key);
   const fromChampSelect = !!state.champSelect;
   if (snap !== state.live || state.champSelect) set({ live: snap, champSelect: null, ...(state.tab === "champselect" ? { tab: "live" as Tab } : {}) });
   // Scoreboard intel: what changed since the last snapshot (items completed, levels, fights).
@@ -1661,7 +1666,11 @@ function onLiveGame(raw: AllGameDataRaw) {
     if (ev.length) set((s) => ({ intel: appendIntel(s.intel, ev) }));
   }
   if (!snap.loading) intelPrev = snap;
-  if (currentView === "main" && state.data) timelineRec = stepTimeline(timelineRec, snap, state.data);
+  if (currentView === "main" && state.data) {
+    const before = timelineRec;
+    timelineRec = stepTimeline(timelineRec, snap, state.data);
+    if (timelineRec !== before) noteSessionChange();
+  }
   // Open the Live game page once per game: on the loading screen, straight from champ select or
   // from Home (only matters if the overlay is open; never mid-change in Settings or Overlays).
   if (tabSwitchedFor !== key && currentView === "main" && !snap.ended && (snap.loading || fromChampSelect || state.tab === "home" || tabRestored)) {
@@ -1676,8 +1685,97 @@ function onLiveGame(raw: AllGameDataRaw) {
   rememberMe(raw.activePlayer?.riotId);
   if (snap.ended && recordedGame !== key && currentView === "main" && (raw.activePlayer?.riotId || raw.activePlayer?.summonerName)) {
     recordedGame = key;
+    clearSession();
     void recordMatch(snap);
   }
+}
+
+// ------------------------------------------------------------------ game session (crash recovery)
+
+/** The in-game session on disk (main window): what Nexis worked out during the game. */
+const SESSION_STORE = "session.json";
+/** At most one write this often (and within this long of a change). */
+const SESSION_SAVE_MS = 2000;
+/** The saved session read at startup, until the first in-game snapshot decides its fate. */
+let savedSession: SavedSession | null = null;
+let sessionTimer: ReturnType<typeof setTimeout> | undefined;
+let sessionSig = "";
+
+/** This game's session as it would be saved (null: no game to save). */
+function currentSession(now = Date.now()): SavedSession | null {
+  const snap = state.live;
+  if (!snap || snap.loading || snap.ended || snap.source !== "live" || !lastGameKey || recordedGame === lastGameKey) return null;
+  return {
+    v: SESSION_VERSION,
+    ...sessionIdentity(lastGameKey, snap.gameMode, snap.gameTime, now),
+    savedAt: now,
+    myAugments: [...state.myAugments],
+    offered: [...state.offered],
+    offeredSource: state.offeredSource,
+    pickOffer: [...pickTracker.offer],
+    intel: state.intel,
+    toasted: [...toastedBuild],
+    timeline: timelineRec,
+  };
+}
+
+/** Something of the session changed: save it within `SESSION_SAVE_MS` (never more often). */
+function noteSessionChange() {
+  // Not until a saved session was restored or turned down (it would be overwritten by an empty one).
+  if (currentView !== "main" || !started || savedSession || sessionTimer || !state.live || state.demoStage) return;
+  sessionTimer = setTimeout(() => {
+    sessionTimer = undefined;
+    const s = currentSession();
+    if (!s) return;
+    const sig = sessionSignature(s);
+    if (sig === sessionSig) return;
+    sessionSig = sig;
+    void bridge.saveStore(SESSION_STORE, s).catch(() => {});
+  }, SESSION_SAVE_MS);
+}
+
+/** The game is over (recorded): its session has nothing more to give. */
+function clearSession() {
+  if (currentView !== "main") return;
+  if (sessionTimer) clearTimeout(sessionTimer);
+  sessionTimer = undefined;
+  savedSession = null;
+  if (sessionSig === "cleared") return;
+  sessionSig = "cleared";
+  void bridge.saveStore(SESSION_STORE, null).catch(() => {});
+}
+
+/** Read the saved session at startup (main window). */
+async function loadSession() {
+  try {
+    savedSession = normalizeSession(await bridge.loadStore<unknown>(SESSION_STORE)) ?? null;
+  } catch {
+    savedSession = null;
+  }
+}
+
+/** The first in-game snapshot after a start: restore the saved session if it is this game, else drop it. */
+function restoreSession(snap: GameSnapshot, key: string) {
+  const saved = savedSession;
+  savedSession = null;
+  if (!saved) return;
+  if (!sessionMatches(saved, sessionIdentity(key, snap.gameMode, snap.gameTime))) {
+    bridge.diagNote("ui", "saved game session is for another game: discarded");
+    clearSession();
+    return;
+  }
+  const myAugments = [...saved.myAugments, ...state.myAugments.filter((a) => !saved.myAugments.includes(a))].slice(-6);
+  if (saved.timeline && !timelineRec) timelineRec = saved.timeline;
+  for (const id of saved.toasted) toastedBuild.add(id);
+  if (saved.pickOffer.length && !pickTracker.offer.length) pickTracker = { offer: saved.pickOffer };
+  set((s) => ({
+    myAugments,
+    ...(s.offered.length ? {} : { offered: saved.offered, offeredSource: saved.offeredSource }),
+    intel: s.intel.length ? appendIntel(saved.intel, s.intel) : saved.intel,
+  }));
+  bridge.diagNote("ui", `restored this game's session (${myAugments.length} augment${myAugments.length === 1 ? "" : "s"})`);
+  if (sessionHasPicks(saved)) toast("Restored this game's augments and picks", "good", { id: "session-restore" });
+  noteSessionChange();
 }
 
 /** Remember your Riot ID and region (local settings only) so links to your OP.GG profile can be built. */
@@ -2306,6 +2404,7 @@ export async function init(view: "main" | "hud" = "main") {
   void loadCombos();
   void checkForUpdate();
 
+  if (view === "main") await loadSession();
   await bridge.on<AllGameDataRaw>("live-game", onLiveGame);
   await bridge.on("live-game-ended", () => {
     // No real game to end: leave a demo stage's sample offers alone.

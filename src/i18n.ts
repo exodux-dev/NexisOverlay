@@ -394,6 +394,7 @@ const DICT: Record<string, [string, string]> = {
   ],
   "Last game": ["Última partida", "Última partida"],
   "Last game stats": ["Estadísticas de la última partida", "Estatísticas da última partida"],
+  "Restored this game's augments and picks": ["Se restauraron los aumentos y elecciones de esta partida", "Aumentos e escolhas desta partida restaurados"],
   "Adds Nexis to your Windows startup apps (removed again when you turn this off)": [
     "Añade Nexis a las aplicaciones de inicio de Windows (se quita al desactivarlo)",
     "Adiciona o Nexis aos apps de inicialização do Windows (removido ao desativar)",
