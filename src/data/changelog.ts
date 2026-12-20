@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Scouting tags from players' match history, like Usually gets first blood and Feeding lately.",
       "Pick bar opens at bar size; loading screen tags line up and hide while the overlay is open.",
       "Live game: your build first and tighter; no runes in ARAM: Mayhem.",
+      "Fixed: page content no longer shows beside the section tabs while you scroll.",
     ],
   },
   {
