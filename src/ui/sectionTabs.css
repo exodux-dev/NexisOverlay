@@ -14,6 +14,16 @@
   box-shadow: 0 10px 28px -16px rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(8px);
 }
+/* While stuck, the bar sits on a full-width strip of the page background, so the content scrolling
+   under it never shows beside the tabs. Wider than the page column; .content clips it. */
+.sec-tabs::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -6px -100vw -10px;
+  background: linear-gradient(to bottom, rgb(var(--bg-rgb)) 82%, transparent);
+  pointer-events: none;
+}
 .nx-main .sec-tab,
 .sec-tab {
   flex: 1;
