@@ -117,6 +117,15 @@ jobs:
           gh release delete-asset "${{ steps.rel.outputs.tag }}" NexisOverlay.exe --yes --repo "${{ github.repository }}" || true
         env:
           GH_TOKEN: ${{ github.token }}
+      # The notes plus a "Verify the download" section: SHA-256 of the zip and the exe, with
+      # VirusTotal links (scripts/release-verify.py; release-notes.yml keeps it on notes edits).
+      - name: Release notes with checksums
+        if: steps.rel.outputs.publish == 'true'
+        shell: pwsh
+        run: |
+          $notes = Get-Content "docs/releases/${{ steps.rel.outputs.tag }}.md" -Raw -Encoding utf8
+          $verify = (python scripts/release-verify.py NexisOverlay-portable.zip) -join "`n"
+          Set-Content -Path release-body.md -Value ($notes.TrimEnd() + "`n" + $verify) -Encoding utf8
       - name: Publish release
         if: steps.rel.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
@@ -124,6 +133,19 @@ jobs:
           tag_name: ${{ steps.rel.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Nexis Overlay ${{ steps.rel.outputs.tag }}
-          body_path: docs/releases/${{ steps.rel.outputs.tag }}.md
+          body_path: release-body.md
           overwrite_files: true
           files: NexisOverlay-portable.zip
+      # Optional: with a VirusTotal API key saved as the VT_API_KEY repository secret, the zip and
+      # the exe are sent for scanning, so the VirusTotal links in the notes show results right away.
+      - name: Send the release to VirusTotal
+        if: steps.rel.outputs.publish == 'true'
+        shell: bash
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          if [ -z "$VT_API_KEY" ]; then echo "No VT_API_KEY secret: skipped"; exit 0; fi
+          for f in "NexisOverlay-portable.zip" "NexisOverlay-portable/Nexis Overlay.exe"; do
+            curl -sS --fail -H "x-apikey: $VT_API_KEY" -F "file=@$f" https://www.virustotal.com/api/v3/files > /dev/null \
+              && echo "sent $f" || echo "::warning::VirusTotal upload failed for $f"
+          done

@@ -1,7 +1,8 @@
 name: Release notes
 
-# Keeps published GitHub releases in sync with docs/releases/<tag>.md: editing a notes file on
-# main updates that release's description (new releases are published by build.yml).
+# Keeps published GitHub releases in sync with docs/releases/<tag>.md, plus the checksums section
+# from scripts/release-verify.py: editing a notes file on main updates that release's description
+# (new releases are published by build.yml).
 on:
   push:
     branches: [main]
@@ -23,7 +24,13 @@ jobs:
           for f in docs/releases/v*.md; do
             tag="$(basename "$f" .md)"
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$f"
+              # Keep the "Verify the download" section (checksums of the published zip).
+              cp "$f" body.md
+              rm -f NexisOverlay-portable.zip
+              if gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p NexisOverlay-portable.zip 2> /dev/null; then
+                python3 scripts/release-verify.py NexisOverlay-portable.zip >> body.md
+              fi
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file body.md
               echo "updated $tag"
             else
               echo "no release $tag yet (build.yml publishes it)"
