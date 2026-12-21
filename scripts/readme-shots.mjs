@@ -44,7 +44,7 @@ const shot = async (name, prepare) => {
     await page.waitForTimeout(800);
   }
   // Park the mouse off the menu so no item shows a hover highlight.
-  await page.mouse.move(600, 740);
+  await page.mouse.move(4, 700);
   await page.waitForFunction(() => window.__nexis.getState().web.status !== "loading", null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(1500);
   await page.screenshot({ path: join(out, `${name}.png`) });
@@ -65,7 +65,12 @@ const want = (name) => !only.length || only.includes(name);
 await act("n.actions.setDemoStage('augments'); n.actions.setTab('live')");
 if (want("live-game")) await shot("live-game");
 await act("n.actions.setTab('build')");
-if (want("build")) await shot("build");
+// Scrolled to the build itself (the shop card for the demo game sits above it).
+if (want("build")) await shot("build", () => page.evaluate(() => {
+  const c = document.querySelector(".content-col > .content");
+  const el = document.querySelector(".cp-stylebar") ?? document.querySelector(".cp-overview");
+  if (c && el) c.scrollTo({ top: el.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop - 90 });
+}));
 await act("n.actions.setTab('augments')");
 if (want("augments-live")) await shot("augments-live");
 await act("n.actions.setDemo(false); n.actions.setTab('home')");
