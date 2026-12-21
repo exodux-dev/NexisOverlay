@@ -18,7 +18,7 @@ import "./build-options.css";
 
 type Choose = (patch: Partial<BuildChoice>) => void;
 
-export function OptRates({ stat, top4 }: { stat: WinStat; top4?: boolean }) {
+function OptRates({ stat, top4 }: { stat: WinStat; top4?: boolean }) {
   const wr = winRateOf(stat);
   return (
     <span className="bo-rates">
