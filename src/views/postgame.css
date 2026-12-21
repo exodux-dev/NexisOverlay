@@ -126,7 +126,8 @@
   align-items: center;
   gap: 16px;
   width: 100%;
-  padding: 26px 22px 18px;
+  /* room on the right for the close button (it sits over the corner of the banner) */
+  padding: 26px 52px 18px 22px;
 }
 .pg-portrait {
   flex: none;
@@ -574,7 +575,7 @@
     min-height: 0;
   }
   .pg-banner-body {
-    padding: 18px 16px 14px;
+    padding: 18px 48px 14px 16px;
     gap: 12px;
   }
   .pg-result {

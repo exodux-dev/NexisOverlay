@@ -3,7 +3,7 @@
 // live stats say how to turn them on.
 
 import type { Page } from "@playwright/test";
-import { act, champSelect, emit, expect, storeValue, test } from "./support";
+import { act, champSelect, emit, expect, liveGame, storeValue, test } from "./support";
 
 const tab = (page: Page, t: string) => page.locator(`[data-tab="${t}"]`);
 const champSections = (page: Page) => page.getByRole("tablist", { name: "Champion sections" });
@@ -146,4 +146,17 @@ test("settings switches are named by their row", async ({ start }) => {
   const page = await start();
   await tab(page, "settings").click();
   await expect(page.getByRole("switch", { name: "Keep Nexis on top" })).toBeVisible();
+});
+
+test("section tabs cover the page behind them only while stuck at the top", async ({ start }) => {
+  const page = await start();
+  await page.setViewportSize({ width: 820, height: 560 });
+  await emit(page, "live-game", liveGame());
+  const tabs = page.locator(".live-game .sec-tabs");
+  await expect(tabs).toBeVisible();
+  await expect(tabs).not.toHaveClass(/is-stuck/);
+  await page.evaluate(() => document.querySelector(".content")?.scrollBy(0, 500));
+  await expect(tabs).toHaveClass(/is-stuck/);
+  await page.evaluate(() => document.querySelector(".content")?.scrollTo(0, 0));
+  await expect(tabs).not.toHaveClass(/is-stuck/);
 });
