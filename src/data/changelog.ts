@@ -8,6 +8,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-21.1",
+    title: "A compact build, at a glance",
+    items: [
+      "The build is one strip: starting items, core items, boots and what comes after, with names and win rates.",
+      "On the Champions page and the live Build tab; in ARAM: Mayhem your spells sit beside it.",
+      "In a game, built items are checked off and the starting items go once you're past the opening buy.",
+      "Build styles are tabs above the build; less clutter on the Champions page.",
+      "Fixed: content showing above the section tabs while scrolling, and the post-game close button covering your score.",
+    ],
+  },
+  {
     id: "2026-12-19.1",
     title: "Builds that follow your game, crash recovery, your post-game stats",
     items: [
