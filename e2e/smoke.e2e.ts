@@ -23,14 +23,16 @@ test("boots to Home without errors", async ({ start }) => {
   await expect(page.locator(".nav-version")).toHaveText("Patch 26.23");
 });
 
-test("champion search opens Build with build order, shop card and runes", async ({ start }) => {
+test("champion search opens Build with the build strip and spells", async ({ start }) => {
   const page = await start();
   await page.getByRole("combobox", { name: "Search champions" }).fill("ahr");
   await page.getByRole("option", { name: /Ahri/ }).click();
   await expect(tab(page, "build")).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".order-card .order .slot-icon").first()).toBeVisible();
   await expect(page.locator(".order-source")).toContainText("HexMayhem");
-  await expect(page.locator(".shop-card")).toBeVisible();
+  // No game on: the build shows the starting items itself, so no shop card repeating them.
+  await expect(page.locator(".cp-ov-start")).toBeVisible();
+  await expect(page.locator(".shop-card")).toHaveCount(0);
   // ARAM: Mayhem shows summoner spells only, no runes.
   await expect(page.getByRole("region", { name: "Summoner spells" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Runes and summoner spells" })).toHaveCount(0);

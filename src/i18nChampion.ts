@@ -34,4 +34,5 @@ export const DICT_CHAMPION: Record<string, [string, string]> = {
   ],
   "vs avg": ["vs media", "vs média"],
   "Lane matchups for this role": ["Enfrentamientos de línea en este rol", "Confrontos de rota nesta função"],
+  "After the core": ["Después del núcleo", "Depois do núcleo"],
 };

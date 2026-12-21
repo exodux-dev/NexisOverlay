@@ -1593,6 +1593,20 @@ img.gicon {
   }
 }
 
+/* No counters needed: one quiet line instead of an empty state. */
+.sit-none {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.sit-none .ok {
+  flex: none;
+  position: relative;
+  top: 2px;
+  color: var(--green);
+}
 .sit-list {
   list-style: none;
   margin: 0;
