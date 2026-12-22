@@ -17,6 +17,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Build styles are tabs above the build; less clutter on the Champions page.",
       "Champ select: the pick bar rates the champion cards you're offered before you choose.",
       "Fixed: the pick bar opening as a big, zoomed-in box that cut off the options.",
+      "Enemies count as what their items say they're building: an AD Katarina changes the counters you get.",
+      "Fixed: loading screen tags landing on the wrong card in your team's row.",
       "Fixed: content showing above the section tabs while scrolling, and the post-game close button covering your score.",
     ],
   },
