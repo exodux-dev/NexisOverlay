@@ -15,6 +15,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "On the Champions page and the live Build tab; in ARAM: Mayhem your spells sit beside it.",
       "In a game, built items are checked off and the starting items go once you're past the opening buy.",
       "Build styles are tabs above the build; less clutter on the Champions page.",
+      "Champ select: the pick bar rates the champion cards you're offered before you choose.",
+      "Fixed: the pick bar opening as a big, zoomed-in box that cut off the options.",
       "Fixed: content showing above the section tabs while scrolling, and the post-game close button covering your score.",
     ],
   },
