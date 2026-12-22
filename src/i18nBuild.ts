@@ -255,6 +255,10 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "About even": ["Parecido", "Parecido"],
   "Keep yours": ["Quédate el tuyo", "Fique com o seu"],
   Card: ["Carta", "Carta"],
+  "AD build": ["Build AD", "Build AD"],
+  "AP build": ["Build AP", "Build AP"],
+  "Building AD (going by their items)": ["Va de AD (según sus objetos)", "Está de AD (pelos itens)"],
+  "Building AP (going by their items)": ["Va de AP (según sus objetos)", "Está de AP (pelos itens)"],
   "Take this card": ["Elige esta carta", "Escolha esta carta"],
   "Weaker card": ["Carta más débil", "Carta mais fraca"],
   "What this pick changes in your team comp (win-rate ranking unchanged)": [

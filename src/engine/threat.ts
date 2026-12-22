@@ -29,6 +29,9 @@ export interface ThreatReport {
   meters: ThreatMeter[];
   assassinsAd: number;
   assassinsAp: number;
+  /** Who the burst comes from, by damage type. */
+  burstAd: string[];
+  burstAp: string[];
 }
 
 const BURST_AD = new Set(["ad_assassin"]);
@@ -55,6 +58,8 @@ export function analyzeEnemies(enemies: PlayerState[]): ThreatReport {
   const suppress: string[] = [];
   let assassinsAd = 0;
   let assassinsAp = 0;
+  const burstAd: string[] = [];
+  const burstAp: string[] = [];
 
   for (const e of enemies) {
     const c: Champion | undefined = e.champion;
@@ -77,10 +82,12 @@ export function analyzeEnemies(enemies: PlayerState[]): ThreatReport {
       if (BURST_AD.has(c.archetype)) {
         add("burst", 3, name);
         assassinsAd++;
+        burstAd.push(name);
       }
       if (BURST_AP.has(c.archetype)) {
         add("burst", c.archetype === "ap_assassin" ? 3 : 2, name);
         if (c.archetype === "ap_assassin") assassinsAp++;
+        burstAp.push(name);
       }
       if (c.archetype === "adc_crit") add("crit", 3, name);
       if (c.archetype === "adc_onhit" || c.archetype === "ap_onhit") add("attackSpeed", 3, name);
@@ -139,6 +146,8 @@ export function analyzeEnemies(enemies: PlayerState[]): ThreatReport {
     meters,
     assassinsAd,
     assassinsAp,
+    burstAd,
+    burstAp,
   };
 }
 

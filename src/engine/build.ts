@@ -208,11 +208,11 @@ function needs(threat: ThreatReport, champion: Champion): Record<Counter, { v: n
     mr: { v: dmgShare(threat.apShare), why: `${Math.round(threat.apShare * 100)}% of their damage is magic` },
     antiburst_ad: {
       v: threat.assassinsAd ? clamp(0.45 + 0.25 * threat.assassinsAd) : 0,
-      why: `AD assassins will target you: ${names(src("burst").filter(() => true))}`,
+      why: `AD assassins will target you: ${names(threat.burstAd)}`,
     },
     antiburst_ap: {
       v: threat.assassinsAp ? clamp(0.45 + 0.25 * threat.assassinsAp) : 0,
-      why: `AP burst threats: ${names(src("burst"))}`,
+      why: `AP burst threats: ${names(threat.burstAp)}`,
     },
     anticrit: { v: threat.crit, why: `Crit carries: ${names(src("crit"))}` },
     antias: { v: threat.attackSpeed, why: `Attack-speed carries: ${names(src("attackSpeed"))}` },

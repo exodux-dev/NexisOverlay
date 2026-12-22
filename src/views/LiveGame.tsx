@@ -100,7 +100,14 @@ function PlayerCard({
             {!role && !isMe && !hovering && name && <span className="lp-player">{name}</span>}
           </span>
         </div>
-        {champion && <span className={`lp-dmg-tag lp-tag-${champion.damage}`}>{tx(DMG_SHORT[champion.damage])}</span>}
+        {champion && (
+          <span
+            className={`lp-dmg-tag lp-tag-${champion.damage} ${player?.builtAs ? "lp-tag-built" : ""}`}
+            title={player?.builtAs ? tx(player.builtAs === "ad" ? "Building AD (going by their items)" : "Building AP (going by their items)") : undefined}
+          >
+            {player?.builtAs ? tx(player.builtAs === "ad" ? "AD build" : "AP build") : tx(DMG_SHORT[champion.damage])}
+          </span>
+        )}
       </div>
       {dmg && <DamageBar p={{ damage: dmg }} thin label={champion?.name} />}
       {tags && tags.length > 0 && (

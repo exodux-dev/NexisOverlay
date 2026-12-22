@@ -140,6 +140,9 @@ export interface PlayerState {
   isMe: boolean;
   /** Summoner's Rift lane from the live game ("TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY"), if known. */
   position?: string;
+  /** Their items show they're building this damage type, not their champion's usual one (`champion`
+   *  is then that build: AD Katarina, AP Shaco…). */
+  builtAs?: "ad" | "ap";
   /** You only: dead right now (Live Client API). */
   dead?: boolean;
   /** Scoreboard minions + monsters killed, when the live game reports it. */

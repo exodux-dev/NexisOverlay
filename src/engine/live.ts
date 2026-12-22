@@ -1,5 +1,6 @@
 // Parses Riot's Live Client Data API (`/liveclientdata/allgamedata`) into a GameSnapshot.
 
+import { asBuilt } from "./builtDamage";
 import type { GameSnapshot, PlayerState, StaticData } from "./types";
 import { findChampion } from "./staticData";
 
@@ -104,6 +105,15 @@ export function parseLiveGame(raw: AllGameDataRaw, data: StaticData | null, meHi
     (hint ? mapped.find((p) => p.championName.toLowerCase() === hint.toLowerCase()) : undefined) ??
     mapped[0];
   mapped.forEach((p) => (p.isMe = p === me));
+  // Everyone else counts as what their items say they're building (AD Katarina, AP Shaco…).
+  for (const p of mapped) {
+    if (p.isMe || !data) continue;
+    const built = asBuilt(p.champion, p.items, data.items);
+    if (built && built !== p.champion && built.damage !== "mixed") {
+      p.champion = built;
+      p.builtAs = built.damage;
+    }
+  }
   // Your level: the scoreboard list (allPlayers) can lag a level behind; activePlayer.level is
   // what the game shows on your portrait. Without this the HUD misses a freshly earned skill point.
   if (matched && typeof active.level === "number" && active.level > me.level && active.level <= 18) me.level = active.level;
