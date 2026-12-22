@@ -1034,6 +1034,8 @@ pub fn show_main_mini(app: &AppHandle) {
             resume_webview(&w);
             let _ = w.show();
             let _ = w.unminimize();
+            // Showing / restoring can bring back the full window's old size: keep the bar's.
+            window::ensure_mini_size(&w);
         } else {
             // Already open at full size (the user opened it): leave it alone.
         }

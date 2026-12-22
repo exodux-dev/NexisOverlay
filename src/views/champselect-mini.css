@@ -251,4 +251,11 @@
 /* App.tsx MiniFit: the bar laid out at its own scale, filling the window. */
 .mini-fit {
   overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+/* A window much taller than the bar (its size wasn't applied yet): keep the bar bar-shaped. */
+.mini-fit > .csm {
+  flex: 1 1 auto;
+  max-height: 150px;
 }

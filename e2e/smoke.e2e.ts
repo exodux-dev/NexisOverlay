@@ -252,6 +252,12 @@ test("pick bar over the client lists the best options and opens one", async ({ s
   const n = await chips.count();
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThanOrEqual(5);
+  // A full-size window (Windows restored the overlay's old size) doesn't blow the bar up: it stays
+  // bar-shaped and every option fits on screen.
+  const vw = page.viewportSize()!.width;
+  const box = (await bar.boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(250);
+  for (let i = 0; i < n; i++) expect((await chips.nth(i).boundingBox())!.x + 20).toBeLessThan(vw);
   await expect(bar.locator(".csm-verdict").first()).not.toBeEmpty();
   const name = (await chips.first().locator(".csm-chip-name").textContent()) ?? "";
   await chips.first().click();

@@ -298,6 +298,11 @@ pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
         MINI.store(true, Ordering::Relaxed);
         // A maximized window ignores set_size, and on Windows clearing the minimum (None) can leave
         // the full window's 820×560 floor in place: set an explicit small one so the bar is bar-sized.
+        // A minimized window would be restored to its old full-size rectangle afterwards (Windows
+        // keeps that "normal" rect apart from SetWindowPos on an iconic window): restore it first.
+        if w.is_minimized().unwrap_or(false) {
+            let _ = w.unminimize();
+        }
         if w.is_maximized().unwrap_or(false) {
             let _ = w.unmaximize();
         }
@@ -312,7 +317,19 @@ pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
             }
         });
         if let Some(p) = p {
+            if let Ok(mut t) = MINI_TARGET.lock() {
+                *t = Some(p);
+            }
             apply(w, p);
+            // Unmaximize / restore / show finish asynchronously and can put the old size back:
+            // check again shortly after and re-apply the bar's size if it didn't stick.
+            let w = w.clone();
+            tauri::async_runtime::spawn(async move {
+                for ms in [150, 500, 1200] {
+                    tokio::time::sleep(Duration::from_millis(ms)).await;
+                    ensure_mini_size(&w);
+                }
+            });
         }
     } else {
         save_now(app);
@@ -322,6 +339,31 @@ pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
     }
     use tauri::Emitter;
     let _ = app.emit("mini-mode", on);
+}
+
+/// Where the pick bar was last put (physical px), to re-apply when Windows undid it.
+static MINI_TARGET: Mutex<Option<Placement>> = Mutex::new(None);
+
+/// The bar is far bigger than it was put: Windows restored an old full-size rectangle (after an
+/// unminimize / unmaximize / show). Only a size well above the target counts, so a bar the user
+/// dragged a little larger is left alone.
+pub fn mini_size_lost(cur: Placement, target: Placement) -> bool {
+    cur.h > target.h.saturating_mul(2) || cur.w > target.w.saturating_mul(2)
+}
+
+/// Put the pick bar back to its size and spot if it lost them (see `mini_size_lost`).
+pub fn ensure_mini_size(w: &WebviewWindow) {
+    if !MINI.load(Ordering::Relaxed) || w.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let target = MINI_TARGET.lock().ok().and_then(|t| *t);
+    let (Some(target), Some(cur)) = (target, current(w)) else { return };
+    if mini_size_lost(cur, target) {
+        if w.is_maximized().unwrap_or(false) {
+            let _ = w.unmaximize();
+        }
+        apply(w, target);
+    }
 }
 
 /// Hook move/resize events of the main window: debounced save.
@@ -730,6 +772,10 @@ mod tests {
         let p = anchor_to_client(Rect { left: 400, top: 700, right: 1680, bottom: 1420 }, &[PRIMARY]).unwrap();
         assert_eq!(p.y, 1040 - 120);
         // No client: right edge, a third of the way down.
+        let bar = Placement { x: 0, y: 0, w: 680, h: 120 };
+        assert!(mini_size_lost(Placement { w: 1180, h: 760, ..bar }, bar));
+        assert!(!mini_size_lost(Placement { w: 900, h: 180, ..bar }, bar));
+        assert!(!mini_size_lost(bar, bar));
         assert_eq!(right_edge(&PRIMARY), Placement { x: 1920 - 680 - 16, y: (1040 - 120) / 3, w: 680, h: 120 });
     }
 

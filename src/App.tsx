@@ -200,6 +200,14 @@ const MINI_BASE_H = 120;
 /** Narrowest layout the bar's contents fit (your pick + a few options). */
 const MINI_MIN_LAYOUT_W = 460;
 
+/** Largest the bar's contents grow: past this a bigger window (e.g. Windows restoring the full
+ * overlay's size) just gets more room, never giant icons that push the options out. */
+const MINI_MAX_SCALE = 1.6;
+
+function miniScale(w: number, h: number): number {
+  return Math.max(0.5, Math.min(MINI_MAX_SCALE, h / MINI_BASE_H, w / MINI_MIN_LAYOUT_W));
+}
+
 /**
  * Scales the pick bar with its window: drag a corner and the icons and text grow with it, instead
  * of the bar keeping its size in a sea of empty space. The scale follows the height; the layout
@@ -213,7 +221,7 @@ function MiniFit({ children }: { children: ReactNode }) {
     on();
     return () => window.removeEventListener("resize", on);
   }, []);
-  const scale = Math.max(0.5, Math.min(size.h / MINI_BASE_H, size.w / MINI_MIN_LAYOUT_W));
+  const scale = miniScale(size.w, size.h);
   return (
     <div className="mini-fit" style={{ width: size.w / scale, height: size.h / scale, zoom: scale }}>
       {children}
