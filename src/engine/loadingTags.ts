@@ -12,8 +12,9 @@ export const LOADING_TAGS_PER_PLAYER = 2;
 /**
  * The loading screen's tags, or [] when there's nothing to draw: not on the loading screen, not
  * a 5v5 layout (Arena lays its cards out differently), or no scouted profile has a tag yet.
- * `teamOrder`: your team's champions in champ select's order. The loading screen lays your team's
- * cards out in that order, which isn't always the game's player list order.
+ * `teamOrder`: your team's champions in champ select's order. The loading screen lays your
+ * teammates' cards out in that order (which isn't always the game's player list order), with yours
+ * always in the middle.
  */
 export function loadingTags(game: GameSnapshot | null | undefined, profiles: Record<string, PlayerProfile | string>, teamOrder: string[] = []): LoadingPlayerTags[] {
   if (!game?.loading || game.gameMode === "CHERRY") return [];
@@ -25,7 +26,12 @@ export function loadingTags(game: GameSnapshot | null | undefined, profiles: Rec
   const mine = players.filter((p) => p.team === game.me.team);
   const idOf = (p: PlayerState) => p.champion?.id ?? p.championName;
   const ordered = teamOrder.length === 5 && mine.every((p) => teamOrder.filter((id) => id === idOf(p)).length === 1);
-  const colOf = (p: PlayerState) => (ordered && p.team === game.me.team ? teamOrder.indexOf(idOf(p)) : p.slot);
+  // Your own card is always the middle one of your row; your teammates keep their order around it
+  // (champ select's order when known, else the game's).
+  const rank = (p: PlayerState) => (ordered ? teamOrder.indexOf(idOf(p)) : (p.slot ?? 0));
+  const myRow = [...mine.filter((p) => p !== game.me).sort((a, b) => rank(a) - rank(b))];
+  myRow.splice(2, 0, game.me);
+  const colOf = (p: PlayerState) => (p.team === game.me.team ? myRow.indexOf(p) : p.slot);
   const out: LoadingPlayerTags[] = [];
   for (const p of players) {
     const prof = p.riotId ? profiles[p.riotId] : undefined;

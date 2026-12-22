@@ -58,17 +58,35 @@ describe("loadingTags", () => {
     expect(out[0].tags.length).toBeGreaterThan(0);
     expect(out[0].tags.length).toBeLessThanOrEqual(2);
   });
-  it("lays your team out in champ select's order when it has all five", () => {
-    const profiles = { "Ahri#X": streak(), "Darius#X": streak(), "Zed#X": streak() };
-    // The loading screen shows your team as champ select had it: Darius first, Ahri last.
-    const order = ["Darius", "Jinx", "Lux", "Leona", "Ahri"];
+  it("lays your teammates out in champ select's order around you, always in the middle", () => {
+    const profiles = { "Ahri#X": streak(), "Darius#X": streak(), "Leona#X": streak(), "Zed#X": streak() };
+    // Champ select had Darius first and you (Ahri) fourth: the loading screen shows Darius, Jinx,
+    // you, Lux, Leona.
+    const order = ["Darius", "Jinx", "Lux", "Ahri", "Leona"];
     expect(loadingTags(game(), profiles, order).map((p) => [p.row, p.col])).toEqual([
       ["top", 0],
+      ["top", 2],
       ["top", 4],
       ["bottom", 0],
     ]);
-    // A stale or partial order (another game's champions): the game's own order.
-    expect(loadingTags(game(), profiles, ["Garen", "Jinx", "Lux", "Leona", "Ahri"]).map((p) => p.col)).toEqual([2, 4, 0]);
+    // A stale or partial order (another game's champions): the game's own order, you in the middle.
+    const me4 = game({ me: pl("Ahri", "ORDER", 4, true), allies: [pl("Jinx", "ORDER", 0), pl("Lux", "ORDER", 1), pl("Leona", "ORDER", 2), pl("Darius", "ORDER", 3)] });
+    expect(loadingTags(me4, profiles, ["Garen", "Jinx", "Lux", "Leona", "Ahri"]).map((p) => p.col)).toEqual([2, 3, 4, 0]); // you, Leona, Darius; Zed
+  });
+  it("puts your own card in the middle even when you're on the bottom row", () => {
+    const profiles = { "Kayle#X": streak(), "Yone#X": streak(), "Thresh#X": streak() };
+    const g = game({
+      me: pl("Yone", "CHAOS", 3, true),
+      allies: [pl("Warwick", "CHAOS", 0), pl("Seraphine", "CHAOS", 1), pl("Kayle", "CHAOS", 2), pl("Thresh", "CHAOS", 4)],
+      enemies: ["Zed", "Soraka", "Aatrox", "Vladimir", "Malphite"].map((n, i) => pl(n, "ORDER", i)),
+    });
+    // Kayle's tags go on Kayle's card (4th), not on yours.
+    const out = loadingTags(g, profiles, ["Warwick", "Seraphine", "Kayle", "Yone", "Thresh"]);
+    expect(out.map((p) => [p.row, p.col])).toEqual([
+      ["bottom", 2],
+      ["bottom", 3],
+      ["bottom", 4],
+    ]);
   });
   it("draws nothing off the loading screen, in Arena, or without profiles", () => {
     const profiles = { "Ahri#X": streak() };
