@@ -400,16 +400,7 @@ function InGameLive({ d }: { d: Derived }) {
         panel(
           "live-build",
           "Your build",
-          <>
-            {d.baseChampion && (
-              <h3 className="live-sec-label">
-                <Icon name="build" size={15} />
-                {tx("Your build")}
-                <span className="dim">· {d.baseChampion.name}</span>
-              </h3>
-            )}
-            <BuildView d={d} embedded />
-          </>,
+          <BuildView d={d} embedded />,
         )}
       {section === "live-details" && panel("live-details", "Threats & intel", <EnemiesView d={d} embedded />)}
     </div>

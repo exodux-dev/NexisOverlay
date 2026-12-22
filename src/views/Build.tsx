@@ -740,7 +740,8 @@ export function BuildView({ d, embedded = false }: { d: Derived; embedded?: bool
           <SkillStrip d={d} />
         </div>
       )}
-      {d.baseChampion && <DataSourceBar d={d} />}
+      {/* Embedded (live tab) the data source sits inside the build card, in place of its source line. */}
+      {d.baseChampion && !(embedded && plan && !showSkeleton) && <DataSourceBar d={d} />}
       {!plan ? (
         <Card>
           <Empty title="Pick a champion to see a build" icon="build">
@@ -759,7 +760,7 @@ export function BuildView({ d, embedded = false }: { d: Derived; embedded?: bool
       ) : (
         <>
           {/* In the live game page the build leads (it's what you check most); the shop follows. */}
-          {embedded ? <BuildTop d={d} plan={plan} hideStart={pastStart} /> : <BuildOrder plan={plan} />}
+          {embedded ? <BuildTop d={d} plan={plan} hideStart={pastStart} source={d.baseChampion ? <DataSourceBar d={d} /> : undefined} /> : <BuildOrder plan={plan} />}
           <ShopCard d={d} />
           {plan.prismatic.length > 0 && <Prismatic plan={plan} />}
           {/* Runes and spells get the full width: pages, the selected page and spells side by side.

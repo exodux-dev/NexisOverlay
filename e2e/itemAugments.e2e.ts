@@ -33,8 +33,10 @@ test("Build tab: items you built take their slot, a quest augment shows its prog
 
   // Lich Bane isn't in Ahri's plan: it keeps its slot as an item you built.
   const lich = order.locator(".slot", { hasText: "Lich Bane" });
-  await expect(lich.locator(".kind-badge")).toHaveText("Owned");
+  // Owned: dimmed with a check (the hover text says so); no tag covering the icon.
   await expect(lich).toHaveClass(/slot-owned/);
+  await expect(lich).toHaveAttribute("title", "You built this");
+  await expect(lich.locator(".slot-check")).toBeVisible();
   // The potion never takes a slot; six slots in all.
   await expect(order.locator(".order .slot")).toHaveCount(6);
   await expect(order.locator(".order .slot", { hasText: "Health Potion" })).toHaveCount(0);
@@ -74,7 +76,7 @@ test("Build tab in Spanish: quest and owned labels are translated", async ({ sta
   const view = page.locator(".view-live");
   await view.locator('[role="tab"][aria-controls="live-build"]').click();
   const order = view.locator("#live-build .order-card");
-  await expect(order.locator(".slot", { hasText: "Lich Bane" }).locator(".kind-badge")).toHaveText("Comprado");
+  await expect(order.locator(".slot", { hasText: "Lich Bane" })).toHaveAttribute("title", "Lo compraste tú");
   await expect(order.locator(".aug-quest .aug-chip")).toHaveText("Misión");
   await expect(order.locator(".aug-quest .aug-q.is-next")).toContainText("(siguiente)");
 });

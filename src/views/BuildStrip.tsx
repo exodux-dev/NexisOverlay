@@ -2,7 +2,7 @@
 // its name, and win rates where the source has them. Used by the Champions page and the live game's
 // Build tab; in ARAM: Mayhem (no runes) the summoner spells sit beside it.
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { t as tx } from "../i18n";
 import { te } from "../i18nText";
 import { useApp, type Derived } from "../app/store";
@@ -25,12 +25,17 @@ import "./buildStrip.css";
 
 const KIND_LABEL: Record<ItemRec["kind"], string> = { core: "Core", situational: "Situational", flex: "Flex", boots: "Boots", owned: "Owned" };
 
-/** One item: icon, name, and a badge only when it adds something (the column already says Core / Boots…). */
+/** One item: icon and name. A short tag on the icon only for your next buy or an augment item;
+ *  owned items are dimmed with a check, situational ones get a dashed frame (both explained on hover). */
 function Slot({ rec, n, isNext }: { rec: ItemRec; n: number; isNext: boolean }) {
   const augment = rec.augment && !isNext && !rec.owned;
-  const badge = isNext ? "Next" : rec.owned ? "Owned" : augment ? "Augment" : rec.kind === "situational" ? KIND_LABEL.situational : undefined;
+  const badge = isNext ? "Next" : augment ? "Augment" : undefined;
+  const situational = rec.kind === "situational" && !rec.owned && !isNext;
   return (
-    <li className={`slot ${rec.owned ? "slot-owned" : ""} ${isNext ? "slot-next" : ""}`}>
+    <li
+      className={`slot ${rec.owned ? "slot-owned" : ""} ${isNext ? "slot-next" : ""} ${situational ? "slot-situational" : ""}`}
+      title={rec.owned ? tx("You built this") : situational ? tx(KIND_LABEL.situational) : undefined}
+    >
       <Tip content={<ItemTooltip item={rec.item} rec={rec} />}>
         <div className="slot-icon" tabIndex={0}>
           <GameIcon src={rec.item.icon} name={rec.item.name} size={44} />
@@ -41,17 +46,17 @@ function Slot({ rec, n, isNext }: { rec: ItemRec; n: number; isNext: boolean }) 
             </span>
           )}
           {rec.augment && <AugmentTag augment={rec.augment} label={false} />}
+          {badge && (
+            <span
+              className={`kind-badge kind-${rec.owned ? "owned" : augment ? "augment" : rec.kind}`}
+              title={rec.owned ? tx("You built this") : rec.augment ? `${tx("Augment")}: ${rec.augment}` : undefined}
+            >
+              {tx(badge)}
+            </span>
+          )}
         </div>
       </Tip>
       <span className="slot-name">{rec.item.name}</span>
-      {badge && (
-        <span
-          className={`kind-badge kind-${rec.owned ? "owned" : augment ? "augment" : rec.kind}`}
-          title={rec.owned ? tx("You built this") : rec.augment ? `${tx("Augment")}: ${rec.augment}` : undefined}
-        >
-          {tx(badge)}
-        </span>
-      )}
     </li>
   );
 }
@@ -66,17 +71,13 @@ function ColRates({ stat, wr, top4 }: { stat?: WinStat; wr?: WinInfo; top4: bool
       <span className={`bo-wr ${wrTone(rate)}`}>
         <b>{(rate * 100).toFixed(1)}%</b> {top4 ? "Top 4" : "WR"}
       </span>
-      {games !== undefined && (
-        <span className="bo-pr">
-          {gamesText(games)} {tx("games")}
-        </span>
-      )}
+      {games !== undefined && <span className="bo-pr">· {gamesText(games)}</span>}
     </span>
   );
 }
 
 /** `hideStart`: past the opening buy in a game the starting items are history. */
-export function BuildStrip({ d, plan, hideStart = false }: { d: Derived; plan: BuildPlan; hideStart?: boolean }) {
+export function BuildStrip({ d, plan, hideStart = false, source }: { d: Derived; plan: BuildPlan; hideStart?: boolean; /** Shown in place of the source line (the live tab's data source picker). */ source?: ReactNode }) {
   const arena = d.gameMode === "arena";
   const nextId = plan.next?.rec.item.id;
   const numbered = plan.order.map((rec, i) => ({ rec, n: i + 1 }));
@@ -114,12 +115,15 @@ export function BuildStrip({ d, plan, hideStart = false }: { d: Derived; plan: B
         </>
       }
     >
-      <div className="order-source">{te(plan.sourceLabel)}</div>
+      {source ?? <div className="order-source">{te(plan.sourceLabel)}</div>}
       {arena && <ArenaPlacement stats={d.championStats} className="order-arena small" showTop4={false} />}
       <div className="cp-ov">
         {!hideStart && plan.starter.length > 0 && (
           <section className="cp-ov-col cp-ov-start" aria-label={tx("Starting items")}>
-            <h4>{tx(arena && plan.starterSource === "stats" ? "First shop" : "Starting items")}</h4>
+            <div className="cp-ov-head">
+              <h4>{tx(arena && plan.starterSource === "stats" ? "First shop" : "Starting items")}</h4>
+              {starterStat ? <ColRates stat={starterStat} top4={arena} /> : <span className="bo-pr tnum">{gold(starterTotal)}g</span>}
+            </div>
             <div className="cp-ov-starter">
               {plan.starter.map((it, i) => (
                 <Tip key={`${it.id}-${i}`} content={<ItemTooltip item={it} />}>
@@ -130,24 +134,29 @@ export function BuildStrip({ d, plan, hideStart = false }: { d: Derived; plan: B
               ))}
             </div>
             <span className="cp-ov-names">{plan.starter.map((it) => it.name).join(" + ")}</span>
-            {starterStat ? <ColRates stat={starterStat} top4={arena} /> : <span className="bo-pr tnum">{gold(starterTotal)}g</span>}
           </section>
         )}
         <section className="cp-ov-col cp-ov-core" aria-label={tx("Core items")}>
-          <h4>{tx("Core items")}</h4>
+          <div className="cp-ov-head">
+            <h4>{tx("Core items")}</h4>
+            <ColRates stat={coreStat} top4={arena} />
+          </div>
           {slots(core, true)}
-          <ColRates stat={coreStat} top4={arena} />
         </section>
         {boots && (
           <section className="cp-ov-col cp-ov-boots" aria-label={tx("Boots")}>
-            <h4>{tx("Boots")}</h4>
+            <div className="cp-ov-head">
+              <h4>{tx("Boots")}</h4>
+              <ColRates stat={bootsStat} wr={boots.rec.winRate} top4={arena} />
+            </div>
             {slots([boots], false)}
-            <ColRates stat={bootsStat} wr={boots.rec.winRate} top4={arena} />
           </section>
         )}
         {later.length > 0 && (
           <section className="cp-ov-col cp-ov-later" aria-label={tx("After the core")}>
-            <h4>{tx("After the core")}</h4>
+            <div className="cp-ov-head">
+              <h4>{tx("After the core")}</h4>
+            </div>
             {slots(later, false)}
           </section>
         )}
@@ -165,12 +174,12 @@ export function BuildStrip({ d, plan, hideStart = false }: { d: Derived; plan: B
  * The strip plus, in ARAM: Mayhem (no runes), the summoner spells beside it so the two fill the row.
  * With runes the strip has the row to itself and runes + spells come separately.
  */
-export function BuildTop({ d, plan, hideStart = false }: { d: Derived; plan: BuildPlan; hideStart?: boolean }) {
+export function BuildTop({ d, plan, hideStart = false, source }: { d: Derived; plan: BuildPlan; hideStart?: boolean; source?: ReactNode }) {
   const data = useApp((s) => s.data);
   const split = d.gameMode === "mayhem" && !!data;
   return (
     <div className={`cp-top ${split ? "cp-top-split" : ""}`}>
-      <BuildStrip d={d} plan={plan} hideStart={hideStart} />
+      <BuildStrip d={d} plan={plan} hideStart={hideStart} source={source} />
       {split && (
         <div className="rs-wide cp-top-spells">
           <RunesSpells stats={d.championStats} data={data} choice={d.choice} onChoose={chooser(d)} noRunes />

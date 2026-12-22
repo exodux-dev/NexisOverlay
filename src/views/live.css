@@ -510,3 +510,13 @@
 .demo-cs-note {
   margin: 0;
 }
+
+/* The live game page's header is one line (kicker, title, clock): the build starts higher. */
+.live-game > .live-head .live-head-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.live-game > .live-head .live-head-title {
+  font-size: 17px;
+}
