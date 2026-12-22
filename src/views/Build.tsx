@@ -660,6 +660,7 @@ export function ChampSelectHelperBox({ d }: { d: Derived }) {
         me={cs.me}
         team={cs.team}
         bench={cs.bench}
+        offers={cs.offers}
         rows={rows}
         myPosition={cs.position}
         onPick={pick}

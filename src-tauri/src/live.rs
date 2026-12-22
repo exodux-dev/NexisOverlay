@@ -45,6 +45,13 @@ pub fn champ_select_update(app: &AppHandle, session: Option<Value>) {
     }
 }
 
+/// New card offers (ARAM / Mayhem "Pick your champion") from either source.
+pub fn subset_update(app: &AppHandle, ids: Option<Value>) {
+    if let Some(change) = with_feed(|f| f.subset(ids)) {
+        emit_champ_select(app, change);
+    }
+}
+
 /// Apply a client-info update to the shared feed and emit `client-info` if it changed.
 pub fn client_info_update(app: &AppHandle, update: impl FnOnce(&mut Feed) -> Option<InfoChange>) {
     if let Some(change) = with_feed(update) {
@@ -224,7 +231,11 @@ pub async fn run(app: AppHandle) {
         if !in_game && lcu_ws::poll_due(push, last_cs_poll) {
             last_cs_poll = Some(Instant::now());
             if let Some(session) = lcu.champ_select(&client, &league_path).await {
+                let active = session.is_some();
                 champ_select_update(&app, session);
+                if active {
+                    subset_update(&app, lcu.subset_champions(&client).await);
+                }
             }
         }
         let info_every = if push { lcu_ws::SAFETY_POLL } else { INFO_POLL };

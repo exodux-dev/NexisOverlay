@@ -17,13 +17,17 @@ pub const WAMP_SUBSCRIBE: u64 = 5;
 pub const WAMP_EVENT: u64 = 8;
 
 /// The topics the socket subscribes to (read-only: subscriptions never change client state).
-pub const TOPICS: [&str; 5] = [
+pub const TOPICS: [&str; 6] = [
     "OnJsonApiEvent_lol-gameflow_v1_gameflow-phase",
     "OnJsonApiEvent_lol-gameflow_v1_session",
     "OnJsonApiEvent_lol-champ-select_v1_session",
     "OnJsonApiEvent_lol-lobby_v2_lobby",
     "OnJsonApiEvent_lol-end-of-game_v1_eog-stats-block",
+    "OnJsonApiEvent_lol-lobby-team-builder_champ-select_v1_subset-champion-list",
 ];
+
+/// The champions offered to you as cards (ARAM / Mayhem "Pick your champion"): champion keys.
+pub const SUBSET_PATH: &str = "/lol-lobby-team-builder/champ-select/v1/subset-champion-list";
 
 /// What a subscribed topic means for the feed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +42,8 @@ pub enum Topic {
     Lobby,
     /// End-of-game stats arrived (`data` = the eog-stats-block): forward it, refresh the client info.
     EndOfGame,
+    /// `data` = the champion keys offered to you as cards (see [`SUBSET_PATH`]).
+    SubsetChampions,
 }
 
 pub fn route(topic: &str) -> Option<Topic> {
@@ -47,6 +53,7 @@ pub fn route(topic: &str) -> Option<Topic> {
         "OnJsonApiEvent_lol-champ-select_v1_session" => Topic::ChampSelectSession,
         "OnJsonApiEvent_lol-lobby_v2_lobby" => Topic::Lobby,
         "OnJsonApiEvent_lol-end-of-game_v1_eog-stats-block" => Topic::EndOfGame,
+        "OnJsonApiEvent_lol-lobby-team-builder_champ-select_v1_subset-champion-list" => Topic::SubsetChampions,
         _ => return None,
     })
 }
@@ -139,6 +146,8 @@ pub struct InfoChange {
 pub struct Feed {
     session: Option<Value>,
     had_session: bool,
+    /// Champion keys offered as cards (a non-empty array), sent with the session as `subsetChampionIds`.
+    subset: Option<Value>,
     flow: Option<Value>,
     region: Option<Value>,
     last_info: Option<Value>,
@@ -154,12 +163,13 @@ impl Feed {
                     return None;
                 }
                 let started = !self.had_session;
-                self.session = Some(s.clone());
+                self.session = Some(s);
                 self.had_session = true;
-                Some(ChampChange { payload: s, started })
+                Some(ChampChange { payload: self.payload(), started })
             }
             None => {
                 self.session = None;
+                self.subset = None;
                 if self.had_session {
                     self.had_session = false;
                     return Some(ChampChange { payload: Value::Null, started: false });
@@ -167,6 +177,26 @@ impl Feed {
                 None
             }
         }
+    }
+
+    /// New card offers (`None` / not a non-empty array = none). Re-sends the session when it changed.
+    pub fn subset(&mut self, ids: Option<Value>) -> Option<ChampChange> {
+        let ids = ids.filter(|v| v.as_array().is_some_and(|a| !a.is_empty()));
+        if self.subset == ids {
+            return None;
+        }
+        self.subset = ids;
+        self.session.as_ref()?;
+        Some(ChampChange { payload: self.payload(), started: false })
+    }
+
+    /// The session as sent to the frontend: with the card offers added when there are any.
+    fn payload(&self) -> Value {
+        let mut p = self.session.clone().unwrap_or(Value::Null);
+        if let (Some(obj), Some(ids)) = (p.as_object_mut(), &self.subset) {
+            obj.insert("subsetChampionIds".into(), ids.clone());
+        }
+        p
     }
 
     /// A full poll result: gameflow session + region (either may be missing).
@@ -292,6 +322,21 @@ mod tests {
         assert_eq!(f.champ_select(None), Some(ChampChange { payload: Value::Null, started: false }));
         assert_eq!(f.champ_select(None), None);
         assert!(f.champ_select(Some(a)).unwrap().started, "a new champ select starts again");
+    }
+
+    #[test]
+    fn card_offers_ride_along_with_the_session() {
+        let mut f = Feed::default();
+        assert_eq!(f.subset(Some(json!([22, 254]))), None, "no session yet: nothing to send");
+        let a = json!({"myTeam": [{"championId": 0}]});
+        let with = json!({"myTeam": [{"championId": 0}], "subsetChampionIds": [22, 254]});
+        assert_eq!(f.champ_select(Some(a.clone())).unwrap().payload, with);
+        assert_eq!(f.subset(Some(json!([22, 254]))), None, "unchanged");
+        assert_eq!(f.subset(Some(json!([]))).unwrap().payload, a, "cards gone");
+        assert_eq!(f.subset(None), None);
+        assert_eq!(f.subset(Some(json!([103]))).unwrap().payload, json!({"myTeam": [{"championId": 0}], "subsetChampionIds": [103]}));
+        f.champ_select(None);
+        assert_eq!(f.champ_select(Some(a.clone())).unwrap().payload, a, "a new champ select forgets old cards");
     }
 
     #[test]

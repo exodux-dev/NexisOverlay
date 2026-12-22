@@ -111,6 +111,13 @@ impl LcuWatcher {
     }
 }
 
+impl LcuWatcher {
+    /// The champions offered to you as cards in ARAM / Mayhem champ select (GET only).
+    pub async fn subset_champions(&self, client: &reqwest::Client) -> Option<Value> {
+        self.get(client, crate::lcu_events::SUBSET_PATH).await
+    }
+}
+
 /// GET a League client endpoint. `Err` = the client didn't answer (transport error);
 /// `Ok(None)` = it answered with an error status / no JSON.
 pub async fn get_json(client: &reqwest::Client, creds: &Credentials, path: &str) -> Result<Option<Value>, ()> {

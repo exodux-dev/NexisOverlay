@@ -238,6 +238,26 @@ test("pick helper: clicking another option previews its build until you go back"
   await expect(page.locator(".tb-champ-name")).toHaveText("Ahri");
 });
 
+test("pick bar rates the champion cards you're offered before you choose", async ({ start }) => {
+  const page = await start();
+  await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });
+  // "Pick your champion": no champion yet, two cards offered (Zed, Lux), no bench yet.
+  const cards = { ...champSelect, myTeam: champSelect.myTeam.map((p) => (p.cellId === 0 ? { ...p, championId: 0 } : p)), benchChampions: [], subsetChampionIds: [238, 99] };
+  await emit(page, "champ-select", cards);
+  await emit(page, "mini-mode", true);
+  const bar = page.getByRole("region", { name: "Pick bar" });
+  const chips = bar.locator(".csm-chip:not(.csm-chip-skel)");
+  // The two cards first (the stronger one marked), then teammates you could trade with later.
+  await expect(chips.first()).toContainText("Take this card");
+  await expect(chips.nth(1)).toContainText(/Weaker card|About even/);
+  await expect(bar.getByText("Card", { exact: false }).first()).toBeVisible();
+  await expect(bar.locator(".csm-best-tag")).toHaveCount(1);
+  // Once you've chosen, the cards make way for the bench.
+  await emit(page, "champ-select", { ...champSelect, subsetChampionIds: [238, 99] });
+  await expect(bar.locator(".csm-me")).toContainText("Ahri");
+  await expect(bar.getByText("Take this card")).toHaveCount(0);
+});
+
 test("pick bar over the client lists the best options and opens one", async ({ start }) => {
   const page = await start();
   await emit(page, "client-info", { phase: "ChampSelect", gameMode: "KIWI", queueId: 2400 });

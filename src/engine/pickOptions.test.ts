@@ -36,6 +36,23 @@ describe("pick options (ARAM / Mayhem)", () => {
   });
 });
 
+describe("pick options (champion cards)", () => {
+  const rows = [row("Lux", 0.53), row("Jinx", 0.502), row("Garen", 0.56), row("Ahri", 0.528)];
+  it("rates the cards you're offered against the strongest one, before you choose", () => {
+    const r = pickOptions({ mode: "mayhem", team: [c("Garen")], bench: [], offers: [c("Jinx"), c("Lux"), c("Ahri")], rows });
+    expect(r.options.map((o) => `${o.source}:${o.id}`)).toEqual(["card:Lux", "card:Ahri", "card:Jinx", "team:Garen"]);
+    expect(r.upgrade?.id).toBe("Lux");
+    expect(pickVerdict(r.options[0])).toEqual({ text: "Take this card", tone: "up" });
+    expect(pickVerdict(r.options[1])).toEqual({ text: "About even", tone: "even" });
+    expect(r.options[2].delta).toBeCloseTo(-0.028);
+    expect(pickVerdict(r.options[2])).toEqual({ text: "Weaker card", tone: "down" });
+  });
+  it("forgets the cards once you've chosen", () => {
+    const r = pickOptions({ mode: "mayhem", me: c("Lux"), team: [c("Lux")], bench: [c("Jinx")], offers: [c("Jinx"), c("Lux")], rows });
+    expect(r.options.some((o) => o.source === "card")).toBe(false);
+  });
+});
+
 describe("pick options (Summoner's Rift)", () => {
   const rows = [
     row("Ahri", 0.5, { position: "mid", tier: "A", rank: 3 }),

@@ -504,6 +504,8 @@ export interface ChampSelectState {
   hover?: Champion;
   team: Champion[];
   bench: Champion[];
+  /** Champions offered to you as cards (ARAM / Mayhem "Pick your champion") before you choose. */
+  offers?: Champion[];
   /** Your team in pick order, with Riot IDs when the client shows them. */
   mates?: Array<{ riotId?: string; champion?: Champion; position?: string; isMe: boolean; hover?: Champion }>;
 }
@@ -1578,6 +1580,8 @@ export interface ChampSelectRaw {
   myTeam?: Array<{ cellId: number; championId: number; championPickIntent?: number; assignedPosition?: string; gameName?: string; tagLine?: string; nameVisibilityType?: string }>;
   benchChampions?: Array<{ championId: number }>;
   benchEnabled?: boolean;
+  /** Added by the backend: champion keys offered to you as cards. */
+  subsetChampionIds?: number[];
 }
 
 function parseChampSelect(raw: ChampSelectRaw | null, data: StaticData): ChampSelectState | null {
@@ -1601,6 +1605,7 @@ function parseChampSelect(raw: ChampSelectRaw | null, data: StaticData): ChampSe
       ...(hoverOf(p) ? { hover: hoverOf(p) } : {}),
     })),
     bench: (raw.benchChampions ?? []).map((b) => byKey(b.championId)).filter((c): c is Champion => !!c),
+    ...(raw.subsetChampionIds?.length ? { offers: raw.subsetChampionIds.map(byKey).filter((c): c is Champion => !!c) } : {}),
   };
 }
 

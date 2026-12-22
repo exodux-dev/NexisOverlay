@@ -254,6 +254,9 @@ export const DICT_BUILD: Record<string, [string, string]> = {
   "Slight upgrade": ["Algo mejor", "Um pouco melhor"],
   "About even": ["Parecido", "Parecido"],
   "Keep yours": ["Quédate el tuyo", "Fique com o seu"],
+  Card: ["Carta", "Carta"],
+  "Take this card": ["Elige esta carta", "Escolha esta carta"],
+  "Weaker card": ["Carta más débil", "Carta mais fraca"],
   "What this pick changes in your team comp (win-rate ranking unchanged)": [
     "Lo que este pick cambia en tu composición (el orden por tasa de victorias no cambia)",
     "O que este pick muda na sua composição (a ordem por taxa de vitórias não muda)",

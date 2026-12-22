@@ -161,6 +161,7 @@ async fn session(app: &AppHandle, creds: &Credentials, mut ws: Socket) -> String
         diag::lcu_event();
         match lcu_events::route(&event.topic) {
             Some(Topic::ChampSelectSession) => live::champ_select_update(app, event.resource()),
+            Some(Topic::SubsetChampions) => live::subset_update(app, event.resource()),
             Some(Topic::GameflowSession) => live::client_info_update(app, |f| f.gameflow(event.resource())),
             Some(Topic::GameflowPhase) => {
                 let phase = event.resource().unwrap_or(Value::Null);
@@ -199,7 +200,11 @@ async fn seed(app: &AppHandle, creds: &Credentials) {
     let in_game = app.state::<AppState>().in_game.load(Ordering::Relaxed);
     if !in_game {
         if let Ok(session) = lcu::get_json(&client, creds, "/lol-champ-select/v1/session").await {
+            let active = session.is_some();
             live::champ_select_update(app, session);
+            if active {
+                live::subset_update(app, lcu::get_json(&client, creds, lcu_events::SUBSET_PATH).await.ok().flatten());
+            }
         }
     }
     let flow = lcu::get_json(&client, creds, "/lol-gameflow/v1/session").await;

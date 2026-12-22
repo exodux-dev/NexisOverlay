@@ -33,6 +33,8 @@ export interface ChampSelectHelperProps {
   team: Champion[];
   /** ARAM bench. */
   bench: Champion[];
+  /** Champions offered to you as cards, before you choose one. */
+  offers?: Champion[];
   /** Tier list rows for `mode` (all roles on Summoner's Rift); undefined while loading. */
   rows: ChampionTierRow[] | undefined;
   /** Assigned role from champ select (top/jungle/middle/bottom/utility or OP.GG names). */
@@ -44,7 +46,7 @@ export interface ChampSelectHelperProps {
   meStats?: ChampionStats;
 }
 
-export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onPick, data: dataProp, meStats }: ChampSelectHelperProps) {
+export function ChampSelectHelper({ mode, me, team, bench, offers, rows, myPosition, onPick, data: dataProp, meStats }: ChampSelectHelperProps) {
   const storeData = useApp((s) => s.data);
   const data = dataProp ?? storeData;
   const isSr = mode === "sr";
@@ -52,8 +54,8 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
   const loading = rows === undefined;
 
   const { mine, offRole, options, upgrade } = useMemo(
-    () => pickOptions({ mode, me, team, bench, rows, myPosition, championsById: data?.championsById }),
-    [mode, me, team, bench, rows, myPosition, data],
+    () => pickOptions({ mode, me, team, bench, offers, rows, myPosition, championsById: data?.championsById }),
+    [mode, me, team, bench, offers, rows, myPosition, data],
   );
 
   // Team comp: what each bench / pool option would add if it took your slot (an extra note only —
@@ -62,14 +64,14 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
     const out = new Map<string, { text: string; down: boolean }>();
     if (!team.length && !me) return out;
     for (const o of options) {
-      if (!o.champ || (o.source !== "bench" && o.source !== "pool")) continue;
+      if (!o.champ || (o.source !== "bench" && o.source !== "pool" && o.source !== "card")) continue;
       const imp = pickImpact(team, me, o.champ, mode);
       if (imp.summary) out.set(o.id, { text: imp.summary, down: !imp.deltas.some((d) => d.delta > 0) && !imp.fixes.length });
     }
     return out;
   }, [options, team, me, mode]);
   const [hoverId, setHoverId] = useState<string>();
-  const hovered = options.find((o) => o.id === hoverId && o.champ && (o.source === "bench" || o.source === "pool"));
+  const hovered = options.find((o) => o.id === hoverId && o.champ && (o.source === "bench" || o.source === "pool" || o.source === "card"));
   const fallback = upgrade?.champ && upgrade.source !== "team" ? upgrade : undefined;
   const candidate = (hovered ?? fallback)?.champ;
 
@@ -174,7 +176,7 @@ export function ChampSelectHelper({ mode, me, team, bench, rows, myPosition, onP
                     <span className="csh-opt-name">
                       <span className="csh-opt-title">{o.name}</span>
                       <span className="csh-opt-src">
-                        {o.source === "you" ? tx("You") : o.source === "bench" ? tx("Bench") : o.source === "team" ? tx("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank} ${posLabel ? tx(posLabel) : ""}` : tx("Available")}
+                        {o.source === "you" ? tx("You") : o.source === "card" ? tx("Card") : o.source === "bench" ? tx("Bench") : o.source === "team" ? tx("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank} ${posLabel ? tx(posLabel) : ""}` : tx("Available")}
                         {isBest && (
                           <span className="csh-best-tag" title={tx("Best available")}>
                             {tx("Best||pick tag")}

@@ -33,7 +33,7 @@ export function ChampSelectMini({ d, sample, maxChips = MAX_CHIPS }: { d: Derive
   const rows = useApp((s) => s.tierLists[mode]?.rows);
   const me = cs?.me;
   const r = useMemo(
-    () => pickOptions({ mode, me, team: cs?.team ?? [], bench: cs?.bench ?? [], rows, myPosition: cs?.position, championsById: data?.championsById }),
+    () => pickOptions({ mode, me, team: cs?.team ?? [], bench: cs?.bench ?? [], offers: cs?.offers, rows, myPosition: cs?.position, championsById: data?.championsById }),
     [mode, me, cs, rows, data],
   );
   const chips = r.options.filter((o) => o.source !== "you").slice(0, maxChips);
@@ -85,7 +85,7 @@ export function ChampSelectMini({ d, sample, maxChips = MAX_CHIPS }: { d: Derive
 
 function Chip({ o, best, arena }: { o: PickOption; best: boolean; arena: boolean }) {
   const v = pickVerdict(o, arena);
-  const src = o.source === "bench" ? t("Bench") : o.source === "team" ? t("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank}` : "";
+  const src = o.source === "card" ? t("Card") : o.source === "bench" ? t("Bench") : o.source === "team" ? t("Teammate") : o.row?.rank !== undefined ? `#${o.row.rank}` : "";
   return (
     <button
       type="button"

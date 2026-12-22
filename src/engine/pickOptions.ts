@@ -6,7 +6,7 @@ import { opggPosition, type OpggPosition } from "./sources/opgg";
 import { compareTierRows, findTierRow, rowsForPosition, type ChampionTierRow, type TierMode } from "./sources/tierlists";
 import type { Champion } from "./types";
 
-export type PickSource = "you" | "bench" | "team" | "pool";
+export type PickSource = "you" | "card" | "bench" | "team" | "pool";
 
 export interface PickOption {
   champ?: Champion;
@@ -14,8 +14,11 @@ export interface PickOption {
   name: string;
   source: PickSource;
   row?: ChampionTierRow;
-  /** Win-rate difference vs your current pick (fraction), when both are known. */
+  /** Win-rate difference vs your current pick (fraction), when both are known. Cards (no pick
+   *  yet): vs the strongest card. */
   delta?: number;
+  /** The strongest of the champion cards you're offered. */
+  topCard?: boolean;
 }
 
 export type VerdictTone = "up" | "even" | "down" | "none";
@@ -34,6 +37,8 @@ export interface PickOptionsInput {
   team: Champion[];
   /** ARAM bench. */
   bench: Champion[];
+  /** Champions offered to you as cards (ARAM / Mayhem "Pick your champion"), before you choose. */
+  offers?: Champion[];
   /** Tier list rows for `mode`; undefined while loading. */
   rows: ChampionTierRow[] | undefined;
   /** Assigned role from champ select (any spelling opggPosition understands). */
@@ -57,7 +62,7 @@ export interface PickOptions {
   upgrade?: PickOption;
 }
 
-export function pickOptions({ mode, me, team, bench, rows, myPosition, championsById }: PickOptionsInput): PickOptions {
+export function pickOptions({ mode, me, team, bench, offers = [], rows, myPosition, championsById }: PickOptionsInput): PickOptions {
   const isSr = mode === "sr";
   const pos = isSr ? opggPosition(myPosition) : undefined;
   const mine = findTierRow(rows, me?.id, pos);
@@ -91,9 +96,22 @@ export function pickOptions({ mode, me, team, bench, rows, myPosition, champions
       list.push(mk(c, c.id, s));
     };
     if (me) add(me, "you");
+    // The cards only matter until you've chosen one (the other goes to the bench).
+    if (!me) offers.forEach((c) => add(c, "card"));
     bench.forEach((c) => add(c, "bench"));
     team.forEach((c) => add(c, "team"));
     options = list.sort(byWr);
+  }
+
+  // Choosing between cards: rate each against the strongest one.
+  const cards = options.filter((o) => o.source === "card" && o.row);
+  const topCard = cards.length ? cards.reduce((a, b) => (b.row!.winRate > a.row!.winRate ? b : a)) : undefined;
+  if (topCard) {
+    for (const o of cards) {
+      if (o === topCard) o.topCard = true;
+      else o.delta = o.row!.winRate - topCard.row!.winRate;
+    }
+    return { pos, mine, offRole, options: [...cards, ...options.filter((o) => !cards.includes(o))], best: topCard, upgrade: topCard };
   }
 
   // Bench champions are free to take; trades need a teammate to agree, so they win only when clearly better.
@@ -106,6 +124,11 @@ export function pickOptions({ mode, me, team, bench, rows, myPosition, champions
 /** Short English verdict for an option (translate with t()). */
 export function pickVerdict(o: PickOption, arena = false): { text: string; tone: VerdictTone } {
   if (o.source === "you") return { text: "Your pick", tone: "none" };
+  if (o.source === "card") {
+    if (o.topCard) return { text: "Take this card", tone: "up" };
+    if (o.delta === undefined) return { text: "No data", tone: "none" };
+    return o.delta > -EVEN ? { text: "About even", tone: "even" } : { text: "Weaker card", tone: "down" };
+  }
   if (o.delta === undefined) return { text: o.row ? "—" : "No data", tone: "none" };
   if (arena && o.source === "team") return { text: o.delta >= BIG ? "Stronger duo pick" : "Duo pick", tone: "none" };
   if (o.delta >= BIG) return { text: o.source === "team" ? "Ask to trade" : o.source === "bench" ? "Swap if you can" : "Stronger pick", tone: "up" };
