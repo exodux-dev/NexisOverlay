@@ -19,6 +19,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Fixed: the pick bar opening as a big, zoomed-in box that cut off the options.",
       "Enemies count as what their items say they're building: an AD Katarina changes the counters you get.",
       "Fixed: loading screen tags landing on the wrong card in your team's row.",
+      "The pick bar remembers the size and spot you give it, and opens shorter.",
       "Fixed: content showing above the section tabs while scrolling, and the post-game close button covering your score.",
     ],
   },
