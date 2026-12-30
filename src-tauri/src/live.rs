@@ -45,11 +45,40 @@ pub fn champ_select_update(app: &AppHandle, session: Option<Value>) {
     }
 }
 
-/// New card offers (ARAM / Mayhem "Pick your champion") from either source.
+/// New card offers (ARAM / Mayhem "Pick your champion") from either source. Diagnostics get a
+/// line whenever what the client reports changes (what it sent when it isn't a usable list).
 pub fn subset_update(app: &AppHandle, ids: Option<Value>) {
+    static LAST: Mutex<String> = Mutex::new(String::new());
+    let usable = ids.as_ref().and_then(crate::lcu_events::subset_ids);
+    let note = match (&ids, &usable) {
+        (_, Some(list)) => format!("card offers: {list}"),
+        (None, None) => "card offers: none".to_string(),
+        (Some(raw), None) => format!("card offers: unreadable {}", raw.to_string().chars().take(300).collect::<String>()),
+    };
+    if let Ok(mut last) = LAST.lock() {
+        if *last != note {
+            crate::diag::info("lcu", &note);
+            *last = note;
+        }
+    }
     if let Some(change) = with_feed(|f| f.subset(ids)) {
         emit_champ_select(app, change);
     }
+}
+
+/// Champ select is on and you have no champion yet: the card offers are worth asking for, at most
+/// every 1.5 s (session updates arrive several times a second).
+pub fn cards_wanted() -> bool {
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    if !with_feed(|f| f.picking()) {
+        return false;
+    }
+    let Ok(mut last) = LAST.lock() else { return false };
+    if last.is_some_and(|t| t.elapsed() < Duration::from_millis(1500)) {
+        return false;
+    }
+    *last = Some(std::time::Instant::now());
+    true
 }
 
 /// Apply a client-info update to the shared feed and emit `client-info` if it changed.

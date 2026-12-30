@@ -249,6 +249,7 @@ test("pick bar rates the champion cards you're offered before you choose", async
   const chips = bar.locator(".csm-chip:not(.csm-chip-skel)");
   // The two cards first (the stronger one marked), then teammates you could trade with later.
   await expect(chips.first()).toContainText("Take this card");
+  await expect(bar.locator(".csm-me")).toContainText("Pick a card");
   await expect(chips.nth(1)).toContainText(/Weaker card|About even/);
   await expect(bar.getByText("Card", { exact: false }).first()).toBeVisible();
   await expect(bar.locator(".csm-best-tag")).toHaveCount(1);

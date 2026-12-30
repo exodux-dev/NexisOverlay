@@ -13,8 +13,17 @@ import { t, tf } from "../i18n";
 import { fmtPct, TierBadge, wrTone } from "./TierList";
 import "./champselect-mini.css";
 
-/** Chips that fit the bar next to your pick; the rest are left out. */
-const MAX_CHIPS = 5;
+/** Chips shown at most (the bar is a glance, not the full list). */
+const MAX_CHIPS = 8;
+/** Width of everything but the chips (your pick, divider, buttons, padding, gaps) and one chip
+ *  with its gap, in the bar's layout px (champselect-mini.css). */
+const FIXED_W = 212;
+const CHIP_W = 94;
+
+/** How many option chips fit whole in a bar laid out this wide (never one cut in half). */
+export function chipsThatFit(layoutWidth: number): number {
+  return Math.max(1, Math.min(MAX_CHIPS, Math.floor((layoutWidth - FIXED_W + 6) / CHIP_W)));
+}
 
 /** Short chip verdicts (the helper's longer ones read "Swap if you can" etc.). */
 const SHORT: Record<string, string> = { "Swap if you can": "Swap||pick bar", "Stronger duo pick": "Duo pick" };
@@ -57,7 +66,7 @@ export function ChampSelectMini({ d, sample, maxChips = MAX_CHIPS }: { d: Derive
         </span>
         <span className="csm-me-text">
           <span className="csm-eyebrow">{t("Your pick")}</span>
-          <span className="csm-name">{me?.name ?? t("Pick a champion")}</span>
+          <span className="csm-name">{me?.name ?? t(cs?.offers?.length ? "Pick a card" : "Pick a champion")}</span>
           {r.mine ? <span className={`csm-wr ${wrTone(r.mine.winRate)}`}>{fmtPct(r.mine.winRate)}</span> : <span className="csm-wr dim">{loading ? "…" : me ? t("No data") : ""}</span>}
         </span>
       </button>

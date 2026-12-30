@@ -141,6 +141,19 @@ pub struct InfoChange {
     pub new_phase: Option<String>,
 }
 
+/// The champion keys in a card list as the client sends it: an array of ids, or of objects with
+/// `championId` / `id`. None when there are none.
+pub fn subset_ids(v: &Value) -> Option<Value> {
+    let list = v.as_array().or_else(|| v.get("championIds").and_then(Value::as_array))?;
+    let ids: Vec<Value> = list
+        .iter()
+        .filter_map(|x| x.as_i64().or_else(|| x.get("championId").or_else(|| x.get("id")).and_then(Value::as_i64)))
+        .filter(|id| *id > 0)
+        .map(Value::from)
+        .collect();
+    (!ids.is_empty()).then_some(Value::Array(ids))
+}
+
 /// Last state seen from the League client, from whichever source (poll or push) saw it first.
 #[derive(Default, Debug)]
 pub struct Feed {
@@ -179,15 +192,25 @@ impl Feed {
         }
     }
 
-    /// New card offers (`None` / not a non-empty array = none). Re-sends the session when it changed.
+    /// New card offers (`None` / nothing usable = none). Re-sends the session when it changed.
     pub fn subset(&mut self, ids: Option<Value>) -> Option<ChampChange> {
-        let ids = ids.filter(|v| v.as_array().is_some_and(|a| !a.is_empty()));
+        let ids = ids.and_then(|v| subset_ids(&v));
         if self.subset == ids {
             return None;
         }
         self.subset = ids;
         self.session.as_ref()?;
         Some(ChampChange { payload: self.payload(), started: false })
+    }
+
+    /// The local player has no champion yet (the card offers matter only then).
+    pub fn picking(&self) -> bool {
+        let Some(s) = &self.session else { return false };
+        let me = s.get("localPlayerCellId").and_then(Value::as_i64);
+        let team = s.get("myTeam").and_then(Value::as_array);
+        team.and_then(|t| t.iter().find(|p| p.get("cellId").and_then(Value::as_i64) == me))
+            .map(|p| p.get("championId").and_then(Value::as_i64).unwrap_or(0) <= 0)
+            .unwrap_or(false)
     }
 
     /// The session as sent to the frontend: with the card offers added when there are any.
@@ -322,6 +345,26 @@ mod tests {
         assert_eq!(f.champ_select(None), Some(ChampChange { payload: Value::Null, started: false }));
         assert_eq!(f.champ_select(None), None);
         assert!(f.champ_select(Some(a)).unwrap().started, "a new champ select starts again");
+    }
+
+    #[test]
+    fn card_lists_in_any_shape_the_client_sends() {
+        assert_eq!(subset_ids(&json!([22, 254])), Some(json!([22, 254])));
+        assert_eq!(subset_ids(&json!([{"championId": 22}, {"id": 254}])), Some(json!([22, 254])));
+        assert_eq!(subset_ids(&json!({"championIds": [103]})), Some(json!([103])));
+        assert_eq!(subset_ids(&json!([])), None);
+        assert_eq!(subset_ids(&json!([0, -1])), None);
+        assert_eq!(subset_ids(&json!({"errorCode": "RPC_ERROR"})), None);
+    }
+
+    #[test]
+    fn picking_until_you_have_a_champion() {
+        let mut f = Feed::default();
+        assert!(!f.picking(), "no champ select");
+        f.champ_select(Some(json!({"localPlayerCellId": 2, "myTeam": [{"cellId": 1, "championId": 99}, {"cellId": 2, "championId": 0}]})));
+        assert!(f.picking());
+        f.champ_select(Some(json!({"localPlayerCellId": 2, "myTeam": [{"cellId": 2, "championId": 103}]})));
+        assert!(!f.picking());
     }
 
     #[test]

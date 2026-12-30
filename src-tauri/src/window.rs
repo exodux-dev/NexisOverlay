@@ -218,18 +218,67 @@ pub fn save_now(app: &AppHandle) {
         return;
     }
     let g = Geometry { x: p.x, y: p.y, w: p.w as f64 / scale, h: p.h as f64 / scale };
-    // The compact champ-select view has its own spot; never save it as the full window's size.
-    let file = if MINI.load(Ordering::Relaxed) { MINI_FILE } else { FILE };
+    // The compact champ-select view has its own size and spot (kept relative to the League client,
+    // which moves between games); never save it as the full window's size.
+    if MINI.load(Ordering::Relaxed) {
+        let rel = league_client_rect().and_then(|c| relative_center(p, c));
+        let m = MiniGeometry { x: g.x, y: g.y, w: g.w, h: g.h, rel_x: rel.map(|r| r.0), rel_y: rel.map(|r| r.1) };
+        if let Ok(v) = serde_json::to_value(m) {
+            let _ = store::write_json(app, MINI_FILE, &v);
+        }
+        return;
+    }
     if let Ok(v) = serde_json::to_value(g) {
-        let _ = store::write_json(app, file, &v);
+        let _ = store::write_json(app, FILE, &v);
     }
 }
 
 // ---------------------------------------------------------------- champ-select pick bar
 
 const MINI_FILE: &str = "window-mini.json";
+
+/// The pick bar as you last left it: size (logical px), spot (physical px), and its center as a
+/// fraction of the League client's width / height, when the client was open.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct MiniGeometry {
+    pub x: i32,
+    pub y: i32,
+    pub w: f64,
+    pub h: f64,
+    #[serde(default)]
+    pub rel_x: Option<f64>,
+    #[serde(default)]
+    pub rel_y: Option<f64>,
+}
+
+/// Largest saved bar size that counts as one you chose (logical px): anything bigger is a full
+/// window that was saved by mistake (older versions), and is ignored.
+const MINI_SAVED_MAX: (f64, f64) = (1600.0, 360.0);
+
+impl MiniGeometry {
+    /// Your size, if it's a usable bar size.
+    fn size(&self) -> Option<(f64, f64)> {
+        let ok = |v: f64, lo: f64, hi: f64| v.is_finite() && v >= lo && v <= hi;
+        (ok(self.w, MINI_FLOOR.0, MINI_SAVED_MAX.0) && ok(self.h, MINI_FLOOR.1, MINI_SAVED_MAX.1)).then_some((self.w, self.h))
+    }
+    fn rel(&self) -> Option<(f64, f64)> {
+        let ok = |v: Option<f64>| v.filter(|v| v.is_finite() && (-0.25..=1.25).contains(v));
+        Some((ok(self.rel_x)?, ok(self.rel_y)?))
+    }
+}
+
+/// A window's center as a fraction of the client's width / height (None when far off it).
+pub fn relative_center(p: Placement, client: Rect) -> Option<(f64, f64)> {
+    let (cw, ch) = ((client.right - client.left) as f64, (client.bottom - client.top) as f64);
+    if cw < 200.0 || ch < 150.0 || client.left <= -30_000 || client.top <= -30_000 {
+        return None;
+    }
+    let rx = (p.x as f64 + p.w as f64 / 2.0 - client.left as f64) / cw;
+    let ry = (p.y as f64 + p.h as f64 / 2.0 - client.top as f64) / ch;
+    ((-0.25..=1.25).contains(&rx) && (-0.25..=1.25).contains(&ry)).then_some((rx, ry))
+}
 /// Logical size of the champ-select pick bar (the compact view).
-pub const MINI_SIZE: (f64, f64) = (680.0, 120.0);
+pub const MINI_SIZE: (f64, f64) = (760.0, 100.0);
 /// Never narrower than this (logical px), even over a small client.
 const MINI_MIN_W: f64 = 460.0;
 /// The smallest the pick bar can be dragged to (logical px); its contents scale with the window.
@@ -258,7 +307,7 @@ pub struct Rect {
 /// The pick bar over the League client: centered horizontally, its center ~79% down the client,
 /// sized with the DPI of the monitor the client is on (narrower over a small client), and kept on
 /// that monitor. None when the rectangle isn't a usable on-screen window.
-pub fn anchor_to_client(client: Rect, screens: &[Screen]) -> Option<Placement> {
+pub fn anchor_to_client(client: Rect, screens: &[Screen], saved: Option<&MiniGeometry>) -> Option<Placement> {
     let (cw, ch) = (client.right - client.left, client.bottom - client.top);
     // Minimized windows report -32000; tiny rects are not the client UI.
     if cw < 200 || ch < 150 || client.left <= -30_000 || client.top <= -30_000 {
@@ -270,12 +319,32 @@ pub fn anchor_to_client(client: Rect, screens: &[Screen]) -> Option<Placement> {
         .find(|s| cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h)
         .or_else(|| screens.iter().filter(|s| overlap((client.left, client.top, cw, ch), s) > 0).max_by_key(|s| overlap((client.left, client.top, cw, ch), s)))?;
     let scale = if s.scale.is_finite() { s.scale.max(0.5) } else { 1.0 };
-    let logical_w = MINI_SIZE.0.min((cw as f64 * MINI_MAX_SHARE) / scale).max(MINI_MIN_W);
+    // Your size and spot when you've set them, else the default bar at the lower center.
+    let (logical_w, logical_h) = saved.and_then(|g| g.size()).unwrap_or((MINI_SIZE.0.min((cw as f64 * MINI_MAX_SHARE) / scale).max(MINI_MIN_W), MINI_SIZE.1));
     let w = ((logical_w * scale).round() as i32).min(s.w.max(1)).max(1);
-    let h = ((MINI_SIZE.1 * scale).round() as i32).min(s.h.max(1)).max(1);
-    let x = (cx - w / 2).clamp(s.x, s.x + s.w.max(1) - w);
-    let y = (client.top + (ch as f64 * MINI_ANCHOR_Y).round() as i32 - h / 2).clamp(s.y, s.y + s.h.max(1) - h);
+    let h = ((logical_h * scale).round() as i32).min(s.h.max(1)).max(1);
+    let (mx, my) = match saved.and_then(|g| g.rel()) {
+        Some((rx, ry)) => (client.left + (cw as f64 * rx).round() as i32, client.top + (ch as f64 * ry).round() as i32),
+        None => (cx, client.top + (ch as f64 * MINI_ANCHOR_Y).round() as i32),
+    };
+    let x = (mx - w / 2).clamp(s.x, s.x + s.w.max(1) - w);
+    let y = (my - h / 2).clamp(s.y, s.y + s.h.max(1) - h);
     Some(Placement { x, y, w: w as u32, h: h as u32 })
+}
+
+/// No client window: where you last left the bar (your size, kept on a monitor), if anywhere.
+pub fn place_mini(g: &MiniGeometry, screens: &[Screen]) -> Option<Placement> {
+    let (lw, lh) = g.size()?;
+    let s = screens
+        .iter()
+        .map(|s| (overlap((g.x, g.y, (lw * s.scale) as i32, (lh * s.scale) as i32), s), s))
+        .filter(|(a, _)| *a > 0)
+        .max_by_key(|(a, _)| *a)
+        .map(|(_, s)| s)?;
+    let scale = if s.scale.is_finite() { s.scale.max(0.5) } else { 1.0 };
+    let w = ((lw * scale).round() as i32).min(s.w.max(1)).max(1);
+    let h = ((lh * scale).round() as i32).min(s.h.max(1)).max(1);
+    Some(Placement { x: g.x.clamp(s.x, s.x + s.w.max(1) - w), y: g.y.clamp(s.y, s.y + s.h.max(1) - h), w: w as u32, h: h as u32 })
 }
 
 /// No client window: the right edge of League's (or the primary) monitor, a third of the way down.
@@ -309,13 +378,11 @@ pub fn set_mini(app: &AppHandle, w: &WebviewWindow, on: bool) {
         let _ = w.set_min_size(Some(tauri::Size::Logical(tauri::LogicalSize::new(MINI_FLOOR.0, MINI_FLOOR.1))));
         let list = screens(w);
         let preferred = league_screen(&list).unwrap_or(0);
-        let p = league_client_rect().and_then(|r| anchor_to_client(r, &list)).or_else(|| {
-            let saved: Option<Geometry> = store::read_json(app, MINI_FILE).and_then(|v| serde_json::from_value(v).ok());
-            match saved {
-                Some(g) => place(Some(Geometry { w: MINI_SIZE.0, h: MINI_SIZE.1, ..g }), &list, preferred),
-                None => list.get(preferred).or_else(|| list.first()).map(right_edge),
-            }
-        });
+        let saved: Option<MiniGeometry> = store::read_json(app, MINI_FILE).and_then(|v| serde_json::from_value(v).ok());
+        let p = league_client_rect()
+            .and_then(|r| anchor_to_client(r, &list, saved.as_ref()))
+            .or_else(|| saved.as_ref().and_then(|g| place_mini(g, &list)))
+            .or_else(|| list.get(preferred).or_else(|| list.first()).map(right_edge));
         if let Some(p) = p {
             if let Ok(mut t) = MINI_TARGET.lock() {
                 *t = Some(p);
@@ -747,36 +814,67 @@ mod tests {
     fn pick_bar_sits_over_the_client_lower_center() {
         // 1280×720 client centered on a 1080p monitor.
         let client = Rect { left: 320, top: 180, right: 1600, bottom: 900 };
-        let p = anchor_to_client(client, &[PRIMARY]).unwrap();
-        assert_eq!((p.w, p.h), (680, 120));
-        assert_eq!(p.x, 960 - 340);
-        assert_eq!(p.y, 180 + 569 - 60);
+        let p = anchor_to_client(client, &[PRIMARY], None).unwrap();
+        assert_eq!((p.w, p.h), (760, 100));
+        assert_eq!(p.x, 960 - 380);
+        assert_eq!(p.y, 180 + 569 - 50);
         // 1600×900 client on a 4K monitor at 200%: physical size doubles, still centered.
         let client = Rect { left: 2000, top: 200, right: 2000 + 3200, bottom: 200 + 1800 };
-        let p = anchor_to_client(client, &[PRIMARY, RIGHT_4K]).unwrap();
-        assert_eq!((p.w, p.h), (1360, 240));
-        assert_eq!(p.x, 3600 - 680);
+        let p = anchor_to_client(client, &[PRIMARY, RIGHT_4K], None).unwrap();
+        assert_eq!((p.w, p.h), (1520, 200));
+        assert_eq!(p.x, 3600 - 760);
         // Small 1024×576 client: narrower bar (62% of the client), never below the minimum.
         let client = Rect { left: 0, top: 0, right: 1024, bottom: 576 };
-        let p = anchor_to_client(client, &[PRIMARY]).unwrap();
+        let p = anchor_to_client(client, &[PRIMARY], None).unwrap();
         assert_eq!(p.w, 635);
         assert_eq!(p.x, 512 - 635 / 2);
     }
 
     #[test]
+    fn pick_bar_keeps_your_size_and_spot_over_the_client() {
+        // You made it 900×140 and left it in the upper right of a 1280×720 client.
+        let client = Rect { left: 320, top: 180, right: 1600, bottom: 900 };
+        let mine = Placement { x: 1000, y: 250, w: 900, h: 140 };
+        let (rx, ry) = relative_center(mine, client).unwrap();
+        let g = MiniGeometry { x: mine.x, y: mine.y, w: 900.0, h: 140.0, rel_x: Some(rx), rel_y: Some(ry) };
+        // Next champ select, same client spot: back where you left it, your size.
+        let p = anchor_to_client(client, &[PRIMARY], Some(&g)).unwrap();
+        assert_eq!((p.w, p.h), (900, 140));
+        assert!((p.x - 1000).abs() <= 1 && (p.y - 250).abs() <= 1, "{p:?}");
+        // The client moved: the bar moves with it, same spot on the client (kept on screen).
+        let moved = Rect { left: 0, top: 0, right: 1280, bottom: 720 };
+        let p = anchor_to_client(moved, &[PRIMARY], Some(&g)).unwrap();
+        assert!((p.x - 680).abs() <= 1 && (p.y - 70).abs() <= 1, "{p:?}");
+        // Saved before positions were kept: your size, the default spot.
+        let old = MiniGeometry { rel_x: None, rel_y: None, ..g };
+        let p = anchor_to_client(client, &[PRIMARY], Some(&old)).unwrap();
+        assert_eq!((p.w, p.h), (900, 140));
+        assert_eq!(p.x, 960 - 450);
+        // A full-size window saved by mistake (older versions) is ignored: the default bar.
+        let big = MiniGeometry { w: 1180.0, h: 760.0, ..g };
+        let p = anchor_to_client(client, &[PRIMARY], Some(&big)).unwrap();
+        assert_eq!((p.w, p.h), (760, 100));
+        // No client window: where you left it, at your size, never the full window's minimum.
+        assert_eq!(place_mini(&g, &[PRIMARY]), Some(Placement { x: 1000, y: 250, w: 900, h: 140 }));
+        assert_eq!(place_mini(&big, &[PRIMARY]), None);
+        // Far off the client: no spot is kept.
+        assert_eq!(relative_center(Placement { x: 3000, y: 2000, w: 700, h: 100 }, client), None);
+    }
+
+    #[test]
     fn pick_bar_ignores_minimized_or_tiny_clients_and_stays_on_screen() {
-        assert_eq!(anchor_to_client(Rect { left: -32000, top: -32000, right: -31840, bottom: -31972 }, &[PRIMARY]), None);
-        assert_eq!(anchor_to_client(Rect { left: 0, top: 0, right: 100, bottom: 80 }, &[PRIMARY]), None);
-        assert_eq!(anchor_to_client(Rect { left: 0, top: 0, right: 1280, bottom: 720 }, &[]), None);
+        assert_eq!(anchor_to_client(Rect { left: -32000, top: -32000, right: -31840, bottom: -31972 }, &[PRIMARY], None), None);
+        assert_eq!(anchor_to_client(Rect { left: 0, top: 0, right: 100, bottom: 80 }, &[PRIMARY], None), None);
+        assert_eq!(anchor_to_client(Rect { left: 0, top: 0, right: 1280, bottom: 720 }, &[], None), None);
         // Client hanging off the bottom of the screen: the bar is pulled back onto it.
-        let p = anchor_to_client(Rect { left: 400, top: 700, right: 1680, bottom: 1420 }, &[PRIMARY]).unwrap();
-        assert_eq!(p.y, 1040 - 120);
+        let p = anchor_to_client(Rect { left: 400, top: 700, right: 1680, bottom: 1420 }, &[PRIMARY], None).unwrap();
+        assert_eq!(p.y, 1040 - 100);
         // No client: right edge, a third of the way down.
         let bar = Placement { x: 0, y: 0, w: 680, h: 120 };
         assert!(mini_size_lost(Placement { w: 1180, h: 760, ..bar }, bar));
         assert!(!mini_size_lost(Placement { w: 900, h: 180, ..bar }, bar));
         assert!(!mini_size_lost(bar, bar));
-        assert_eq!(right_edge(&PRIMARY), Placement { x: 1920 - 680 - 16, y: (1040 - 120) / 3, w: 680, h: 120 });
+        assert_eq!(right_edge(&PRIMARY), Placement { x: 1920 - 760 - 16, y: (1040 - 100) / 3, w: 760, h: 100 });
     }
 
     #[test]

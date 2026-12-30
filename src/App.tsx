@@ -3,7 +3,7 @@ import { useDiscordStatus } from "./app/discordStatus";
 import { setLanguage, t } from "./i18n";
 import { actions, getState, liveTabAvailable, tabIsRestored, useApp, useDerived, useLeagueAutoImport, useMigrateBuildChoice, type Derived, type Tab } from "./app/store";
 import * as bridge from "./bridge";
-import { ChampSelectMini } from "./views/ChampSelectMini";
+import { ChampSelectMini, chipsThatFit } from "./views/ChampSelectMini";
 import { CommandPalette } from "./ui/CommandPalette";
 import { OfflineNote } from "./ui/OfflineNote";
 import { Shortcuts } from "./ui/Shortcuts";
@@ -213,7 +213,7 @@ function miniScale(w: number, h: number): number {
  * of the bar keeping its size in a sea of empty space. The scale follows the height; the layout
  * gets whatever width is left at that scale (never narrower than its minimum).
  */
-function MiniFit({ children }: { children: ReactNode }) {
+function MiniFit({ children }: { children: (layoutWidth: number) => ReactNode }) {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   useEffect(() => {
     const on = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -224,7 +224,7 @@ function MiniFit({ children }: { children: ReactNode }) {
   const scale = miniScale(size.w, size.h);
   return (
     <div className="mini-fit" style={{ width: size.w / scale, height: size.h / scale, zoom: scale }}>
-      {children}
+      {children(size.w / scale)}
     </div>
   );
 }
@@ -258,9 +258,7 @@ export default function App() {
   if (mini)
     return (
       <div className="shell shell-mini">
-        <MiniFit>
-          <ChampSelectMini d={ready ? derived : null} />
-        </MiniFit>
+        <MiniFit>{(w) => <ChampSelectMini d={ready ? derived : null} maxChips={chipsThatFit(w)} />}</MiniFit>
       </div>
     );
   return (

@@ -160,7 +160,15 @@ async fn session(app: &AppHandle, creds: &Credentials, mut ws: Socket) -> String
         LAST_EVENT.store(epoch().elapsed().as_millis().max(1) as u64, Ordering::Relaxed);
         diag::lcu_event();
         match lcu_events::route(&event.topic) {
-            Some(Topic::ChampSelectSession) => live::champ_select_update(app, event.resource()),
+            Some(Topic::ChampSelectSession) => {
+                live::champ_select_update(app, event.resource());
+                // The card offers aren't always pushed: ask for them while you're choosing.
+                if live::cards_wanted() {
+                    if let Ok(ids) = lcu::get_json(&live::local_client(), creds, lcu_events::SUBSET_PATH).await {
+                        live::subset_update(app, ids);
+                    }
+                }
+            }
             Some(Topic::SubsetChampions) => live::subset_update(app, event.resource()),
             Some(Topic::GameflowSession) => live::client_info_update(app, |f| f.gameflow(event.resource())),
             Some(Topic::GameflowPhase) => {
